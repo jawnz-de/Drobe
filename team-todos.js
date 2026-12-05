@@ -62,7 +62,14 @@
   }
   function assignee(t) {
     const box = el('div', 'assignee');
-    if (!t.assignee) return box;
+    if (!t.assignee) {
+      if (free(t)) {
+        box.classList.add('free');
+        const take = btn('Übernehmen', 'take', () => claim(t, take)); take.setAttribute('aria-label', 'Aufgabe übernehmen: ' + t.title);
+        box.append(el('span', 'muted small', 'Niemand'), take);
+      }
+      return box;
+    }
     const p = person(t.assignee);
     box.append(avatar(p, 'mini'), el('span', 'small', p.username));
     return box;
@@ -82,6 +89,18 @@
   async function move(t, to, before) {
     const r = await call('team_task_move', { p_id: t.id, p_from: t.status, p_to: to, p_before: before || null });
     if (!r.failed && !r.data.ok) toast('Die Aufgabe wurde inzwischen von jemand anderem verschoben.', true);
+    await Team.draw(true);
+  }
+
+  // Freie Aufgabe sich selbst zuteilen; war jemand schneller, bleibt es bei dieser Person
+  const free = (t) => !t.assignee && !t.archived_at && t.status !== 'erledigt';
+  async function claim(t, button) {
+    button.disabled = true;
+    const r = await call('team_task_update', { p_id: t.id, p_patch: { assignee: me() }, p_base: { assignee: null } });
+    if (!r.failed) {
+      if (r.data.ok) toast('Die Aufgabe gehört jetzt dir.');
+      else toast('Die Aufgabe hat inzwischen ' + person(r.data.task.assignee).username + ' übernommen.', true);
+    }
     await Team.draw(true);
   }
 
@@ -232,12 +251,15 @@
     arch.setAttribute('aria-pressed', String(view.archive)); modes.append(arch);
     const mine = btn('Meine Aufgaben', 'chip', () => { view.mine = !view.mine; if (view.mine) view.person = ''; remember(); paint(); });
     mine.setAttribute('aria-pressed', String(view.mine));
+    const open = tasks.filter(free).length;
+    const unclaimed = btn('Frei' + (!view.archive && open ? ' · ' + open : ''), 'chip', () => { view.person = view.person === 'none' ? '' : 'none'; view.mine = false; remember(); paint(); });
+    unclaimed.setAttribute('aria-pressed', String(view.person === 'none'));
     const who = select(memberOptions([['', 'Alle Personen'], ['none', 'Niemand zuständig']]), view.person, 'Nach Person filtern', (v) => { view.person = v; view.mine = false; remember(); paint(); });
     const cat = select(categoryOptions([['', 'Alle Kategorien'], ['none', 'Ohne Kategorie']]), view.category, 'Nach Kategorie filtern', (v) => { view.category = v; remember(); paint(); });
-    const active = [view.person, view.category].filter(Boolean).length;
+    const active = [view.person === 'none' ? '' : view.person, view.category].filter(Boolean).length;
     const filter = btn('Filter' + (active ? ' · ' + active : ''), 'chip', () => { view.filterOpen = !view.filterOpen; remember(); paint(); });
     filter.setAttribute('aria-expanded', String(view.filterOpen));
-    bar.append(modes, mine, filter);
+    bar.append(modes, mine, unclaimed, filter);
     if (!view.archive) bar.append(btn('Neue Aufgabe', 'primary push', async () => {
       const t = await create('Neue Aufgabe', 'offen');
       if (t) { await Team.draw(true); openTask(t.id, true); }
@@ -281,7 +303,17 @@
     const box = el('div', 'sheet');
     const dlg = sheet();
     const meta = el('div');
-    const drawMeta = (t) => meta.replaceChildren(marked({ by: t.created_by, byName: t.created_by_name, at: t.created_at, editedAt: t.edited_at, editedBy: t.edited_by, editedByName: t.edited_by_name }));
+    let wantsDate = false;
+    const showDue = (t) => {
+      const shown = !!(t.due || wantsDate || due.value);
+      due.hidden = !shown; addDue.hidden = shown; noDue.hidden = !shown;
+    };
+    const take = btn('Übernehmen', 'primary', () => { who.value = me(); save('assignee'); });
+    const drawMeta = (t) => {
+      take.hidden = !free(t);
+      showDue(t);
+      meta.replaceChildren(marked({ by: t.created_by, byName: t.created_by_name, at: t.created_at, editedAt: t.edited_at, editedBy: t.edited_by, editedByName: t.edited_by_name }));
+    };
     const form = Team.autosave({
       row: task, onRow: (t) => { task = t; drawMeta(t); },
       store: (name, value, base) => call('team_task_update', { p_id: id, p_patch: { [name]: value }, p_base: { [name]: base } }),
@@ -304,7 +336,12 @@
     const prio = select(PRIO, task.priority, 'Priorität');
     const cat = select(categoryOptions([['', 'Keine']]), task.category, 'Kategorie');
     const grid = el('div', 'fieldgrid');
-    grid.append(field('assignee', 'Zuständig', who), field('priority', 'Priorität', prio), field('due', 'Fällig am', due), field('category', 'Kategorie', cat));
+    // Ein Datum ist freiwillig: ohne gibt es kein Datumsfeld (Safari zeigt in einem leeren sonst den heutigen Tag)
+    const dueField = field('due', 'Fällig am (freiwillig)', due);
+    const addDue = btn('+ Datum', 'wide', () => { wantsDate = true; showDue(task); due.focus(); });
+    const noDue = btn('Ohne Datum', 'quiet', () => { wantsDate = false; due.value = ''; save('due'); showDue(task); });
+    dueField.append(addDue, noDue);
+    grid.append(field('assignee', 'Zuständig', who), field('priority', 'Priorität', prio), dueField, field('category', 'Kategorie', cat));
     const newCat = btn('+ Kategorie', 'quiet', async () => {
       const name = (window.prompt('Name der neuen Kategorie') || '').trim(); if (!name) return;
       const r = await call('team_category_add', { p_name: name }); if (r.failed) return;
@@ -385,7 +422,7 @@
       const [next] = await rows(Team.sb.from('team_task').select('*').eq('id', id));
       if (next) { status.value = next.status; adopt(next); }
     });
-    const head = el('div', 'sheethead'); head.append(status, btn('Schließen', 'push', close));
+    const head = el('div', 'sheethead'); head.append(status, take, btn('Schließen', 'push', close));
     const archive = btn(task.archived_at ? 'Aus dem Archiv holen' : 'Ins Archiv', 'quiet', async () => {
       if (!task.archived_at && !window.confirm('Aufgabe ins Archiv legen? Dort kannst du sie jederzeit zurückholen.')) return;
       if ((await call('team_task_archive', { p_id: id, p_archived: !task.archived_at }, task.archived_at ? 'Aufgabe zurückgeholt.' : 'Aufgabe archiviert.')).failed) return;
@@ -396,7 +433,7 @@
       section('Checkliste', checkBox, addCheck), section('Kommentare', commentBox, addComment), archive);
     drawMeta(task); drawChecks(); drawComments();
     Team.openSheet(box, close);
-    if (fresh) { title.focus(); title.select(); } else head.querySelector('button').focus();
+    if (fresh) { title.focus(); title.select(); } else head.querySelector('button.push').focus();
   }
 
   window.addEventListener('beforeunload', (e) => { if (closing && sheet().open) { e.preventDefault(); e.returnValue = ''; } });

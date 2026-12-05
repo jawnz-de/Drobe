@@ -127,6 +127,8 @@ select { cursor: pointer; }
 .footrow { display: flex; gap: 8px; margin-top: 28px; border-top: 1px solid var(--line); padding-top: 12px; }
 .footrow button { font-size: 14px; }
 .assignee:empty { display: none; }
+.assignee.free, .side2 .assignee.free { flex: none; max-width: none; white-space: nowrap; }
+.assignee .take { min-height: 30px; padding: 2px 12px; font-size: 13px; border-radius: 99px; margin-left: auto; }
 .task.dragsrc { opacity: .35; }
 .task.ghost { position: fixed; left: 0; top: 0; z-index: 20; pointer-events: none; box-shadow: 0 14px 34px rgba(0,0,0,.28); }
 .dropmark { height: 3px; border-radius: 3px; background: var(--text); }
