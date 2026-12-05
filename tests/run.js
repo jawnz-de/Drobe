@@ -699,6 +699,10 @@ test('Team-Seite: alle Dateien da, jede $("id") aus team.js steht in team.html, 
   eq([...js.matchAll(/(?:\$|getElementById)\('([A-Za-z0-9_-]+)'\)/g)].map((x) => x[1]).filter((i) => !ids.has(i)), []);
   ok(/name="robots" content="noindex/.test(html), 'noindex fehlt');
 });
+test('Team-To-dos: Übernehmen teilt nur zu, solange die Aufgabe noch frei ist', async () => {
+  const js = await text('team-todos.js');
+  ok(js.includes("p_patch: { assignee: me() }, p_base: { assignee: null }"), 'Übernehmen prüft nicht, ob die Aufgabe noch frei ist');
+});
 test('Team-Chat: Reaktionen in Seite und Datenbank gleich, live nur über die Nachrichtentabelle', async () => {
   const js = await text('team-chat.js'), sql = await text('supabase/migrations/0073_team_chat_ideen.sql');
   eq([.../p_emoji not in \(([^)]*)\)/.exec(sql)[1].matchAll(/'([^']+)'/g)].map((x) => x[1]), [.../const EMOJI = \[(.*)\];/.exec(js)[1].matchAll(/'([^']+)'/g)].map((x) => x[1]));
