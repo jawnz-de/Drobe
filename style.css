@@ -1797,6 +1797,12 @@ body:not(.guest) .web-lang { display: none; }
 .msg-row .msg-thumb:empty { visibility: hidden; }
 .msg-team { background: var(--text); color: var(--on-text); font-weight: 800; }
 .msg-date { flex: none; }
+/* Lange drücken öffnet das Menü: dabei nichts markieren, kein iOS-Vorschaumenü */
+.msg-row { -webkit-user-select: none; user-select: none; -webkit-touch-callout: none; }
+.msg-row img { pointer-events: none; }
+#chatMenu h3 { text-align: center; margin: 0 0 var(--s-3); overflow-wrap: anywhere; }
+#chatMenu .btn.full { margin: var(--s-2) 0 0; }
+@media (min-width: 701px) { #chatMenu { width: min(360px, calc(100vw - 32px)); } }
 .msg-row.unread .thread-last { font-weight: 700; }
 
 .item-info .seller .avatar { background-color: var(--bg); }

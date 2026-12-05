@@ -1029,6 +1029,10 @@ const Profile = (() => {
         const r = await sb.rpc('my_threads');
         if (r.error) throw r.error;
         old = (r.data || []).find((t) => t.kind === 'interest' && t.mine && t.other === c.to && t.record_id === c.rec.id);
+        if (!old) { // gelöschte Chats fehlen in der Liste; ohne Migration 0075 gibt es die Funktion nicht
+          const h = await sb.rpc('interest_thread', { p_to: c.to, p_record_id: c.rec.id });
+          if (!h.error && h.data) old = { id: h.data };
+        }
       }
       const { error } = old
         ? await sb.rpc('send_reply', { p_interest: old.id, p_body: text, p_image: null })
@@ -1121,12 +1125,60 @@ const Profile = (() => {
         else if (m.record_path) rows.push({ m, thumb });
         row.append(thumb);
       }
-      row.onclick = () => openThread(m, subject);
+      holdForMenu(row, () => chatMenu(m), () => openThread(m, subject));
       box.append(row);
     }
     if (rows.length && sb) { // Fotos der Teile nachladen (nur öffentliche sind abrufbar)
       const urls = await thumbUrls(sb, [...new Set(rows.map((r) => r.m.record_path))]);
       for (const { m, thumb } of rows) if (urls[m.record_path]) { const i = el('img'); i.alt = ''; i.src = urls[m.record_path]; thumb.append(i); }
+    }
+  }
+
+  // Lange drücken (am Computer: Rechtsklick) öffnet das Menü zum Chat, kurzes Tippen öffnet ihn
+  function holdForMenu(row, menu, open) {
+    let timer = 0, held = 0, sx = 0, sy = 0;
+    const stop = () => { clearTimeout(timer); timer = 0; };
+    const fire = () => {
+      stop(); held = Date.now();
+      haptic('medium'); // iOS-App; Android-Browser über vibrate
+      if (navigator.vibrate) try { navigator.vibrate(15); } catch (e) { /* egal */ }
+      menu();
+    };
+    row.addEventListener('pointerdown', (e) => {
+      held = 0;
+      if (e.pointerType === 'mouse' && e.button !== 0) return;
+      sx = e.clientX; sy = e.clientY;
+      stop(); timer = setTimeout(fire, 500);
+    });
+    row.addEventListener('pointermove', (e) => { if (timer && Math.hypot(e.clientX - sx, e.clientY - sy) > 10) stop(); });
+    ['pointerup', 'pointercancel', 'pointerleave'].forEach((ev) => row.addEventListener(ev, stop));
+    row.addEventListener('contextmenu', (e) => { e.preventDefault(); if (Date.now() - held > 1000) fire(); });
+    row.onclick = () => { if (Date.now() - held > 700) open(); }; // der Klick beim Loslassen öffnet nichts
+  }
+  function chatMenu(m) {
+    const d = $('chatMenu');
+    if (d.open) return;
+    const who = $('chatMenuWho');
+    who.textContent = m.kind === 'team' ? 'JAWNZ' : '@' + m.other;
+    $('chatMenuDelete').onclick = () => { d.close(); deleteChat(m); };
+    $('chatMenuCancel').onclick = () => d.close();
+    d.showModal();
+  }
+  async function deleteChat(m) {
+    const sb = Cloud.client();
+    if (!sb) return;
+    if (!navigator.onLine) { toast('Für Nachrichten brauchst du eine Internetverbindung.'); return; }
+    if (!(await askConfirm('Chat wirklich löschen? Er verschwindet nur bei dir. Schreibt jemand neu, taucht er wieder auf.', 'Löschen'))) return;
+    try {
+      const { error } = await sb.rpc('delete_thread', { p_thread: m.id });
+      if (error) throw error;
+      inboxData = inboxData.filter((x) => x.id !== m.id);
+      renderInbox();
+      toast('Chat gelöscht');
+      loadInbox(false); // Zahl an „Nachrichten“ neu
+    } catch (e) {
+      console.error(e);
+      toast((e && e.message) || 'Der Chat konnte nicht gelöscht werden.');
     }
   }
 

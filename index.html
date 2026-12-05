@@ -1029,6 +1029,14 @@ try { var t = localStorage.getItem('jawnz-theme'); if (t === 'light' || t === 'd
   </form>
 </dialog>
 
+<dialog id="chatMenu" class="bsheet" aria-labelledby="chatMenuWho">
+  <form method="dialog" onsubmit="return false">
+    <h3 id="chatMenuWho" data-no-i18n></h3>
+    <button class="btn full danger" type="button" id="chatMenuDelete">Chat löschen</button>
+    <button class="btn full" type="button" id="chatMenuCancel">Abbrechen</button>
+  </form>
+</dialog>
+
 <dialog id="confirmDialog" class="bsheet">
   <form method="dialog" onsubmit="return false">
     <p id="confirmText"></p>

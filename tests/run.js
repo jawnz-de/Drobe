@@ -1396,6 +1396,56 @@ test('Nachrichtenliste: Person links, heute/gestern, Teil rechts, JAWNZ ohne lee
   } finally { C.client = client; C.user = user; d.getElementById('inboxList').replaceChildren(); d.body.classList.toggle('guest', guest); W('showView')(view); }
 });
 
+test('Chat löschen: lange drücken vibriert und fragt nach, kurzes Tippen öffnet weiter den Chat', async () => {
+  const w = frame.contentWindow, d = w.document, C = W('Cloud'), client = C.client, user = C.user, view = W('state.view'), kit = w.webkit;
+  const threads = [{ id: 't1', kind: 'direct', other: 'mara', last_text: 'Hallo', last_at: new Date().toISOString() }];
+  const calls = [], sent = [];
+  const chain = () => new Proxy(function () {}, { get: (t, k) => (k === 'then' ? (res) => res({ data: [], error: null }) : chain()), apply: () => chain() });
+  const sb = { rpc: async (n, a) => { calls.push([n, a]); if (n === 'delete_thread') threads.length = 0; return { data: n === 'my_threads' ? [...threads] : null, error: null }; }, from: () => chain(), channel: () => chain(), removeChannel() {}, storage: { from: () => ({ createSignedUrls: async () => ({ data: [] }) }) } };
+  const guest = d.body.classList.contains('guest'), pause = (ms) => new Promise((r) => setTimeout(r, ms));
+  const press = (row) => row.dispatchEvent(new w.PointerEvent('pointerdown', { bubbles: true, button: 0, pointerType: 'touch' }));
+  const lift = (row) => { row.dispatchEvent(new w.PointerEvent('pointerup', { bubbles: true, pointerType: 'touch' })); row.click(); };
+  try {
+    Object.defineProperty(w, 'webkit', { configurable: true, writable: true, value: { messageHandlers: { jawnzPush: { postMessage: (m) => sent.push(m.cmd + ':' + (m.kind || '')) } } } });
+    C.client = () => sb; C.user = () => ({ id: 'me', name: 'ich' });
+    d.body.classList.remove('guest');
+    W('showView')('messages'); await pause(700);
+    const row = d.querySelector('#inboxList .msg-row'), menu = d.getElementById('chatMenu');
+    press(row); await pause(650);
+    ok(menu.open, 'Menü fehlt nach langem Drücken');
+    ok(sent.includes('haptic:medium'), 'Vibration fehlt');
+    lift(row);
+    eq(d.getElementById('threadPane').hidden, true, 'Loslassen darf den Chat nicht öffnen');
+    d.getElementById('chatMenuDelete').click();
+    ok(d.getElementById('confirmDialog').open, 'Rückfrage fehlt');
+    d.getElementById('confirmNo').click(); await pause(100);
+    ok(!calls.some(([n]) => n === 'delete_thread'), 'ohne Ja wird nichts gelöscht');
+    press(row); await pause(650);
+    lift(row);
+    d.getElementById('chatMenuDelete').click();
+    d.getElementById('confirmYes').click(); await pause(300);
+    eq(calls.find(([n]) => n === 'delete_thread')[1], { p_thread: 't1' });
+    eq(d.querySelectorAll('#inboxList .msg-row').length, 0);
+    threads.push({ id: 't2', kind: 'direct', other: 'tom', last_text: 'Hi', last_at: new Date().toISOString() });
+    await W('Profile').loadInbox(true);
+    const next = d.querySelector('#inboxList .msg-row');
+    press(next); lift(next); await pause(100);
+    eq([menu.open, d.getElementById('threadPane').hidden], [false, false], 'kurzes Tippen öffnet den Chat');
+  } finally {
+    W('Profile').leaveThread();
+    for (const id of ['chatMenu', 'confirmDialog']) if (d.getElementById(id).open) d.getElementById(id).close();
+    w.webkit = kit; C.client = client; C.user = user; d.getElementById('inboxList').replaceChildren(); d.body.classList.toggle('guest', guest); W('showView')(view);
+  }
+});
+
+test('Chat löschen (Datenbank): nur für mich verstecken, keine Nachricht wird entfernt, laufender Kauf bleibt', async () => {
+  const sql = await text('supabase/migrations/0075_chat_loeschen.sql');
+  ok(!/delete from public\.(message|thread|offer)\b/.test(sql), 'es darf nichts endgültig gelöscht werden');
+  ok(/status = 'accepted' and o\.confirmed_at is null/.test(sql), 'laufender Kauf wird nicht geschützt');
+  ok(/m\.created_at > since/.test(sql) && /x\.created_at > h\.hidden_at/.test(sql), 'alte Nachrichten bleiben nicht verborgen');
+  ok(/revoke all on public\.thread_hidden from anon, authenticated/.test(sql));
+});
+
 test('iOS-App: das gewählte Erscheinungsbild geht an die App, damit Uhrzeit und Akku dazu passen', () => {
   const w = frame.contentWindow, root = w.document.documentElement, before = root.dataset.theme, kit = w.webkit, sent = [];
   try {
