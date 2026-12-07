@@ -411,7 +411,12 @@ const Profile = (() => {
       box.append(el('h3', null, 'Legit-Check'));
       box.append(el('p', 'muted small', 'Die Community entscheidet mit, ob dieses Teil echt ist.'));
       const counts = el('p', 'legit-counts');
-      counts.append(el('span', 'legit-real', '\u2713 ' + d.real + ' echt'), el('span', 'legit-fake', '\u2717 ' + d.fake + ' fake'));
+      for (const [v, mark] of [['real', '\u2713 '], ['fake', '\u2717 ']]) { // antippen: wer so gestimmt hat
+        const n = el('button', 'legit-count legit-' + v, mark + d[v] + (v === 'real' ? ' echt' : ' fake'));
+        n.type = 'button';
+        n.onclick = () => (loggedIn ? openVoters(owner, id, v) : askLogin());
+        counts.append(n);
+      }
       box.append(counts);
       if (d.status === 'frozen') box.append(el('p', 'legit-frozen', 'Eingefroren: Dieses Teil wird gerade vom JAWNZ-Team geprüft. Neue Anfragen sind erst danach möglich.'));
       else if (d.status === 'cleared') box.append(el('p', 'legit-ok', 'Vom JAWNZ-Team geprüft.'));
@@ -440,6 +445,7 @@ const Profile = (() => {
         row.append(b);
       }
       box.append(row);
+      box.append(el('p', 'muted small legit-note', 'Dein Name ist bei deiner Stimme für Mitglieder sichtbar.'));
     };
     if (navigator.onLine) sb.rpc('legit_info', { p_username: owner, p_id: id }).then((r) => { if (!r.error) render(r.data); }, () => {}); // Migration 0052 fehlt noch: dann ohne Legit-Check
     return box;
@@ -825,6 +831,29 @@ const Profile = (() => {
     b.type = 'button';
     if (!Cloud.user()) { b.textContent = '♡ Merken'; b.onclick = () => Cloud.showAuth(false); return b; }
     return toggle(b, 'toggle_save', { p_username: username, p_item: it.id }, saved, username + '/' + it.id, ['♡ Merken', '♥ Gemerkt'], onChange);
+  }
+
+  // Wer beim Legit-Check „echt“ oder „fake“ gestimmt hat
+  async function openVoters(owner, id, verdict) {
+    const d = $('peopleDialog'), box = $('peopleList'), sb = Cloud.client();
+    $('peopleTitle').textContent = verdict === 'real' ? 'Sieht echt aus' : 'Sieht fake aus';
+    box.onclick = (e) => { if (e.target.closest('.member')) d.close(); };
+    if (!d.open) d.showModal();
+    if (!sb || !navigator.onLine) return message(box, 'Dafür brauchst du eine Internetverbindung.', { retry: () => openVoters(owner, id, verdict) });
+    message(box, 'Lade …', { loading: true });
+    try {
+      const { data, error } = await sb.rpc('legit_voters', { p_username: owner, p_id: id, p_verdict: verdict });
+      if (error) throw error;
+      box.replaceChildren();
+      if (!data || !data.length) return message(box, 'Noch keine Stimmen.');
+      for (const n of data) {
+        const b = el('button', 'member');
+        b.type = 'button';
+        b.append(avatarFor(n, 'md'), raw(el('span', null, n)));
+        b.onclick = () => { location.hash = '#/u/' + n; };
+        box.append(b);
+      }
+    } catch (e) { console.error(e); message(box, 'Die Liste konnte nicht geladen werden.', { retry: () => openVoters(owner, id, verdict) }); }
   }
 
   // Listen unter „Profil“: wer mir folgt und wem ich folge
