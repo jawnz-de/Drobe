@@ -228,7 +228,7 @@ const Team = (() => {
 
   // Die Arbeitsbereiche (Übersicht, To-dos, Chat, Ideen, Seiten) tragen sich hier ein
   const PAGES = {
-    team: { title: 'Mitglieder', render: people, hidden: true },
+    team: { title: 'Mitglieder', render: async (box) => { if (await refresh()) people(box); }, hidden: true },
     profil: { title: 'Mein Profil', render: profile, hidden: true },
   };
   const HOME = 'uebersicht';

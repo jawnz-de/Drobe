@@ -48,6 +48,8 @@
   const OPEN = {
     aufgabe: (id) => Team.openTask(id), idee: (id) => Team.openIdea(id), seite: (id) => Team.openPage(id),
     chat: (id) => Team.openChannel(id), kanal: (id) => Team.openChannel(id),
+    // ohne eigenes Fenster: zum passenden Bereich
+    team: () => Team.go('team'), ordner: () => Team.go('ideen'), kategorie: () => Team.go('todos'),
   };
   async function overview() {
     const [tasks, activity] = await Promise.all([
@@ -62,6 +64,7 @@
       const open = OPEN[a.kind] && a.target ? () => OPEN[a.kind](a.target) : null;
       const e = entry(a.actor, a.actor_name, [el('b', null, person(a.actor, a.actor_name).username), ' ' + a.action], (a.title ? a.title + ' · ' : '') + when(a.created_at), open);
       e.disabled = !open; e.title = fmt(a.created_at);
+      if (open) { const go = el('span', 'goto', '›'); go.setAttribute('aria-hidden', 'true'); e.append(go); }
       return e;
     });
     const wrap = el('div', 'home'), left = el('div'), right = el('div');
