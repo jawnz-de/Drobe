@@ -98,9 +98,11 @@ function tx(store, mode, fn) {
   return new Promise((resolve, reject) => {
     const t = db.transaction(store, mode);
     const r = fn(t.objectStore(store));
+    let reqErr = null; // Safari nennt den Grund oft nur bei der einzelnen Anfrage, nicht beim Vorgang
+    if (r && 'onerror' in r && !r.onerror) r.onerror = () => { reqErr = r.error; };
     t.oncomplete = () => resolve(r && r.result);
-    t.onerror = () => reject(t.error);
-    t.onabort = () => reject(t.error || new Error('Speichern abgebrochen')); // sonst wartet der Aufrufer ewig
+    t.onerror = () => reject(t.error || reqErr);
+    t.onabort = () => reject(t.error || reqErr || new Error('Speichern abgebrochen')); // sonst wartet der Aufrufer ewig
   });
 }
 const dbAll = (s) => tx(s, 'readonly', (o) => o.getAll());
@@ -228,7 +230,14 @@ async function repairLocalImg(img, src) {
   renewUrl(key);
   let saved = how === 'Speicher' ? 'ok' : 'gespeichert';
   if (how !== 'Speicher' && cur) {
-    try { cur[field] = blob; cur._fp = String(blob.size); await rawPut(store, cur); } catch (e) { saved = 'nicht gespeichert: ' + ((e && (e.name || e.message)) || e); }
+    const why = (e) => (e ? [e.name, e.message].filter(Boolean).join(' ') || String(e) : 'ohne Grund');
+    try { cur[field] = blob; cur._fp = String(blob.size); await rawPut(store, cur); } catch (e) {
+      saved = 'nicht gespeichert: ' + why(e);
+      try { // zweiter Weg: frische Kopie aus dem Arbeitsspeicher
+        cur[field] = new Blob([await blob.arrayBuffer()], { type: blob.type || 'image/webp' });
+        await rawPut(store, cur); saved += ', 2. Versuch gespeichert';
+      } catch (e2) { saved += ', 2. Versuch: ' + why(e2); }
+    }
   }
   imgReport(`Bild vom Gerät repariert (${store}, ${img.complete ? 'Fehler' : 'lädt nicht'}, alte Datei ${oldState}, neu aus ${how}, ${saved})`);
   return true;
