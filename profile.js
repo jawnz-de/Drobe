@@ -438,8 +438,9 @@ const Profile = (() => {
         counts.append(b);
       }
       box.append(counts);
-      if (d.real + d.fake > 0) { // wer wie gestimmt hat
-        const who = el('p', 'muted small legit-who');
+      const hadWho = !!box._who; box._who = d.real + d.fake > 0;
+      if (d.real + d.fake > 0) { // wer wie gestimmt hat; nach der ersten Stimme klappt die Zeile sanft auf
+        const who = el('p', 'muted small legit-who' + (hadWho || !box._shown ? '' : ' in'));
         who.append(el('span', null, 'Wer hat abgestimmt?'), ' ');
         for (const [v, word] of [['real', 'Echt'], ['fake', 'Fake']]) {
           if (!d[v]) continue;
@@ -449,8 +450,11 @@ const Profile = (() => {
           l.onclick = () => (loggedIn ? openVoters(owner, id, v) : askLogin());
           who.append(l);
         }
-        box.append(who);
+        const wrap = el('div', 'legit-who-wrap' + (who.classList.contains('in') ? ' in' : ''));
+        wrap.append(who);
+        box.append(wrap);
       }
+      box._shown = true;
       if (d.status === 'frozen') box.append(el('p', 'legit-frozen', 'Eingefroren: Dieses Teil wird gerade vom JAWNZ-Team geprüft. Neue Anfragen sind erst danach möglich.'));
       else if (d.status === 'cleared') box.append(el('p', 'legit-ok', 'Vom JAWNZ-Team geprüft.'));
       else if (d.fake > 0) box.append(el('p', 'muted small', 'Ab ' + LEGIT_LIMIT + ' Fake-Stimmen wird das Teil eingefroren und vom Team geprüft.'));
