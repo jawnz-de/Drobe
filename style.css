@@ -1406,7 +1406,9 @@ button.hist-row:hover b { text-decoration: underline; }
 /* Legit-Check */
 .legit { margin: 16px 0; padding: 14px 16px; border: 1px solid var(--line, rgba(128,128,128,.25)); border-radius: 16px; }
 .legit h3 { margin: 0 0 4px; font-size: 15px; }
-.legit-counts { display: flex; gap: 16px; margin: 10px 0 6px; font-weight: 600; }
+.legit-counts { display: flex; gap: 8px; margin: 10px 0 6px; font-weight: 600; }
+.legit-count { border: 0; border-radius: 999px; background: var(--gray); min-height: 36px; padding: 6px 14px; font: inherit; cursor: pointer; }
+.legit-note { margin: 8px 0 0; }
 .legit-fake { color: #c0392b; }
 .legit-real { color: #2e8b57; }
 .legit-frozen { margin: 8px 0; padding: 10px 12px; border-radius: 12px; background: rgba(192, 57, 43, .12); color: #c0392b; font-size: 14px; }

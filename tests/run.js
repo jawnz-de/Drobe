@@ -1470,6 +1470,14 @@ test('Bilder vom Gerät: Kopie im Arbeitsspeicher, nicht Lesbares wird null', as
   eq(await W('inMemory')({ arrayBuffer: () => Promise.reject(new Error('weg')) }), null);
 });
 
+test('Legit-Check: Antippen der Zahl zeigt, wer so gestimmt hat; die Liste gibt es nur für Angemeldete', async () => {
+  const js = await text('profile.js'), sql = await text('supabase/migrations/0076_legit_stimmen_sehen.sql');
+  ok(/loggedIn \? openVoters\(owner, id, v\) : askLogin\(\)/.test(js), 'Zahl öffnet die Liste nicht');
+  ok(js.includes("rpc('legit_voters'") && js.includes('Dein Name ist bei deiner Stimme'), 'Liste oder Hinweis fehlt');
+  ok(/if me is null then raise exception/.test(sql) && /grant execute on function public\.legit_voters\(text, text, text\) to authenticated;/.test(sql), 'nur für Angemeldete');
+  ok(/from public\.blocks/.test(sql), 'Sperren werden nicht beachtet');
+});
+
 test('iOS-App: das gewählte Erscheinungsbild geht an die App, damit Uhrzeit und Akku dazu passen', () => {
   const w = frame.contentWindow, root = w.document.documentElement, before = root.dataset.theme, kit = w.webkit, sent = [];
   try {
