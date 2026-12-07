@@ -231,11 +231,16 @@ const Team = (() => {
     $('pageTitle').textContent = page.title;
     document.querySelector('.content').classList.toggle('wide', !!page.wide);
     const box = el('div');
-    if (!quiet) $('page').replaceChildren(el('p', 'muted', 'Lade …'));
+    // "Lade …" erst, wenn es wirklich dauert; sonst blitzt es bei jedem Wechsel auf
+    const slow = quiet ? 0 : setTimeout(() => { if (turn === drawing) $('page').replaceChildren(el('p', 'muted', 'Lade …')); }, 250);
     try {
       await page.render(box);
-      if (turn === drawing) $('page').replaceChildren(box);
+      clearTimeout(slow);
+      if (turn !== drawing) return;
+      if (!quiet) box.classList.add('enter'); // nur beim Wechseln einblenden, nicht beim stillen Neuladen
+      $('page').replaceChildren(box);
     } catch (e) {
+      clearTimeout(slow);
       console.error(e);
       if (quiet) toast('Neu laden hat nicht geklappt.', true);
       else if (turn === drawing) $('page').replaceChildren(el('p', 'err', 'Das konnte nicht geladen werden.'), btn('Nochmal versuchen', null, () => draw()));
