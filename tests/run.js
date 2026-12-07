@@ -1662,8 +1662,29 @@ test('Feed: „Nur Kaufen“ zeigt nur Teile zum Verkauf, blättert dafür weite
     if (feed.saleOnly) { all.click(); await idle(); }
     P.feed = real.feed; P.showFeed = real.show;
     Object.assign(feed, before, { loading: false, loadedAt: 0 });
-    d.getElementById('feedGrid').replaceChildren(); d.getElementById('feedMore').hidden = true; bar.hidden = false;
+    d.getElementById('feedGrid').replaceChildren(); feed.more = false; bar.hidden = false;
     d.querySelectorAll('#feedSwitch .chip').forEach((c) => c.classList.toggle('active', c.dataset.kind === 'foryou'));
+  }
+});
+test('Feed lädt beim Scrollen von allein nach, ohne Knopf', async () => {
+  const d = frame.contentWindow.document, P = W('Profile'), feed = W('feed');
+  const real = { feed: P.feed, show: P.showFeed }, before = { ...feed }, asked = [];
+  W('showView')('feed');
+  ok(await until(() => !feed.loading));
+  P.feed = async (kind, b) => { asked.push(b); return Array.from({ length: b ? 2 : 30 }, (_, i) => ({ username: 'a', id: 'n' + i, ts: 100 - i, vis: 'public' })); };
+  P.showFeed = async () => {};
+  try {
+    ok(!d.getElementById('feedMore'), 'Knopf ist noch da');
+    var cls = d.body.className; d.body.classList.remove('welcoming', 'locked'); // Startseite für Gäste verdeckt sonst den Feed
+    Object.assign(feed, { kind: 'items', stageChecked: true, ranked: false, saleOnly: false });
+    await W('loadFeed')(true);
+    ok(await until(() => asked.length === 2 && !feed.loading), 'nächste Seite kam nicht: ' + JSON.stringify([asked.length, W('state').view, !!d.getElementById('feedEnd').offsetParent, d.getElementById('feedEnd').getBoundingClientRect().top, frame.contentWindow.innerHeight, feed.more, d.body.className]));
+    eq([asked[1], feed.more], [71, false]);
+  } finally {
+    if (cls !== undefined) d.body.className = cls;
+    P.feed = real.feed; P.showFeed = real.show;
+    Object.assign(feed, before, { loading: false, loadedAt: 0, more: false });
+    d.getElementById('feedGrid').replaceChildren();
   }
 });
 group('Fotos');

@@ -200,11 +200,11 @@ function renderMeHead() {
 }
 
 /* ---------- Feed: öffentliche Teile oder Outfits anderer, neueste zuerst ---------- */
-const feed = { kind: 'items', saleOnly: false, ranked: false, before: null, loading: false, seen: new Set(), stageChecked: false };
+const feed = { kind: 'items', saleOnly: false, ranked: false, before: null, loading: false, seen: new Set(), stageChecked: false, more: false };
 async function loadFeed(reset) {
   if (feed.loading) return;
-  const grid = $('feedGrid'), empty = $('feedEmpty'), more = $('feedMore'), retry = $('feedRetry');
-  if (reset) { feed.before = null; feed.seen = new Set(); grid.replaceChildren(); }
+  const grid = $('feedGrid'), empty = $('feedEmpty'), retry = $('feedRetry');
+  if (reset) { feed.more = false; feed.before = null; feed.seen = new Set(); grid.replaceChildren(); }
   feed.loading = true;
   retry.hidden = true;
   empty.hidden = true;
@@ -234,12 +234,12 @@ async function loadFeed(reset) {
     await Profile.showFeed(fresh, grid, kind);
     if (reset) feed.loadedAt = Date.now();
     feed.before = before;
-    more.hidden = kind === 'picks' || list.length < 30;
+    feed.more = kind !== 'picks' && list.length >= 30;
     empty.hidden = grid.children.length > 0;
     feedEmptyState(kind, saleOnly);
   } catch (e) {
     console.error(e);
-    more.hidden = true;
+    feed.more = false;
     empty.hidden = false;
     setEmpty(empty, navigator.onLine
       ? { ic: 'search', title: 'Der Feed ist gerade nicht verfügbar', text: 'Bitte versuche es gleich noch einmal.' }
@@ -248,6 +248,7 @@ async function loadFeed(reset) {
   } finally {
     done(); feed.loading = false;
     if (stale()) loadFeed(true); // während des Ladens umgeschaltet: jetzt das Gewählte holen
+    else watchFeedEnd();
   }
 }
 // Leerer Feed: sagt, warum, und bietet den nächsten Schritt an
@@ -296,7 +297,13 @@ $('picksBtn').onclick = () => {
   paintFeedKind();
   loadFeed(true);
 };
-$('feedMore').onclick = () => loadFeed(false);
+// Nachladen beim Scrollen: schon kurz bevor das Ende des Feeds zu sehen ist. Nach jedem Laden wird gleich nochmal geprüft: reicht eine Seite nicht, um nach unten zu füllen, kommt die nächste.
+function watchFeedEnd() {
+  const end = $('feedEnd');
+  if (feed.more && !feed.loading && state.view === 'feed' && end.offsetParent && end.getBoundingClientRect().top < window.innerHeight + 900) loadFeed(false);
+}
+window.addEventListener('scroll', watchFeedEnd, { passive: true });
+window.addEventListener('resize', watchFeedEnd, { passive: true });
 
 /* ---------- Filter-Chips ---------- */
 // Filterwert ist eine Hauptkategorie, eine Unterkategorie oder „Alle“
