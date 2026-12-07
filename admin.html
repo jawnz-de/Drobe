@@ -110,6 +110,10 @@
   details.member summary { margin-top: 0; }
   .search { display: flex; gap: 8px; margin-bottom: 12px; }
   .search input { margin: 0; }
+  .suggestwrap { position: relative; flex: 1; min-width: 0; }
+  .suggest { position: absolute; left: 0; right: 0; top: calc(100% + 4px); z-index: 8; display: grid; background: var(--surface); border: 1px solid var(--line); border-radius: 12px; padding: 4px; box-shadow: 0 10px 30px rgba(0,0,0,.18); }
+  .suggest button { justify-content: flex-start; background: transparent; min-height: 40px; }
+  .suggest button[aria-selected="true"] { background: var(--gray); font-weight: 600; }
 
   /* Meldungs- und Mitgliedskarten */
   .rep-head { display: flex; align-items: center; gap: 8px; flex-wrap: wrap; }
@@ -221,6 +225,7 @@
 <div id="toast" role="status" hidden></div>
 
 <script src="vendor/supabase.js"></script>
+<script src="suggest.js"></script>
 <script>
 (() => {
   const SUPABASE_URL = 'https://elffmxtoxvygziiztjhd.supabase.co';
@@ -678,6 +683,7 @@
       const go = el('button', 'primary', 'Suchen'); go.type = 'submit';
       form.append(input, go);
       form.onsubmit = (ev) => { ev.preventDefault(); memberQuery = input.value; loadMembers(); };
+      suggestUsers(input, sb, (name) => { memberQuery = name; loadMembers(); });
       box.replaceChildren(form, el('div'));
     }
     const list = box.lastElementChild;
@@ -825,7 +831,7 @@
         }
       };
       sel.onchange = draw; who.oninput = draw;
-      bar.append(sel, who); box.append(bar, list); draw();
+      bar.append(sel, who); suggestUsers(who, sb, draw); box.append(bar, list); draw();
     } catch (e) { console.error(e); failed(box, 'Das Protokoll konnte nicht geladen werden.', loadLog); }
   }
 
@@ -1043,6 +1049,7 @@
       const form = el('form', 'search'); const input = el('input'); input.placeholder = 'Benutzername'; input.maxLength = 20; input.autocapitalize = 'none';
       const sel = el('select'); for (const [v, l] of [['moderator', 'Helfer'], ['admin', 'Admin']]) { const op = el('option', null, l); op.value = v; sel.append(op); }
       const go = el('button', 'primary', 'Vergeben …'); go.type = 'submit'; form.append(input, sel, go); s2.append(form);
+      suggestUsers(input, sb);
       form.onsubmit = async (ev) => {
         ev.preventDefault(); const name = input.value.trim().toLowerCase(); if (!name) return;
         const adm = sel.value === 'admin';

@@ -154,28 +154,50 @@ const Team = (() => {
     for (const m of state.members) {
       const line = el('div', 'line');
       const txt = el('div', 'txt');
-      txt.append(el('b', null, m.username + (m.id === state.me ? ' (du)' : '')), el('span', 'muted small', (m.admin ? 'Admin' : 'Teammitglied') + ' · Farbe ' + (COLORS.find((c) => c[0] === m.color) || ['', '?'])[1]));
+      txt.append(el('b', null, m.username + (m.id === state.me ? ' (du)' : '')), el('span', 'muted small', (m.owner ? 'Inhaber' : m.admin ? 'Admin' : 'Teammitglied') + ' · Farbe ' + (COLORS.find((c) => c[0] === m.color) || ['', '?'])[1]));
       line.append(avatar(m, 'big'), txt);
-      if (state.admin && m.id !== state.me) line.append(btn('Entfernen', 'quiet', () => setAccess(m.username, false)));
+      if (state.owner && m.id !== state.me && !m.owner) line.append(btn('Entfernen', 'quiet', () => setAccess(m.username, false)));
       list.append(line);
     }
-    const parts = [block('Im Team', list)];
-    if (state.admin) {
-      const form = el('form', 'add'); const input = el('input'); input.placeholder = 'Benutzername'; input.maxLength = 20; input.autocapitalize = 'none'; input.autocomplete = 'off'; input.setAttribute('aria-label', 'Benutzername');
-      const go = el('button', 'primary', 'Hinzufügen'); go.type = 'submit'; form.append(input, go);
-      form.onsubmit = (ev) => { ev.preventDefault(); const name = input.value.trim().toLowerCase(); if (name) setAccess(name, true); };
-      parts.push(block('Jemanden ins Team holen', form, el('p', 'muted small', 'Die Person meldet sich mit ihrem eigenen JAWNZ-Konto an. Admins sind automatisch dabei.')));
-      if (state.removed.length) {
-        const gone = el('div', 'list');
-        for (const r of state.removed) {
-          const line = el('div', 'line'); const txt = el('div', 'txt'); txt.append(el('b', null, r.username));
-          line.append(txt, btn('Wieder hinzufügen', 'quiet', () => setAccess(r.username, true)));
-          gone.append(line);
-        }
-        parts.push(block('Nicht im Team', gone));
+    const parts = [];
+    const invites = state.invites || [];
+    if (invites.length) {
+      const open = el('div', 'list');
+      for (const i of invites) {
+        const line = el('div', 'line'); const txt = el('div', 'txt');
+        txt.append(el('b', null, i.username), el('span', 'muted small', 'vorgeschlagen von ' + (i.by || 'jemandem') + ' · ' + when(i.at)));
+        line.append(txt);
+        if (state.owner) line.append(btn('Bestätigen', 'primary', () => decide(i, true)), btn('Ablehnen', 'quiet', () => decide(i, false)));
+        open.append(line);
       }
+      parts.push(block(state.owner ? 'Wartet auf deine Bestätigung' : 'Wartet auf Bestätigung', open));
+    }
+    parts.push(block('Im Team', list));
+    const form = el('form', 'add'); const input = el('input'); input.placeholder = 'Benutzername'; input.maxLength = 20; input.setAttribute('aria-label', 'Benutzername');
+    const go = el('button', 'primary', state.owner ? 'Hinzufügen' : 'Vorschlagen'); go.type = 'submit'; form.append(input, go);
+    suggestUsers(input, sb);
+    form.onsubmit = async (ev) => {
+      ev.preventDefault(); const name = input.value.trim().toLowerCase(); if (!name) return;
+      if (state.owner) return setAccess(name, true);
+      if ((await call('team_invite_add', { p_username: name }, name + ' ist vorgeschlagen und wartet auf Bestätigung.')).failed) return;
+      await refresh(); draw();
+    };
+    parts.push(block(state.owner ? 'Jemanden ins Team holen' : 'Jemanden vorschlagen', form, el('p', 'muted small', state.owner ? 'Die Person meldet sich mit ihrem eigenen JAWNZ-Konto an.' : 'Dein Vorschlag zählt erst, wenn er bestätigt ist.')));
+    if (state.removed.length) {
+      const gone = el('div', 'list');
+      for (const r of state.removed) {
+        const line = el('div', 'line'); const txt = el('div', 'txt'); txt.append(el('b', null, r.username));
+        line.append(txt, btn('Wieder hinzufügen', 'quiet', () => setAccess(r.username, true)));
+        gone.append(line);
+      }
+      parts.push(block('Nicht im Team', gone));
     }
     box.replaceChildren(...parts);
+  }
+
+  async function decide(i, ok) {
+    if ((await call('team_invite_decide', { p_user: i.id, p_ok: ok }, ok ? i.username + ' ist jetzt im Team.' : 'Vorschlag abgelehnt.')).failed) return;
+    await refresh(); draw();
   }
 
   async function setAccess(username, access) {
