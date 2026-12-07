@@ -100,6 +100,7 @@ function tx(store, mode, fn) {
     const r = fn(t.objectStore(store));
     t.oncomplete = () => resolve(r && r.result);
     t.onerror = () => reject(t.error);
+    t.onabort = () => reject(t.error || new Error('Speichern abgebrochen')); // sonst wartet der Aufrufer ewig
   });
 }
 const dbAll = (s) => tx(s, 'readonly', (o) => o.getAll());
@@ -178,50 +179,59 @@ async function reloadImg(img, src, n) {
 const imgDecodes = (blob) => new Promise((resolve) => {
   if (!blob || !blob.size) return resolve(false);
   const url = URL.createObjectURL(blob), probe = new Image();
-  const done = (ok) => { URL.revokeObjectURL(url); resolve(ok); };
+  let over = false;
+  const done = (ok) => { if (over) return; over = true; clearTimeout(t); URL.revokeObjectURL(url); resolve(ok); };
+  const t = setTimeout(() => done(false), 8000); // meldet sich das Bild gar nicht, gilt es als kaputt
   probe.onload = () => done(true); probe.onerror = () => done(false); probe.src = url;
 });
 // Kopie eines Bildes ganz im Arbeitsspeicher; null, wenn es sich nicht mehr lesen lässt
 const inMemory = async (blob) => { try { return blob ? new Blob([await blob.arrayBuffer()], { type: blob.type }) : null; } catch (e) { return null; } };
-let imgReported = false; // einmal je Start melden, damit die Ursache im Fehlerprotokoll auftaucht
-// Ein gespeichertes Bild lässt sich nicht anzeigen: frisch lesen, sonst die Kopie aus dem Konto holen
+let imgReports = 0; // höchstens ein paar Meldungen je Start, damit die Ursache im Fehlerprotokoll auftaucht
+const imgReport = (msg) => { if (imgReports++ < 6) Errors.report(msg); };
+// Ein gespeichertes Bild lässt sich nicht anzeigen: frisch lesen, sonst die Kopie aus dem Konto holen und sofort zeigen.
+// Gibt true zurück, wenn das Bild eine neue Adresse bekommen hat.
 async function repairLocalImg(img, src) {
   const small = [...tbUrls].find(([, c]) => c.url === src);
   if (small) { // nur die kleine Vorschau ist kaputt: weg damit, sie wird neu erzeugt
     const it = itemById(small[0]);
     tbUrls.delete(small[0]); URL.revokeObjectURL(src);
     if (it) { delete it.tb; delete it._tbfp; img.src = gridUrl(it); }
-    return;
+    return true;
   }
   const hit = [...urls].find(([, u]) => u === src);
   if (!hit) { // veraltete Adresse: das Bild bekommt die aktuelle seines Teils
     const el = img.closest('[data-id], [data-uid]');
     const layer = el && state.outfit.layers.find((l) => l.uid === el.dataset.uid);
     const it = el && itemById(el.dataset.id || (layer && layer.itemId));
-    if (it && it.blob) { const now = urlFor(it); if (now !== src) img.src = now; }
-    return;
+    if (it && it.blob) { const now = urlFor(it); if (now !== src) { img.src = now; return true; } }
+    return false;
   }
   const key = hit[0], thumb = key.startsWith('thumb-');
   const store = thumb ? 'outfits' : 'items', field = thumb ? 'thumb' : 'blob', id = thumb ? key.slice(6) : key;
   const rec = thumb ? outfits.find((o) => o.id === id) : itemById(id);
-  if (!rec) return;
-  if (!imgReported) {
-    imgReported = true;
-    const old = await inMemory(rec[field]);
-    Errors.report(`Bild vom Gerät hing (${store}, ${img.complete ? 'Fehler' : 'lädt nicht'}, alte Datei ${old ? 'lesbar, ' + (await imgDecodes(old) ? 'anzeigbar' : 'nicht anzeigbar') : 'nicht lesbar'})`);
-  }
-  const cur = await tx(store, 'readonly', (o) => o.get(id));
+  if (!rec) return false;
+  const old = await inMemory(rec[field]);
+  const oldState = old ? 'lesbar, ' + (await imgDecodes(old) ? 'anzeigbar' : 'nicht anzeigbar') : 'nicht lesbar';
+  let cur = null, how = 'Speicher';
+  try { cur = await tx(store, 'readonly', (o) => o.get(id)); } catch (e) { how = 'Speicher nicht lesbar'; }
   let blob = await inMemory(cur && cur[field]);
   if (!(await imgDecodes(blob))) {
     blob = await Cloud.fetchImage(store, id);
+    how = 'Konto';
     if (!(await imgDecodes(blob))) { // z. B. offline: der nächste Versuch probiert es wieder
-      if (navigator.onLine) Errors.report(`Bild auf dem Gerät nicht reparierbar (${store}/${id})`);
-      return;
+      if (navigator.onLine) imgReport(`Bild auf dem Gerät nicht reparierbar (${store}, alte Datei ${oldState}, ${blob ? 'Kopie im Konto nicht anzeigbar' : 'keine Kopie im Konto'})`);
+      return false;
     }
-    if (cur) { cur[field] = blob; cur._fp = String(blob.size); await rawPut(store, cur); }
   }
+  // erst zeigen, dann (falls nötig) speichern: klappt das Speichern nicht, bleibt das Bild trotzdem sichtbar
   rec[field] = blob;
   renewUrl(key);
+  let saved = how === 'Speicher' ? 'ok' : 'gespeichert';
+  if (how !== 'Speicher' && cur) {
+    try { cur[field] = blob; cur._fp = String(blob.size); await rawPut(store, cur); } catch (e) { saved = 'nicht gespeichert: ' + ((e && (e.name || e.message)) || e); }
+  }
+  imgReport(`Bild vom Gerät repariert (${store}, ${img.complete ? 'Fehler' : 'lädt nicht'}, alte Datei ${oldState}, neu aus ${how}, ${saved})`);
+  return true;
 }
 function retryImg(img) {
   clearTimeout(imgTimers.get(img));
@@ -233,7 +243,13 @@ function retryImg(img) {
   imgTimers.set(img, setTimeout(() => {
     // unsichtbar, weg oder offline: beim Zurückkommen geht es weiter (siehe retryBrokenImages)
     if (!img.isConnected || img.src !== src || document.visibilityState === 'hidden') return;
-    if (src.startsWith('blob:')) repairLocalImg(img, src).catch((e) => console.error(e));
+    if (src.startsWith('blob:')) {
+      // klappt die Reparatur nicht, geht es später weiter, statt dass das Bild für immer leer bleibt
+      repairLocalImg(img, src).then((moved) => { if (!moved && img.isConnected && img.src === src) retryImg(img); }, (e) => {
+        console.error(e); imgReport('Bild-Reparatur fehlgeschlagen: ' + ((e && (e.name + ' ' + e.message)) || e));
+        if (img.isConnected && img.src === src) retryImg(img);
+      });
+    }
     else if (navigator.onLine) reloadImg(img, src, n + 1);
   }, wait));
 }

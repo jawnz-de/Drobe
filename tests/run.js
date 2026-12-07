@@ -214,6 +214,33 @@ test('Kaputtes Bild wird nie angezeigt und nach der Reparatur wieder sichtbar', 
     w.indexedDB.deleteDatabase('jawnz-test-bilder');
   }
 });
+test('Bild vom Gerät und im Speicher kaputt: kommt aus dem Konto, auch wenn der erste Versuch scheitert', async () => {
+  const w = frame.contentWindow, d = w.document, C = W('Cloud'), E = W('Errors');
+  const good = await png(5, 5, (c) => c.fillRect(0, 0, 5, 5));
+  const id = 'test-konto', before = W('db'), realFetch = C.fetchImage, realReport = E.report, said = [];
+  w.eval("openDb('jawnz-test-bilder2').then((d) => { db = d; window.__testDb = true; })");
+  ok(await until(() => w.__testDb), 'Test-Datenbank ging nicht auf');
+  const bad = () => new w.Blob(['kaputt'], { type: 'image/webp' });
+  await W('tx')('items', 'readwrite', (o) => o.put({ id, blob: bad(), created: 1 }));
+  const rec = { id, blob: bad(), created: 1 };
+  W('items').push(rec);
+  let asks = 0;
+  C.fetchImage = async () => (++asks === 1 ? null : good); // beim ersten Mal z. B. kurz keine Verbindung
+  E.report = (m) => said.push(m);
+  const img = d.createElement('img'); d.body.append(img);
+  try {
+    img.src = W('urlFor')(rec);
+    ok(await until(() => !img.classList.contains('img-wait') && img.naturalWidth === 5, 9000), 'blieb leer, Versuche: ' + asks);
+    ok(asks >= 2, 'kein zweiter Versuch');
+    ok(said.some((m) => /neu aus Konto, gespeichert/.test(m)), 'keine Meldung: ' + said.join(' | '));
+    eq((await W('tx')('items', 'readonly', (o) => o.get(id))).blob.size, good.size, 'nicht gespeichert');
+  } finally {
+    C.fetchImage = realFetch; E.report = realReport;
+    img.remove(); W('urls').delete(id); W('items').splice(W('items').indexOf(rec), 1);
+    W('db').close(); delete w.__testDb; w.__before = before; w.eval('db = window.__before; delete window.__before');
+    w.indexedDB.deleteDatabase('jawnz-test-bilder2');
+  }
+});
 test('Bild aus dem Netz, das nicht lädt: wird versteckt und erneut angefragt', async () => {
   const d = frame.contentWindow.document;
   const img = d.createElement('img'); d.body.append(img);
