@@ -1717,6 +1717,24 @@ test('Feed lädt beim Scrollen von allein nach, ohne Knopf', async () => {
   }
 });
 group('Fotos');
+test('Farbe: grauer Pulli unter gelbem Licht bleibt Grau, echtes Beige bleibt Beige', async () => {
+  const shot = (wall, cloth) => Promise.all([
+    png(200, 200, (c) => { c.fillStyle = wall; c.fillRect(0, 0, 200, 200); c.fillStyle = cloth; c.fillRect(60, 60, 80, 80); }), // Originalfoto mit Hintergrund
+    png(100, 100, (c) => { c.fillStyle = cloth; c.fillRect(10, 10, 80, 80); }), // freigestellt, liegt bei (50, 50)
+  ]);
+  const det = W('detectColor'), box = { x: 50, y: 50 };
+  const lamp = (r, g, b) => 'rgb(' + [r * 1.12, g, b * 0.74].map((v) => Math.min(255, Math.round(v))).join(',') + ')'; // warmes Lampenlicht
+  // grauer Pulli, weiße Wand, gelbes Licht: ohne Original sah das nach Beige aus
+  let [src, cut] = await shot(lamp(225, 225, 225), lamp(140, 140, 140));
+  eq((await det(cut)).color, 'Beige', 'Ausgangslage hat sich geändert');
+  eq((await det(cut, src, box)).color, 'Grau');
+  // beiger Pulli bei normalem Licht auf weißer Wand
+  [src, cut] = await shot('rgb(232,232,232)', 'rgb(216,195,165)');
+  eq((await det(cut, src, box)).color, 'Beige');
+  // beiger Pulli auf Holzboden: der Boden ist selbst farbig, kein Lichtstich
+  [src, cut] = await shot('rgb(150,95,50)', 'rgb(216,195,165)');
+  eq((await det(cut, src, box)).color, 'Beige');
+});
 test('Hochladen: Fotos lassen sich verschieben, der Name bleibt leer statt „IMG“', async () => {
   const move = W('moveUpPhoto');
   const u = { src: 'A', orig: 'A', extras: ['B', 'C', 'D'] };

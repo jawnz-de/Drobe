@@ -918,7 +918,7 @@ $('upAdd').addEventListener('click', async () => {
     Object.assign(rec, det);
     const nt = $('upNote').value.trim();
     if (nt) rec.note = nt;
-    if (!rec.color) applyColor(rec, await detectColor(rec.blob)); // von Hand gewählte Farbe hat Vorrang
+    if (!rec.color) applyColor(rec, await detectColor(rec.blob, res.source, res.srcBox)); // von Hand gewählte Farbe hat Vorrang
     await dbPut(coll.store, rec);
     coll.list.push(rec);
     uploadStep(null);

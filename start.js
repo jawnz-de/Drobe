@@ -18,14 +18,14 @@ async function migrateCategories() {
 
 // Teile ohne Farbe nachträglich auswerten (nur freigestellte; die anderen werden als geprüft markiert).
 // Läuft bei jedem Start und nach jedem Abgleich; `colorV` hebt frühere „geprüft“-Markierungen auf, wenn sich die Erkennung ändert.
-const COLOR_V = 3;
+const COLOR_V = 4; // 4: Lichtfarbe aus dem Hintergrund herausgerechnet
 let colorBusy = false;
 async function backfillColors() {
   if (colorBusy) return;
   colorBusy = true;
   try {
     for (const it of items.filter((i) => i.blob && i.colorV !== COLOR_V && !i.pick && (!i.color || i.hex))) { // von Hand gewählte Farben (ohne hex oder mit Pipette) bleiben
-      const c = await detectColor(it.blob);
+      const c = await detectColor(it.blob, it.source, it.srcBox);
       if (c) applyColor(it, c);
       it.colorV = COLOR_V;
       await dbPut('items', it);

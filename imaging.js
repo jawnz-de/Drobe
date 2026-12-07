@@ -297,18 +297,55 @@ function colorName(r, g, b) {
   if (s < 0.08) return l > 0.82 ? 'Weiß' : (h >= 15 && h < 65 && s >= 0.05 && l >= 0.45) ? 'Beige' : 'Grau';
   return hueName(h, s, l);
 }
-// Häufigste Farbe der sichtbaren Pixel; nur bei freigestellten Bildern (mit durchsichtigem Hintergrund), sonst null
-async function detectColor(blob) {
+// Lichtfarbe aus dem Hintergrund des Originalfotos: Wand oder Laken sind meist weiß/grau. Sind sie gelblich (Lampenlicht)
+// oder bläulich (Schatten), liefert das Faktoren je Kanal, die diesen Stich wieder herausrechnen. Bunter Hintergrund
+// (Holzboden, farbige Decke) ist kein Lichtstich: dann bleibt alles, wie es ist.
+function lightGains(srcImg, cutImg, box) {
+  const k = Math.min(1, 160 / Math.max(srcImg.naturalWidth, srcImg.naturalHeight));
+  const w = Math.max(1, Math.round(srcImg.naturalWidth * k)), h = Math.max(1, Math.round(srcImg.naturalHeight * k));
+  const a = document.createElement('canvas'); a.width = w; a.height = h;
+  const ga = a.getContext('2d', { willReadFrequently: true });
+  ga.drawImage(srcImg, 0, 0, w, h);
+  const bg = ga.getImageData(0, 0, w, h).data;
+  ga.clearRect(0, 0, w, h);
+  ga.drawImage(cutImg, (box.x || 0) * k, (box.y || 0) * k, cutImg.naturalWidth * k, cutImg.naturalHeight * k);
+  const cut = ga.getImageData(0, 0, w, h).data;
+  const pts = [];
+  for (let i = 0; i < bg.length; i += 4) {
+    if (cut[i + 3] > 10 || bg[i + 3] < 200) continue; // nur der Hintergrund
+    const s = bg[i] + bg[i + 1] + bg[i + 2];
+    if (s > 90 && s < 745) pts.push([s, bg[i], bg[i + 1], bg[i + 2]]); // ohne Schwarz und ohne ausgefressenes Weiß
+  }
+  if (pts.length < w * h * 0.08) return null;
+  pts.sort((x, y) => y[0] - x[0]);
+  const top = pts.slice(0, Math.max(20, pts.length >> 1)); // hellere Hälfte: dort zeigt sich die Lichtfarbe am deutlichsten
+  const m = [1, 2, 3].map((j) => top.reduce((t, p) => t + p[j], 0) / top.length);
+  const avg = (m[0] + m[1] + m[2]) / 3;
+  const cast = (Math.max(...m) - Math.min(...m)) / avg; // wie stark der Stich im Verhältnis zur Helligkeit ist
+  if (cast < 0.06 || cast > 0.45) return null; // kein Stich, oder der Hintergrund ist selbst farbig (Holz, bunte Decke)
+  return m.map((v) => Math.min(1.6, Math.max(0.6, 1 + 0.9 * (avg / v - 1)))); // fast ganz herausrechnen
+}
+// Häufigste Farbe der sichtbaren Pixel; nur bei freigestellten Bildern (mit durchsichtigem Hintergrund), sonst null.
+// Mit dem Originalfoto (source, srcBox) wird vorher die Lichtfarbe herausgerechnet: grauer Pulli unter Lampenlicht bleibt grau.
+async function detectColor(blob, source, srcBox) {
   try {
     const url = URL.createObjectURL(blob);
     let img;
     try { img = await loadImage(url); } finally { URL.revokeObjectURL(url); }
+    let gain = null;
+    if (source && srcBox) {
+      try {
+        const su = URL.createObjectURL(source);
+        try { gain = lightGains(await loadImage(su), img, srcBox); } finally { URL.revokeObjectURL(su); }
+      } catch (e) { gain = null; }
+    }
     const k = Math.min(1, 120 / Math.max(img.naturalWidth, img.naturalHeight));
     const w = Math.max(1, Math.round(img.naturalWidth * k)), h = Math.max(1, Math.round(img.naturalHeight * k));
     const c = document.createElement('canvas'); c.width = w; c.height = h;
     const g = c.getContext('2d', { willReadFrequently: true });
     g.drawImage(img, 0, 0, w, h);
     const px = g.getImageData(0, 0, w, h).data;
+    if (gain) for (let i = 0; i < px.length; i += 4) for (let j = 0; j < 3; j++) px[i + j] = Math.min(255, px[i + j] * gain[j]);
     const sum = {}; let seen = 0, clear = 0;
     for (let i = 0; i < px.length; i += 4) {
       if (px[i + 3] < 40) { clear++; continue; }
