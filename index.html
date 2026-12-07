@@ -137,7 +137,7 @@ try { var t = localStorage.getItem('jawnz-theme'); if (t === 'light' || t === 'd
     <p class="muted small picks-note" id="picksNote" hidden>Staff Picks: Teile, die das JAWNZ-Team ausgewählt hat.</p>
     <div class="grid feed-grid" id="feedGrid"></div>
     <div class="empty" id="feedEmpty" hidden></div>
-    <div class="feed-more"><button class="btn" type="button" id="feedMore" hidden>Mehr laden</button><button class="btn" type="button" id="feedRetry" hidden>Nochmal versuchen</button></div>
+    <div class="feed-more" id="feedEnd"><button class="btn" type="button" id="feedRetry" hidden>Nochmal versuchen</button></div>
   </section>
 
   <!-- SUCHE -->
@@ -299,6 +299,7 @@ try { var t = localStorage.getItem('jawnz-theme'); if (t === 'light' || t === 'd
   <form method="dialog" onsubmit="return false">
     <div class="up-preview"><div class="up-zoom"><img id="upPreview" alt=""></div></div>
     <div class="photo-row" id="upPhotos"></div>
+    <p class="muted small photo-hint" id="upPhotosHint" hidden>Foto gedrückt halten und ziehen, um die Reihenfolge zu ändern.</p>
     <p class="muted small" id="upBgNote"></p>
     <p class="muted small photo-hint">Das erste Foto ist das Titelbild. Tippe ein anderes an, um es dazu zu machen.</p>
     <div class="rotate">

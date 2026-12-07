@@ -214,6 +214,33 @@ test('Kaputtes Bild wird nie angezeigt und nach der Reparatur wieder sichtbar', 
     w.indexedDB.deleteDatabase('jawnz-test-bilder');
   }
 });
+test('Bild vom Gerät und im Speicher kaputt: kommt aus dem Konto, auch wenn der erste Versuch scheitert', async () => {
+  const w = frame.contentWindow, d = w.document, C = W('Cloud'), E = W('Errors');
+  const good = await png(5, 5, (c) => c.fillRect(0, 0, 5, 5));
+  const id = 'test-konto', before = W('db'), realFetch = C.fetchImage, realReport = E.report, said = [];
+  w.eval("openDb('jawnz-test-bilder2').then((d) => { db = d; window.__testDb = true; })");
+  ok(await until(() => w.__testDb), 'Test-Datenbank ging nicht auf');
+  const bad = () => new w.Blob(['kaputt'], { type: 'image/webp' });
+  await W('tx')('items', 'readwrite', (o) => o.put({ id, blob: bad(), created: 1 }));
+  const rec = { id, blob: bad(), created: 1 };
+  W('items').push(rec);
+  let asks = 0;
+  C.fetchImage = async () => (++asks === 1 ? null : good); // beim ersten Mal z. B. kurz keine Verbindung
+  E.report = (m) => said.push(m);
+  const img = d.createElement('img'); d.body.append(img);
+  try {
+    img.src = W('urlFor')(rec);
+    ok(await until(() => !img.classList.contains('img-wait') && img.naturalWidth === 5, 9000), 'blieb leer, Versuche: ' + asks);
+    ok(asks >= 2, 'kein zweiter Versuch');
+    ok(said.some((m) => /neu aus Konto, gespeichert/.test(m)), 'keine Meldung: ' + said.join(' | '));
+    eq((await W('tx')('items', 'readonly', (o) => o.get(id))).blob.size, good.size, 'nicht gespeichert');
+  } finally {
+    C.fetchImage = realFetch; E.report = realReport;
+    img.remove(); W('urls').delete(id); W('items').splice(W('items').indexOf(rec), 1);
+    W('db').close(); delete w.__testDb; w.__before = before; w.eval('db = window.__before; delete window.__before');
+    w.indexedDB.deleteDatabase('jawnz-test-bilder2');
+  }
+});
 test('Bild aus dem Netz, das nicht lädt: wird versteckt und erneut angefragt', async () => {
   const d = frame.contentWindow.document;
   const img = d.createElement('img'); d.body.append(img);
@@ -1480,6 +1507,8 @@ test('Legit-Check: Antippen der Zahl zeigt, wer so gestimmt hat; die Liste gibt 
   const js = await text('profile.js'), sql = await text('supabase/migrations/0076_legit_stimmen_sehen.sql');
   ok(/loggedIn \? openVoters\(owner, id, v\) : askLogin\(\)/.test(js), 'Zahl öffnet die Liste nicht');
   ok(js.includes("rpc('legit_voters'") && js.includes('Dein Name ist bei deiner Stimme'), 'Liste oder Hinweis fehlt');
+  ok(js.includes("b.onclick = async () => { // nochmal antippen nimmt die Stimme zurück") && js.includes("'Wer hat abgestimmt?'"), 'Echt/Fake antippen stimmt nicht ab');
+  ok(/\.locked #publicView, \.locked \.buy-bar/.test(await text('style.css')), 'Anmeldung lässt die Artikelseite durchscheinen');
   ok(/if me is null then raise exception/.test(sql) && /grant execute on function public\.legit_voters\(text, text, text\) to authenticated;/.test(sql), 'nur für Angemeldete');
   ok(/from public\.blocks/.test(sql), 'Sperren werden nicht beachtet');
 });
@@ -1662,11 +1691,41 @@ test('Feed: „Nur Kaufen“ zeigt nur Teile zum Verkauf, blättert dafür weite
     if (feed.saleOnly) { all.click(); await idle(); }
     P.feed = real.feed; P.showFeed = real.show;
     Object.assign(feed, before, { loading: false, loadedAt: 0 });
-    d.getElementById('feedGrid').replaceChildren(); d.getElementById('feedMore').hidden = true; bar.hidden = false;
+    d.getElementById('feedGrid').replaceChildren(); feed.more = false; bar.hidden = false;
     d.querySelectorAll('#feedSwitch .chip').forEach((c) => c.classList.toggle('active', c.dataset.kind === 'foryou'));
   }
 });
+test('Feed lädt beim Scrollen von allein nach, ohne Knopf', async () => {
+  const d = frame.contentWindow.document, P = W('Profile'), feed = W('feed');
+  const real = { feed: P.feed, show: P.showFeed }, before = { ...feed }, asked = [];
+  W('showView')('feed');
+  ok(await until(() => !feed.loading));
+  P.feed = async (kind, b) => { asked.push(b); return Array.from({ length: b ? 2 : 30 }, (_, i) => ({ username: 'a', id: 'n' + i, ts: 100 - i, vis: 'public' })); };
+  P.showFeed = async () => {};
+  try {
+    ok(!d.getElementById('feedMore'), 'Knopf ist noch da');
+    var cls = d.body.className; d.body.classList.remove('welcoming', 'locked'); // Startseite für Gäste verdeckt sonst den Feed
+    Object.assign(feed, { kind: 'items', stageChecked: true, ranked: false, saleOnly: false });
+    await W('loadFeed')(true);
+    ok(await until(() => asked.length === 2 && !feed.loading), 'nächste Seite kam nicht: ' + JSON.stringify([asked.length, W('state').view, !!d.getElementById('feedEnd').offsetParent, d.getElementById('feedEnd').getBoundingClientRect().top, frame.contentWindow.innerHeight, feed.more, d.body.className]));
+    eq([asked[1], feed.more], [71, false]);
+  } finally {
+    if (cls !== undefined) d.body.className = cls;
+    P.feed = real.feed; P.showFeed = real.show;
+    Object.assign(feed, before, { loading: false, loadedAt: 0, more: false });
+    d.getElementById('feedGrid').replaceChildren();
+  }
+});
 group('Fotos');
+test('Hochladen: Fotos lassen sich verschieben, der Name bleibt leer statt „IMG“', async () => {
+  const move = W('moveUpPhoto');
+  const u = { src: 'A', orig: 'A', extras: ['B', 'C', 'D'] };
+  eq([move(u, 3, 1), u.src, u.extras], [false, 'A', ['D', 'B', 'C']]);
+  eq([move(u, 2, 0), u.src, u.extras], [true, 'B', ['A', 'D', 'C']]); // vorne gelandet: neues Titelbild
+  const js = await text('upload.js');
+  ok(!/nameFromFile|upName'\)\.value = .*f\.name/.test(js), 'Dateiname landet noch im Namen');
+  ok(js.includes('drag: idle') && js.includes('function dragTile('), 'Ziehen fehlt');
+});
 const noisy = () => png(240, 240, (c) => { const d = c.createImageData(240, 240); for (let i = 0; i < d.data.length; i++) d.data[i] = i % 4 === 3 ? 255 : (Math.random() * 60 + 90) | 0; c.putImageData(d, 0, 0); });
 const cutPhoto = () => png(240, 240, (c) => { for (let y = 40; y < 200; y += 2) { c.fillStyle = 'rgb(' + y + ',40,90)'; c.fillRect(40, y, 160, 2); } });
 const alphaAt = async (blob, x, y) => { const img = await createImageBitmap(blob); const c = document.createElement('canvas'); c.width = img.width; c.height = img.height; const g = c.getContext('2d'); g.drawImage(img, 0, 0); return g.getImageData(x, y, 1, 1).data[3]; };

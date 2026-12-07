@@ -301,11 +301,14 @@ const Cloud = (() => {
   }
 
   // Anmeldefenster: aus der Gast-Ansicht heraus lässt es sich wieder schließen
+  let authScroll = 0;
   function showAuth(reg) {
     if (!$('welcome').hidden) { fromWelcome = true; closeWelcome(); }
     setMode(!!reg);
     document.body.classList.add('locked');
     $('auth').hidden = false;
+    authScroll = window.scrollY; window.scrollTo(0, 0); // sonst steht die Anmeldung halb verschoben da
+
     $('authCancel').hidden = !document.body.classList.contains('guest');
     $('authCancel').textContent = fromWelcome ? 'Zurück' : 'Abbrechen';
   }
@@ -448,7 +451,7 @@ const Cloud = (() => {
         err.textContent = /expired|invalid/i.test(String(ex && ex.message)) ? 'Der Code stimmt nicht oder ist abgelaufen. Fordere einen neuen an.' : authError(ex);
       } finally { $('resetSave').disabled = false; }
     };
-    $('authCancel').onclick = () => { if (fromWelcome) return showWelcome(); $('auth').hidden = true; document.body.classList.remove('locked'); };
+    $('authCancel').onclick = () => { if (fromWelcome) return showWelcome(); $('auth').hidden = true; document.body.classList.remove('locked'); window.scrollTo(0, authScroll); };
     for (const [code, name] of Object.entries(LANGS)) $('wlLang').append(new Option(name, code));
     $('wlLang').value = LANG;
     $('wlLangName').textContent = LANGS[LANG];

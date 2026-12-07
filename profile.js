@@ -410,41 +410,56 @@ const Profile = (() => {
       box.replaceChildren();
       box.append(el('h3', null, 'Legit-Check'));
       box.append(el('p', 'muted small', 'Die Community entscheidet mit, ob dieses Teil echt ist.'));
-      const counts = el('p', 'legit-counts');
-      for (const [v, mark] of [['real', '\u2713 '], ['fake', '\u2717 ']]) { // antippen: wer so gestimmt hat
-        const n = el('button', 'legit-count legit-' + v, mark + d[v] + (v === 'real' ? ' echt' : ' fake'));
-        n.type = 'button';
-        n.onclick = () => (loggedIn ? openVoters(owner, id, v) : askLogin());
-        counts.append(n);
+      const vote = !own && d.status !== 'cleared' && d.status !== 'frozen'; // eigene, geprüfte oder eingefrorene Teile: nur ansehen
+      const counts = el('div', 'legit-counts');
+      for (const [v, mark, word] of [['real', '\u2713', 'Echt'], ['fake', '\u2717', 'Fake']]) {
+        const b = el('button', 'legit-count legit-' + v + (d.mine === v ? ' on' : ''));
+        b.type = 'button';
+        b.append(el('span', null, mark + ' ' + word), el('strong', null, String(d[v])));
+        if (vote) {
+          b.setAttribute('aria-pressed', d.mine === v ? 'true' : 'false');
+          b.setAttribute('aria-label', (v === 'real' ? 'Sieht echt aus' : 'Sieht fake aus') + ', ' + d[v] + ' Stimmen');
+          b.onclick = async () => { // nochmal antippen nimmt die Stimme zurück
+            if (!loggedIn) return askLogin();
+            counts.querySelectorAll('button').forEach((x) => { x.disabled = true; });
+            try {
+              const r = await sb.rpc('legit_vote', { p_username: owner, p_id: id, p_verdict: d.mine === v ? null : v });
+              if (r.error) throw r.error;
+              haptic('select');
+              render(r.data);
+              if (r.data && r.data.mine) toast('Danke für deine Stimme');
+            } catch (e) {
+              console.error(e);
+              toast((e && e.message) || 'Das hat nicht geklappt.');
+              render(d);
+            }
+          };
+        } else b.onclick = () => (loggedIn ? openVoters(owner, id, v) : askLogin());
+        counts.append(b);
       }
       box.append(counts);
+      // wer wie gestimmt hat: die Zeile steht immer da, damit beim Abstimmen nichts springt; nur der Text blendet weich um
+      const had = box._votes, now = d.real + '/' + d.fake;
+      box._votes = now;
+      const who = el('p', 'muted small legit-who' + (had !== undefined && had !== now ? ' in' : ''));
+      if (d.real + d.fake === 0) who.append(el('span', null, 'Noch keine Stimmen.'));
+      else {
+        who.append(el('span', null, 'Wer hat abgestimmt?'), ' ');
+        for (const [v, word] of [['real', 'Echt'], ['fake', 'Fake']]) {
+          if (!d[v]) continue;
+          if (who.children.length > 1) who.append(' · ');
+          const l = el('button', 'linkish', word + ' (' + d[v] + ')');
+          l.type = 'button';
+          l.onclick = () => (loggedIn ? openVoters(owner, id, v) : askLogin());
+          who.append(l);
+        }
+      }
+      box.append(who);
       if (d.status === 'frozen') box.append(el('p', 'legit-frozen', 'Eingefroren: Dieses Teil wird gerade vom JAWNZ-Team geprüft. Neue Anfragen sind erst danach möglich.'));
       else if (d.status === 'cleared') box.append(el('p', 'legit-ok', 'Vom JAWNZ-Team geprüft.'));
-      else if (d.fake > 0) box.append(el('p', 'muted small', 'Ab ' + LEGIT_LIMIT + ' Fake-Stimmen wird das Teil eingefroren und vom Team geprüft.'));
+      else box.append(el('p', 'muted small', 'Ab ' + LEGIT_LIMIT + ' Fake-Stimmen wird das Teil eingefroren und vom Team geprüft.'));
       if (onFrozen) onFrozen(d.status === 'frozen');
-      if (own || d.status === 'cleared') return;
-      const row = el('div', 'legit-row');
-      for (const [v, label] of [['real', 'Sieht echt aus'], ['fake', 'Sieht fake aus']]) {
-        const b = el('button', 'btn' + (d.mine === v ? ' primary' : ''), label);
-        b.type = 'button';
-        b.setAttribute('aria-pressed', d.mine === v ? 'true' : 'false');
-        b.onclick = async () => {
-          if (!loggedIn) return askLogin();
-          row.querySelectorAll('button').forEach((x) => { x.disabled = true; });
-          try {
-            const r = await sb.rpc('legit_vote', { p_username: owner, p_id: id, p_verdict: d.mine === v ? null : v });
-            if (r.error) throw r.error;
-            render(r.data);
-            if (r.data && r.data.mine) toast('Danke für deine Stimme');
-          } catch (e) {
-            console.error(e);
-            toast((e && e.message) || 'Das hat nicht geklappt.');
-            render(d);
-          }
-        };
-        row.append(b);
-      }
-      box.append(row);
+      if (!vote) return;
       box.append(el('p', 'muted small legit-note', 'Dein Name ist bei deiner Stimme für Mitglieder sichtbar.'));
     };
     if (navigator.onLine) sb.rpc('legit_info', { p_username: owner, p_id: id }).then((r) => { if (!r.error) render(r.data); }, () => {}); // Migration 0052 fehlt noch: dann ohne Legit-Check
