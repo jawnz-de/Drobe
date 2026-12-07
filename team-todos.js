@@ -104,6 +104,13 @@
     await Team.draw(true);
   }
 
+  function doneButton(t) {
+    const b = btn('✓ Erledigen', 'take', async () => { b.disabled = true; await move(t, 'erledigt', null); });
+    b.setAttribute('aria-label', 'Aufgabe erledigen: ' + t.title);
+    return b;
+  }
+  const canFinish = (t) => !t.archived_at && t.status !== 'erledigt';
+
   /* ---------- Ziehen: mit der Maus sofort, am Touchscreen nach kurzem Halten ---------- */
   document.addEventListener('touchmove', (e) => { if (dragging) e.preventDefault(); }, { passive: false });
   function draggable(card, t) {
@@ -161,6 +168,7 @@
   function card(t) {
     const c = el('article', 'task'); c.dataset.id = t.id; c.dataset.color = person(t.created_by).color || '';
     c.append(el('div', 'tasktitle', t.title), tags(t), assignee(t), byline(t));
+    if (canFinish(t)) { const foot = el('div', 'cardfoot'); foot.append(doneButton(t)); c.append(foot); }
     opens(c, t); draggable(c, t);
     return c;
   }
@@ -222,7 +230,10 @@
     const side = el('div', 'side2');
     side.append(assignee(t));
     if (view.archive) side.append(btn('Zurückholen', null, async () => { if (!(await call('team_task_archive', { p_id: t.id, p_archived: false }, 'Aufgabe zurückgeholt.')).failed) Team.draw(true); }));
-    else side.append(select(STATUS, t.status, 'Status von ' + t.title, (v) => move(t, v, null)));
+    else {
+      if (canFinish(t)) side.append(doneButton(t));
+      side.append(select(STATUS, t.status, 'Status von ' + t.title, (v) => move(t, v, null)));
+    }
     row.append(main, side); opens(row, t);
     return row;
   }
@@ -309,8 +320,10 @@
       due.hidden = !shown; addDue.hidden = shown; noDue.hidden = !shown;
     };
     const take = btn('Übernehmen', 'primary', () => { who.value = me(); save('assignee'); });
+    const finish = btn('✓ Erledigen', null, () => { status.value = 'erledigt'; status.onchange(); });
     const drawMeta = (t) => {
       take.hidden = !free(t);
+      finish.hidden = !canFinish(t);
       showDue(t);
       meta.replaceChildren(marked({ by: t.created_by, byName: t.created_by_name, at: t.created_at, editedAt: t.edited_at, editedBy: t.edited_by, editedByName: t.edited_by_name }));
     };
@@ -422,7 +435,7 @@
       const [next] = await rows(Team.sb.from('team_task').select('*').eq('id', id));
       if (next) { status.value = next.status; adopt(next); }
     });
-    const head = el('div', 'sheethead'); head.append(status, take, btn('Schließen', 'push', close));
+    const head = el('div', 'sheethead'); head.append(status, take, finish, btn('Schließen', 'push', close));
     const archive = btn(task.archived_at ? 'Aus dem Archiv holen' : 'Ins Archiv', 'quiet', async () => {
       if (!task.archived_at && !window.confirm('Aufgabe ins Archiv legen? Dort kannst du sie jederzeit zurückholen.')) return;
       if ((await call('team_task_archive', { p_id: id, p_archived: !task.archived_at }, task.archived_at ? 'Aufgabe zurückgeholt.' : 'Aufgabe archiviert.')).failed) return;

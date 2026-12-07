@@ -129,6 +129,10 @@ select { cursor: pointer; }
 .assignee:empty { display: none; }
 .assignee.free, .side2 .assignee.free { flex: none; max-width: none; white-space: nowrap; }
 .assignee .take { min-height: 30px; padding: 2px 12px; font-size: 13px; border-radius: 99px; margin-left: auto; }
+.cardfoot { display: flex; justify-content: flex-end; }
+button.take { min-height: 30px; padding: 2px 12px; font-size: 13px; border-radius: 99px; white-space: nowrap; }
+.sheethead { flex-wrap: wrap; }
+.taskline .side2 { flex-wrap: wrap; }
 .task.dragsrc { opacity: .35; }
 .task.ghost { position: fixed; left: 0; top: 0; z-index: 20; pointer-events: none; box-shadow: 0 14px 34px rgba(0,0,0,.28); }
 .dropmark { height: 3px; border-radius: 3px; background: var(--text); }
@@ -231,6 +235,10 @@ dialog#sheet::backdrop { background: rgba(0,0,0,.45); }
 @media (hover: hover) { .idea:hover { background: var(--side); } }
 .excerpt { font-size: 14px; white-space: pre-wrap; overflow-wrap: anywhere; display: -webkit-box; -webkit-line-clamp: 4; -webkit-box-orient: vertical; overflow: hidden; }
 .idea .byline { margin-top: auto; }
+.ideapeople { display: flex; flex-wrap: wrap; gap: 6px 12px; }
+.ideapeople:empty { display: none; }
+button.make { justify-self: start; align-self: flex-start; }
+.field .label { display: block; font-size: 13px; color: var(--muted); margin-bottom: 6px; }
 textarea.ideatext { min-height: 220px; }
 
 /* ---------- Seiten ---------- */
