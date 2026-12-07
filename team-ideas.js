@@ -1,6 +1,6 @@
-// Team-Seite, Bereich Ideen: Sammlung mit Ordnern (Datenbank: Migration 0073)
+// Team-Seite, Bereich Ideen: Sammlung mit Ordnern (Datenbank: Migrationen 0073 und 0077)
 (() => {
-  const { el, btn, when, toast, call, person, marked } = Team;
+  const { el, btn, when, toast, call, person, avatar, marked } = Team;
   const STORE = 'jawnz-team-ideas';
   const view = { folder: '', archive: false }; // folder: '' alle, 'none' ohne Ordner, sonst Kennung
   try { Object.assign(view, JSON.parse(localStorage.getItem(STORE)) || {}); } catch (e) { /* Standardansicht */ }
@@ -11,13 +11,31 @@
   const folderName = (id) => (folders.find((f) => f.id === id) || {}).name || '';
   const loadFolders = async () => { folders = await rows(Team.sb.from('team_folder').select('id, name').order('created_at').order('name')); };
   async function load() {
-    const q = Team.sb.from('team_idea').select('*');
+    const q = Team.sb.from('team_idea').select('*, team_idea_person(user_id), team_idea_task(task_id)');
     [ideas] = await Promise.all([
       rows(view.archive ? q.not('archived_at', 'is', null).order('archived_at', { ascending: false }).limit(300) : q.is('archived_at', null).order('created_at', { ascending: false })),
       loadFolders(),
     ]);
   }
   const inFolder = (i, f) => !f || (f === 'none' ? !i.folder : i.folder === f);
+
+  // Eine eingebettete Zeile kommt je nach Schlüssel einzeln oder als Liste
+  const first = (x) => (Array.isArray(x) ? x[0] : x) || null;
+  function people(i) {
+    const box = el('div', 'ideapeople');
+    for (const { user_id: id } of i.team_idea_person || []) {
+      const p = person(id); const one = el('span', 'assignee'); one.append(avatar(p, 'mini'), el('span', 'small', p.username)); box.append(one);
+    }
+    return box;
+  }
+  async function toTask(id) {
+    const r = await call('team_idea_to_task', { p_id: id });
+    if (r.failed) return;
+    if (r.data.new) toast('Als Aufgabe unter „Offen“ angelegt.');
+    document.getElementById('sheet').close();
+    await Team.go('todos');
+    await Team.openTask(r.data.id);
+  }
 
   async function newFolder() {
     const name = (window.prompt('Name des neuen Ordners') || '').trim(); if (!name) return null;
@@ -32,6 +50,8 @@
     c.append(el('div', 'tasktitle', i.title));
     if (i.body && i.body.trim() !== i.title) c.append(el('div', 'excerpt muted', i.body));
     if (i.folder && !view.folder) c.append(el('span', 'tag', folderName(i.folder)));
+    if (first(i.team_idea_task)) c.append(el('span', 'tag', '✓ Als To-do angelegt'));
+    c.append(people(i));
     const by = el('div', 'muted byline', 'von ' + p.username + ', ' + when(i.created_at));
     if (i.edited_at) by.append(' · bearbeitet von ' + person(i.edited_by, i.edited_by_name).username + ', ' + when(i.edited_at));
     c.append(by);
@@ -68,8 +88,15 @@
   }
 
   async function openIdea(id, fresh) {
-    let idea;
-    try { [idea] = await rows(Team.sb.from('team_idea').select('*').eq('id', id)); await loadFolders(); }
+    let idea, on, task;
+    const loadLinks = async () => {
+      const [a, b] = await Promise.all([
+        rows(Team.sb.from('team_idea_person').select('user_id').eq('idea_id', id)),
+        rows(Team.sb.from('team_idea_task').select('task_id').eq('idea_id', id)),
+      ]);
+      on = a.map((x) => x.user_id); task = b[0] ? b[0].task_id : null;
+    };
+    try { [idea] = await rows(Team.sb.from('team_idea').select('*').eq('id', id)); await loadFolders(); await loadLinks(); }
     catch (e) { console.error(e); toast('Die Idee konnte nicht geladen werden.', true); return; }
     if (!idea) { toast('Die Idee gibt es nicht mehr.', true); return; }
     const box = el('div', 'sheet'), meta = el('div');
@@ -87,6 +114,27 @@
     fill();
     const folderField = form.field('folder', 'Ordner', folder);
     const addFolder = btn('+ Ordner', 'quiet', async () => { const nid = await newFolder(); if (!nid) return; fill(); folder.value = nid; form.save('folder'); });
+    // Wer ist dabei: antippen trägt ein oder aus
+    const who = el('div', 'row');
+    const drawWho = () => {
+      const list = [...Team.state.members.map((m) => m.id), ...on.filter((u) => !Team.state.members.some((m) => m.id === u))];
+      who.replaceChildren(...list.map((u) => {
+        const p = person(u), there = on.includes(u);
+        const b = btn('', 'chip', async () => {
+          b.disabled = true;
+          await call('team_idea_person_set', { p_idea: id, p_user: u, p_on: !there });
+          try { await loadLinks(); } catch (e) { console.error(e); toast('Neu laden hat nicht geklappt.', true); }
+          drawWho();
+        });
+        b.setAttribute('aria-pressed', String(there)); b.append(avatar(p, 'mini'), el('span', null, p.username));
+        return b;
+      }));
+    };
+    drawWho();
+    const whoBox = el('div', 'field'); whoBox.append(el('span', 'label', 'Wer ist dabei?'), who);
+    const make = btn('', 'primary make', async () => { if (await form.flush()) await toTask(id); else toast('Es gibt noch Ungespeichertes. Bitte oben entscheiden.', true); });
+    const drawMake = () => { make.textContent = task ? 'Zur Aufgabe →' : 'Als To-do anlegen'; };
+    drawMake();
     const close = async () => {
       if (box.contains(document.activeElement)) document.activeElement.blur();
       if (!(await form.flush())) { toast('Es gibt noch Ungespeichertes. Bitte oben entscheiden.', true); return; }
@@ -99,7 +147,7 @@
       if ((await call('team_idea_archive', { p_id: id, p_archived: !idea.archived_at }, idea.archived_at ? 'Idee zurückgeholt.' : 'Idee archiviert.')).failed) return;
       document.getElementById('sheet').close(); Team.draw(true);
     });
-    box.append(head, form.field('title', '', title), meta, folderField, addFolder, form.field('body', 'Text', text), archive);
+    box.append(head, form.field('title', '', title), meta, folderField, addFolder, form.field('body', 'Text', text), whoBox, make, archive);
     drawMeta(idea);
     Team.openSheet(box, close);
     if (fresh) { title.focus(); title.select(); } else head.querySelector('button').focus();
