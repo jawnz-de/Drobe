@@ -181,6 +181,9 @@ const imgDecodes = (blob) => new Promise((resolve) => {
   const done = (ok) => { URL.revokeObjectURL(url); resolve(ok); };
   probe.onload = () => done(true); probe.onerror = () => done(false); probe.src = url;
 });
+// Kopie eines Bildes ganz im Arbeitsspeicher; null, wenn es sich nicht mehr lesen lässt
+const inMemory = async (blob) => { try { return blob ? new Blob([await blob.arrayBuffer()], { type: blob.type }) : null; } catch (e) { return null; } };
+let imgReported = false; // einmal je Start melden, damit die Ursache im Fehlerprotokoll auftaucht
 // Ein gespeichertes Bild lässt sich nicht anzeigen: frisch lesen, sonst die Kopie aus dem Konto holen
 async function repairLocalImg(img, src) {
   const small = [...tbUrls].find(([, c]) => c.url === src);
@@ -202,8 +205,13 @@ async function repairLocalImg(img, src) {
   const store = thumb ? 'outfits' : 'items', field = thumb ? 'thumb' : 'blob', id = thumb ? key.slice(6) : key;
   const rec = thumb ? outfits.find((o) => o.id === id) : itemById(id);
   if (!rec) return;
+  if (!imgReported) {
+    imgReported = true;
+    const old = await inMemory(rec[field]);
+    Errors.report(`Bild vom Gerät hing (${store}, ${img.complete ? 'Fehler' : 'lädt nicht'}, alte Datei ${old ? 'lesbar, ' + (await imgDecodes(old) ? 'anzeigbar' : 'nicht anzeigbar') : 'nicht lesbar'})`);
+  }
   const cur = await tx(store, 'readonly', (o) => o.get(id));
-  let blob = cur && cur[field];
+  let blob = await inMemory(cur && cur[field]);
   if (!(await imgDecodes(blob))) {
     blob = await Cloud.fetchImage(store, id);
     if (!(await imgDecodes(blob))) { // z. B. offline: der nächste Versuch probiert es wieder
@@ -251,6 +259,22 @@ function retryBrokenImages() {
 }
 window.addEventListener('online', retryBrokenImages);
 document.addEventListener('visibilitychange', () => { if (document.visibilityState === 'visible') retryBrokenImages(); });
+// Manche Bilder vom Gerät bleiben in der iOS-App leer, ohne dass ein Fehler gemeldet wird: sichtbare Bilder,
+// die zweimal hintereinander nicht da sind, werden wie kaputte behandelt
+const imgSeenEmpty = new WeakMap(); // img -> Adresse beim letzten Blick
+function checkStuckImages() {
+  if (document.visibilityState === 'hidden') return;
+  document.querySelectorAll('img[src^="blob:"]').forEach((img) => {
+    if (img.classList.contains('img-wait') || (img.complete && img.naturalWidth)) return imgSeenEmpty.delete(img);
+    const r = img.getBoundingClientRect();
+    if (!r.width || r.bottom < 0 || r.top > window.innerHeight) return imgSeenEmpty.delete(img); // noch nicht dran (lazy)
+    if (imgSeenEmpty.get(img) !== img.src) return imgSeenEmpty.set(img, img.src);
+    imgSeenEmpty.delete(img);
+    img.classList.add('img-wait');
+    retryImg(img);
+  });
+}
+setInterval(checkStuckImages, 2500);
 // Neue Adresse für ein gespeichertes Bild: überall, wo die alte noch steht, wird sie ersetzt, erst dann freigegeben
 function renewUrl(key) {
   const old = urls.get(key);
