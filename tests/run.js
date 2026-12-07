@@ -1480,6 +1480,8 @@ test('Legit-Check: Antippen der Zahl zeigt, wer so gestimmt hat; die Liste gibt 
   const js = await text('profile.js'), sql = await text('supabase/migrations/0076_legit_stimmen_sehen.sql');
   ok(/loggedIn \? openVoters\(owner, id, v\) : askLogin\(\)/.test(js), 'Zahl öffnet die Liste nicht');
   ok(js.includes("rpc('legit_voters'") && js.includes('Dein Name ist bei deiner Stimme'), 'Liste oder Hinweis fehlt');
+  ok(js.includes("b.onclick = async () => { // nochmal antippen nimmt die Stimme zurück") && js.includes("'Wer hat abgestimmt?'"), 'Echt/Fake antippen stimmt nicht ab');
+  ok(/\.locked #publicView, \.locked \.buy-bar/.test(await text('style.css')), 'Anmeldung lässt die Artikelseite durchscheinen');
   ok(/if me is null then raise exception/.test(sql) && /grant execute on function public\.legit_voters\(text, text, text\) to authenticated;/.test(sql), 'nur für Angemeldete');
   ok(/from public\.blocks/.test(sql), 'Sperren werden nicht beachtet');
 });
