@@ -356,3 +356,28 @@ mark { background: color-mix(in srgb, #ffcc00 45%, transparent); color: inherit;
   .content { padding: 24px 16px 80px; }
   .pagehead h1 { font-size: 22px; }
 }
+
+/* ---------- Ruhiger und weicher ---------- */
+html { scrollbar-gutter: stable; }
+.task { gap: 8px; padding: 12px; border-radius: 12px; }
+.cardfoot { justify-content: space-between; align-items: center; gap: 8px; }
+.cardfoot .byline { min-width: 0; overflow-wrap: anywhere; }
+.cardfoot button.take { flex: none; background: transparent; box-shadow: inset 0 0 0 1px var(--line); }
+.col { border-radius: 18px; }
+.idea { border-radius: 12px; }
+
+button, .btn, .chip, .task, .idea, .msg, input, select, textarea, .col { transition: background-color .15s ease, border-color .15s ease, box-shadow .15s ease, filter .15s ease, transform .12s ease, opacity .15s ease; }
+.task.ghost { transition: none; }
+button:active:not(:disabled), .btn:active { transform: scale(.97); }
+@media (hover: hover) { .task:hover, .idea:hover { box-shadow: 0 6px 18px rgba(0,0,0,.09); } }
+
+@keyframes rein { from { opacity: 0; transform: translateY(6px); } }
+.enter { animation: rein .22s cubic-bezier(.22, 1, .36, 1); }
+.nav.open { animation: rein .2s cubic-bezier(.22, 1, .36, 1); }
+dialog#sheet[open] { animation: rein .24s cubic-bezier(.22, 1, .36, 1); }
+dialog#sheet[open]::backdrop { animation: dunkel .24s ease; }
+@keyframes dunkel { from { opacity: 0; } }
+#toast { animation: hinweis .22s cubic-bezier(.22, 1, .36, 1); }
+@keyframes hinweis { from { opacity: 0; transform: translate(-50%, 8px); } }
+
+@media (prefers-reduced-motion: reduce) { *, *::before, *::backdrop { animation: none !important; transition: none !important; } }

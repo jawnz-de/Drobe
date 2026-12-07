@@ -75,10 +75,9 @@
     return box;
   }
   // Wer hat's geschrieben, wer zuletzt geändert
+  // Auf Karten nur kurz; wer zuletzt geändert hat, steht im Aufgabenfenster
   function byline(t) {
-    const box = el('div', 'muted byline', 'von ' + person(t.created_by, t.created_by_name).username + ', ' + when(t.created_at));
-    if (t.edited_at) box.append(' · bearbeitet von ' + person(t.edited_by, t.edited_by_name).username + ', ' + when(t.edited_at));
-    return box;
+    return el('div', 'muted byline', 'von ' + person(t.created_by, t.created_by_name).username + ', ' + when(t.created_at));
   }
   function opens(node, t) {
     node.tabIndex = 0; node.setAttribute('role', 'button'); node.setAttribute('aria-label', 'Aufgabe öffnen: ' + t.title);
@@ -167,8 +166,9 @@
   /* ---------- Board ---------- */
   function card(t) {
     const c = el('article', 'task'); c.dataset.id = t.id; c.dataset.color = person(t.created_by).color || '';
-    c.append(el('div', 'tasktitle', t.title), tags(t), assignee(t), byline(t));
-    if (canFinish(t)) { const foot = el('div', 'cardfoot'); foot.append(doneButton(t)); c.append(foot); }
+    const foot = el('div', 'cardfoot'); foot.append(byline(t));
+    if (canFinish(t)) foot.append(doneButton(t));
+    c.append(el('div', 'tasktitle', t.title), tags(t), assignee(t), foot);
     opens(c, t); draggable(c, t);
     return c;
   }
@@ -418,8 +418,9 @@
       area.focus();
     }
     const addComment = el('form', 'addcomment'); const commentInput = el('textarea'); commentInput.placeholder = 'Kommentar schreiben'; commentInput.maxLength = 4000; commentInput.setAttribute('aria-label', 'Kommentar schreiben');
-    const commentGo = el('button', 'primary', 'Senden'); commentGo.type = 'submit'; addComment.append(commentInput, commentGo);
-    addComment.onsubmit = async (ev) => { ev.preventDefault(); const v = commentInput.value.trim(); if (!v || commentGo.disabled) return; commentGo.disabled = true; if (!(await act('team_comment_add', { p_task: id, p_body: v })).failed) commentInput.value = ''; commentGo.disabled = false; };
+    const commentGo = el('button', 'primary', 'Kommentieren'); commentGo.type = 'submit'; commentGo.hidden = true; addComment.append(commentInput, commentGo);
+    commentInput.oninput = () => { commentGo.hidden = !commentInput.value.trim(); }; // der Knopf erscheint erst, wenn etwas dasteht
+    addComment.onsubmit = async (ev) => { ev.preventDefault(); const v = commentInput.value.trim(); if (!v || commentGo.disabled) return; commentGo.disabled = true; if (!(await act('team_comment_add', { p_task: id, p_body: v })).failed) commentInput.value = ''; commentGo.disabled = false; commentInput.oninput(); };
 
     async function close() {
       if (box.contains(document.activeElement)) document.activeElement.blur();
