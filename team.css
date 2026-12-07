@@ -387,3 +387,5 @@ dialog#sheet[open]::backdrop { animation: dunkel .24s ease; }
 .suggest { position: absolute; left: 0; right: 0; top: calc(100% + 4px); z-index: 8; display: grid; background: var(--surface); border: 1px solid var(--line); border-radius: 12px; padding: 4px; box-shadow: 0 10px 30px rgba(0,0,0,.18); }
 .suggest button { justify-content: flex-start; background: transparent; min-height: 40px; }
 .suggest button[aria-selected="true"] { background: var(--gray); font-weight: 600; }
+
+.goto { align-self: center; flex: none; color: var(--muted); font-size: 20px; line-height: 1; }
