@@ -1690,6 +1690,15 @@ test('Feed lädt beim Scrollen von allein nach, ohne Knopf', async () => {
   }
 });
 group('Fotos');
+test('Hochladen: Fotos lassen sich verschieben, der Name bleibt leer statt „IMG“', async () => {
+  const move = W('moveUpPhoto');
+  const u = { src: 'A', orig: 'A', extras: ['B', 'C', 'D'] };
+  eq([move(u, 3, 1), u.src, u.extras], [false, 'A', ['D', 'B', 'C']]);
+  eq([move(u, 2, 0), u.src, u.extras], [true, 'B', ['A', 'D', 'C']]); // vorne gelandet: neues Titelbild
+  const js = await text('upload.js');
+  ok(!/nameFromFile|upName'\)\.value = .*f\.name/.test(js), 'Dateiname landet noch im Namen');
+  ok(js.includes('drag: idle') && js.includes('function dragTile('), 'Ziehen fehlt');
+});
 const noisy = () => png(240, 240, (c) => { const d = c.createImageData(240, 240); for (let i = 0; i < d.data.length; i++) d.data[i] = i % 4 === 3 ? 255 : (Math.random() * 60 + 90) | 0; c.putImageData(d, 0, 0); });
 const cutPhoto = () => png(240, 240, (c) => { for (let y = 40; y < 200; y += 2) { c.fillStyle = 'rgb(' + y + ',40,90)'; c.fillRect(40, y, 160, 2); } });
 const alphaAt = async (blob, x, y) => { const img = await createImageBitmap(blob); const c = document.createElement('canvas'); c.width = img.width; c.height = img.height; const g = c.getContext('2d'); g.drawImage(img, 0, 0); return g.getImageData(x, y, 1, 1).data[3]; };
