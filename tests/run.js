@@ -1450,6 +1450,26 @@ test('Chat löschen (Datenbank): nur für mich verstecken, keine Nachricht wird 
   ok(/revoke all on public\.thread_hidden from anon, authenticated/.test(sql));
 });
 
+test('Bilder vom Gerät: bleibt eines ohne Fehlermeldung leer, wird es erkannt und neu geholt', () => {
+  const w = frame.contentWindow, d = w.document, img = d.createElement('img');
+  img.style.cssText = 'position:fixed;top:0;left:0;width:50px;height:50px';
+  Object.defineProperty(img, 'complete', { value: false });
+  img.src = 'blob:' + w.location.origin + '/gibt-es-nicht';
+  d.body.append(img);
+  try {
+    W('checkStuckImages')();
+    eq(img.classList.contains('img-wait'), false, 'beim ersten Blick darf es noch laden');
+    W('checkStuckImages')();
+    eq(img.classList.contains('img-wait'), true, 'beim zweiten Blick gilt es als hängend');
+  } finally { img.remove(); }
+});
+test('Bilder vom Gerät: Kopie im Arbeitsspeicher, nicht Lesbares wird null', async () => {
+  const w = frame.contentWindow;
+  const copy = await W('inMemory')(new w.Blob(['abc'], { type: 'image/png' }));
+  eq([copy.size, copy.type], [3, 'image/png']);
+  eq(await W('inMemory')({ arrayBuffer: () => Promise.reject(new Error('weg')) }), null);
+});
+
 test('iOS-App: das gewählte Erscheinungsbild geht an die App, damit Uhrzeit und Akku dazu passen', () => {
   const w = frame.contentWindow, root = w.document.documentElement, before = root.dataset.theme, kit = w.webkit, sent = [];
   try {
