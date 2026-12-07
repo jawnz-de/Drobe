@@ -438,9 +438,12 @@ const Profile = (() => {
         counts.append(b);
       }
       box.append(counts);
-      const hadWho = !!box._who; box._who = d.real + d.fake > 0;
-      if (d.real + d.fake > 0) { // wer wie gestimmt hat; nach der ersten Stimme klappt die Zeile sanft auf
-        const who = el('p', 'muted small legit-who' + (hadWho || !box._shown ? '' : ' in'));
+      // wer wie gestimmt hat: die Zeile steht immer da, damit beim Abstimmen nichts springt; nur der Text blendet weich um
+      const had = box._votes, now = d.real + '/' + d.fake;
+      box._votes = now;
+      const who = el('p', 'muted small legit-who' + (had !== undefined && had !== now ? ' in' : ''));
+      if (d.real + d.fake === 0) who.append(el('span', null, 'Noch keine Stimmen.'));
+      else {
         who.append(el('span', null, 'Wer hat abgestimmt?'), ' ');
         for (const [v, word] of [['real', 'Echt'], ['fake', 'Fake']]) {
           if (!d[v]) continue;
@@ -450,14 +453,11 @@ const Profile = (() => {
           l.onclick = () => (loggedIn ? openVoters(owner, id, v) : askLogin());
           who.append(l);
         }
-        const wrap = el('div', 'legit-who-wrap' + (who.classList.contains('in') ? ' in' : ''));
-        wrap.append(who);
-        box.append(wrap);
       }
-      box._shown = true;
+      box.append(who);
       if (d.status === 'frozen') box.append(el('p', 'legit-frozen', 'Eingefroren: Dieses Teil wird gerade vom JAWNZ-Team geprüft. Neue Anfragen sind erst danach möglich.'));
       else if (d.status === 'cleared') box.append(el('p', 'legit-ok', 'Vom JAWNZ-Team geprüft.'));
-      else if (d.fake > 0) box.append(el('p', 'muted small', 'Ab ' + LEGIT_LIMIT + ' Fake-Stimmen wird das Teil eingefroren und vom Team geprüft.'));
+      else box.append(el('p', 'muted small', 'Ab ' + LEGIT_LIMIT + ' Fake-Stimmen wird das Teil eingefroren und vom Team geprüft.'));
       if (onFrozen) onFrozen(d.status === 'frozen');
       if (!vote) return;
       box.append(el('p', 'muted small legit-note', 'Dein Name ist bei deiner Stimme für Mitglieder sichtbar.'));

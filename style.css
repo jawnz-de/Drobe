@@ -1413,13 +1413,9 @@ button.hist-row:hover b { text-decoration: underline; }
 .legit-count.on.legit-real { border-color: #2e8b57; background: rgba(46, 139, 87, .12); }
 .legit-count.on.legit-fake { border-color: #c0392b; background: rgba(192, 57, 43, .12); }
 .legit-who { margin: 6px 0 0; }
-.legit-who-wrap { display: grid; grid-template-rows: 1fr; }
-.legit-who-wrap > .legit-who { min-height: 0; overflow: hidden; }
-.legit-who-wrap.in { animation: legitWhoOpen .38s cubic-bezier(.23, 1, .32, 1); }
-.legit-who-wrap.in > .legit-who { animation: legitWhoFade .38s cubic-bezier(.23, 1, .32, 1); }
-@keyframes legitWhoOpen { from { grid-template-rows: 0fr; } }
-@keyframes legitWhoFade { from { opacity: 0; transform: translateY(-4px); } }
-@media (prefers-reduced-motion: reduce) { .legit-who-wrap.in, .legit-who-wrap.in > .legit-who { animation: none; } }
+.legit-who.in { animation: legitWhoFade .25s ease-out; }
+@keyframes legitWhoFade { from { opacity: 0; } }
+@media (prefers-reduced-motion: reduce) { .legit-who.in { animation: none; } }
 .legit-who .linkish { padding: 0; font-size: inherit; }
 .legit-note { margin: 8px 0 0; }
 .legit-fake { color: #c0392b; }
