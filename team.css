@@ -381,3 +381,9 @@ dialog#sheet[open]::backdrop { animation: dunkel .24s ease; }
 @keyframes hinweis { from { opacity: 0; transform: translate(-50%, 8px); } }
 
 @media (prefers-reduced-motion: reduce) { *, *::before, *::backdrop { animation: none !important; transition: none !important; } }
+
+/* Vorschläge beim Tippen (suggest.js) */
+.suggestwrap { position: relative; flex: 1; min-width: 0; }
+.suggest { position: absolute; left: 0; right: 0; top: calc(100% + 4px); z-index: 8; display: grid; background: var(--surface); border: 1px solid var(--line); border-radius: 12px; padding: 4px; box-shadow: 0 10px 30px rgba(0,0,0,.18); }
+.suggest button { justify-content: flex-start; background: transparent; min-height: 40px; }
+.suggest button[aria-selected="true"] { background: var(--gray); font-weight: 600; }
