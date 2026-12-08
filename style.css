@@ -1420,7 +1420,6 @@ button.hist-row:hover b { text-decoration: underline; }
 .legit-note { margin: 8px 0 0; }
 .legit-fake { color: #c0392b; }
 .legit-real { color: #2e8b57; }
-.legit-frozen { margin: 8px 0; padding: 10px 12px; border-radius: 12px; background: rgba(192, 57, 43, .12); color: #c0392b; font-size: 14px; }
 .legit-ok { margin: 8px 0; font-size: 14px; color: #2e8b57; }
 .legit-row { display: flex; gap: 8px; margin-top: 10px; }
 .legit-row .btn { flex: 1; }

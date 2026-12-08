@@ -116,6 +116,7 @@ function buildItemView(it) {
   if (Array.isArray(it.history) && it.history.length) v.append(ownHistory(it));
   const me = Cloud.user();
   if (me && visOf(it) !== 'private') v.insertBefore(itemStatsBox(me.name, it.id, true), dl); // Likes und Aufrufe
+  if (me && visOf(it) !== 'private') v.append(Profile.legitBox(me.name, it.id, true, true, () => {}, () => v.contains(h))); // wie die anderen abgestimmt haben
   if (me) v.append(commentsBox(me.name, it.id));
 }
 // Verlauf: wer das Teil vor mir hatte (bei gekauften Teilen)

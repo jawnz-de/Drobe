@@ -1510,6 +1510,10 @@ test('Legit-Check: Antippen der Zahl zeigt, wer so gestimmt hat; die Liste gibt 
   ok(js.includes("b.onclick = async () => { // nochmal antippen nimmt die Stimme zurück") && js.includes("'Wer hat abgestimmt?'"), 'Echt/Fake antippen stimmt nicht ab');
   ok(/\.locked #publicView, \.locked \.buy-bar/.test(await text('style.css')), 'Anmeldung lässt die Artikelseite durchscheinen');
   ok(/if me is null then raise exception/.test(sql) && /grant execute on function public\.legit_voters\(text, text, text\) to authenticated;/.test(sql), 'nur für Angemeldete');
+  // 0079: kein Einfrieren mehr, eigene Teile zeigen den Legit-Check (Handy und Computer)
+  const sql79 = await text('supabase/migrations/0079_legit_ohne_einfrieren.sql'), fn = sql79.split('$$')[1];
+  ok(!/frozen/.test(fn) && /set legit_status = null[^;]*where legit_status = 'frozen'/.test(sql79), 'friert noch ein');
+  ok(!/eingefroren/i.test(js) && /legitBox\(me\.name, it\.id, true, true/.test(js) && /Profile\.legitBox\(me\.name, it\.id, true/.test(await text('item.js')), 'eigene Teile ohne Legit-Check');
   ok(/from public\.blocks/.test(sql), 'Sperren werden nicht beachtet');
 });
 

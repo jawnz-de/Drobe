@@ -285,7 +285,7 @@ const I18N_PATTERNS = {
     [/^Alle (\d+) Kommentare ansehen$/, 'View all $1 comments'], [/^([\d.]+) Personen haben es gemerkt$/, '$1 people saved this'], [/^([\d.]+) Aufrufe$/, '$1 views'], [/^(\d+) Min\.$/, '$1 min'], [/^(\d+) Std\.$/, '$1 h'],
     // zusammengesetzte Sätze mit Zahlen und Namen; Teile davon werden mit trText mitübersetzt
     [/^seit (\d.+)$/, 'since $1'], [/^bis (\d.+)$/, 'until $1'], [/^1 Outfit$/, '1 outfit'], [/^(\d+) Outfits$/, '$1 outfits'], [/^1 Bewertung$/, '1 review'], [/^(\d+) Bewertungen$/, '$1 reviews'], [/^(\d+) fehlt$/, '$1 missing'],
-    [/^✓ (\d+) echt$/, '✓ $1 real'], [/^Ab (\d+) Fake-Stimmen wird das Teil eingefroren und vom Team geprüft\.$/, 'From $1 fake votes on, the item is frozen and checked by the team.'],
+    [/^✓ (\d+) echt$/, '✓ $1 real'],
     [/^(\d+) Teil: (.+)$/, (m, n, v) => n + ' item: ' + trText(v)], [/^(\d+) Teile: (.+)$/, (m, n, v) => n + ' items: ' + trText(v)],
     [/^1 Teil gelöscht$/, '1 item deleted'], [/^(\d+) Teile gelöscht$/, '$1 items deleted'],
     [/^(\d+) Teile? löschen\?(?: (Ein Outfit verwendet|(\d+) Outfits verwenden) davon Teile, sie verschwinden dort\.)? Das lässt sich nicht rückgängig machen\.$/, (m, n, used, u) => 'Delete ' + n + (n === '1' ? ' item?' : ' items?') + (used ? ' ' + (u ? u + ' outfits use' : 'One outfit uses') + ' some of them; they will disappear there.' : '') + ' This cannot be undone.'],
