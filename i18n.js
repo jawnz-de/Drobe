@@ -177,6 +177,7 @@ const I18N = {
     'Ein Teil fehlt, es wurde aus dem Schrank gelöscht': 'One item is missing, it was deleted from the closet',
     'Noch keine Outfits gemerkt': 'No outfits saved yet',
     'Noch keine Teile gemerkt': 'No items saved yet',
+    'Neuer Ordner': 'New board', 'Teile sortieren': 'Sort your items', 'Umbenennen': 'Rename', 'Leer': 'Empty', 'In Ordner': 'To board', 'In Ordner speichern': 'Save to board', 'Erstellen': 'Create', 'Ordner umbenennen': 'Rename board', 'Ordner gelöscht': 'Board deleted', 'Aus dem Ordner genommen': 'Removed from board', 'In Ordner verschieben': 'Move to board', 'Name des neuen Ordners': 'Name of the new board', 'Name des Ordners': 'Board name', 'Name, z. B. Winter oder Wunschliste': 'Name, e.g. Winter or Wishlist', 'Kein Ordner (nur unter „Alle“)': 'No board (only under “All”)', 'Dieser Ordner ist noch leer': 'This board is still empty', 'Tippe bei einem gemerkten Teil auf das Ordner-Zeichen, um es hierher zu schieben.': 'Tap the folder icon on a saved item to move it here.', 'Ordner sind gerade nicht verfügbar.': 'Boards are not available right now.', 'Bitte gib dem Ordner einen Namen.': 'Please give the board a name.', 'Der Name ist zu lang (höchstens 40 Zeichen).': 'The name is too long (40 characters max).', 'Du hast schon 100 Ordner.': 'You already have 100 boards.', 'Ordner nicht gefunden.': 'Board not found.', 'Das ist nicht mehr gemerkt.': 'This is no longer saved.',
     'Auf der Seite eines Outfits kannst du es mit „Merken“ speichern.': 'On an outfit’s page you can save it with “Save”.',
     'Gemerktes ist gerade nicht verfügbar': 'Saved items are not available right now',
     'Für Gemerktes brauchst du eine Internetverbindung.': 'You need an internet connection for saved items.',
@@ -282,7 +283,7 @@ Object.assign(I18N.en, {
 const I18N_PATTERNS = {
   en: [
     [/^Verkaufspreis (.+), geboten wurden (.+)\.$/, 'Listed at $1, offered $2.'], [/^Verkaufspreis (.+)\.$/, 'Listed at $1.'], [/^Gegenangebot: (.+)\.$/, 'Counter-offer: $1.'],
-    [/^Alle (\d+) Kommentare ansehen$/, 'View all $1 comments'], [/^([\d.]+) Personen haben es gemerkt$/, '$1 people saved this'], [/^([\d.]+) Aufrufe$/, '$1 views'], [/^(\d+) Min\.$/, '$1 min'], [/^(\d+) Std\.$/, '$1 h'],
+    [/^(\d+) gemerkt$/, '$1 saved'], [/^In „(.+)“ gespeichert$/, 'Saved to “$1”'], [/^Ordner „(.+)“ löschen\? Die Teile darin bleiben unter „Alle“ gemerkt\.$/, 'Delete board “$1”? The items in it stay saved under “All”.'], [/^Alle (\d+) Kommentare ansehen$/, 'View all $1 comments'], [/^([\d.]+) Personen haben es gemerkt$/, '$1 people saved this'], [/^([\d.]+) Aufrufe$/, '$1 views'], [/^(\d+) Min\.$/, '$1 min'], [/^(\d+) Std\.$/, '$1 h'],
     // zusammengesetzte Sätze mit Zahlen und Namen; Teile davon werden mit trText mitübersetzt
     [/^seit (\d.+)$/, 'since $1'], [/^bis (\d.+)$/, 'until $1'], [/^1 Outfit$/, '1 outfit'], [/^(\d+) Outfits$/, '$1 outfits'], [/^1 Bewertung$/, '1 review'], [/^(\d+) Bewertungen$/, '$1 reviews'], [/^(\d+) fehlt$/, '$1 missing'],
     [/^✓ (\d+) echt$/, '✓ $1 real'],

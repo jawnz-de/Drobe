@@ -266,6 +266,7 @@ const Profile = (() => {
         const { data, error } = await Cloud.client().rpc(rpcName, args);
         if (error) throw error;
         data ? set.add(key) : set.delete(key);
+        if (data && typeof offerBoard === 'function') offerBoard(kind === 'outfit' ? 'outfit' : 'item', username, id);
         if (kind !== 'outfit' && (likeN > 0 || data)) likeN = Math.max(0, likeN + (data ? 1 : -1));
         showCounts();
         paintH();
@@ -827,6 +828,7 @@ const Profile = (() => {
         showCounts();
         btn.textContent = data ? labels[1] : labels[0];
         btn.classList.toggle('on', !!data);
+        if (data && /^toggle_(outfit_)?save$/.test(rpcName) && typeof offerBoard === 'function') offerBoard(rpcName === 'toggle_outfit_save' ? 'outfit' : 'item', args.p_username, args.p_item || args.p_id);
         if (afterChange) afterChange(data);
       } catch (e) { console.error(e); toast((e && e.message) || 'Das hat nicht geklappt.'); }
       btn.disabled = false;
@@ -2012,5 +2014,5 @@ const Profile = (() => {
     return list.map((r) => urls[r.path]).filter(Boolean);
   }
 
-  return { welcomePics, historyParts, legitBox, showOwnItem, refreshOwnItem, avatarFor, reportComment: (user, comment) => askReport(user, null, comment), paintOwnAvatars, getOwnBio: () => ownBio, loadPeople, openPeople, openUserChat, openBrand, leave, start, search, fetchItems, showItems, feed, feedStage, showFeed, loadInbox, leaveThread };
+  return { thumbUrls, welcomePics, historyParts, legitBox, showOwnItem, refreshOwnItem, avatarFor, reportComment: (user, comment) => askReport(user, null, comment), paintOwnAvatars, getOwnBio: () => ownBio, loadPeople, openPeople, openUserChat, openBrand, leave, start, search, fetchItems, showItems, feed, feedStage, showFeed, loadInbox, leaveThread };
 })();

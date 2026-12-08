@@ -262,6 +262,16 @@ try { var t = localStorage.getItem('jawnz-theme'); if (t === 'light' || t === 'd
 
   <!-- GEMERKT: Teile und Outfits anderer, die ich mit „Merken“ gespeichert habe -->
   <section id="view-saved" class="view">
+    <!-- Übersicht der Ordner (wie Pinnwände bei Pinterest); ein Ordner zeigt darunter seine Teile und Outfits -->
+    <div class="boards" id="savedBoards"></div>
+    <div class="board-head" id="savedBoardHead" hidden>
+      <button class="btn builder-back back-btn" type="button" id="boardBack">Zurück</button>
+      <div class="board-title"><h2 id="boardTitle" data-no-i18n></h2><span class="muted small" id="boardCount"></span></div>
+      <div class="board-tools" id="boardTools">
+        <button class="btn" type="button" id="boardRename">Umbenennen</button>
+        <button class="btn danger" type="button" id="boardDelete">Löschen</button>
+      </div>
+    </div>
     <div class="chips feed-switch" id="savedSwitch">
       <button class="chip active" type="button" data-kind="items">Teile</button>
       <button class="chip" type="button" data-kind="outfits">Outfits</button>
@@ -605,6 +615,35 @@ try { var t = localStorage.getItem('jawnz-theme'); if (t === 'light' || t === 'd
     <div class="row">
       <span class="spacer"></span>
       <button class="btn x-close" type="button" id="peopleClose">Schließen</button>
+    </div>
+  </form>
+</dialog>
+
+<!-- Gemerktes in einen Ordner schieben -->
+<dialog id="boardDialog" class="bsheet board-dialog">
+  <form method="dialog" onsubmit="return false">
+    <h2>In Ordner speichern</h2>
+    <div id="boardList" class="board-list"></div>
+    <div class="board-new">
+      <input type="text" id="boardNew" maxlength="40" placeholder="Neuer Ordner" autocomplete="off" aria-label="Name des neuen Ordners">
+      <button class="btn primary" type="button" id="boardCreate">Erstellen</button>
+    </div>
+    <div class="row">
+      <span class="spacer"></span>
+      <button class="btn x-close" type="button" id="boardClose">Schließen</button>
+    </div>
+  </form>
+</dialog>
+
+<!-- Ordner anlegen oder umbenennen -->
+<dialog id="boardNameDialog" class="bsheet">
+  <form method="dialog" onsubmit="return false">
+    <h2 id="boardNameTitle">Neuer Ordner</h2>
+    <input type="text" id="boardName" maxlength="40" placeholder="Name, z. B. Winter oder Wunschliste" autocomplete="off" aria-label="Name des Ordners">
+    <div class="row">
+      <span class="spacer"></span>
+      <button class="btn" type="button" id="boardNameNo">Abbrechen</button>
+      <button class="btn primary" type="button" id="boardNameYes">Erstellen</button>
     </div>
   </form>
 </dialog>

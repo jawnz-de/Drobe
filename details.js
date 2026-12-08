@@ -131,16 +131,23 @@ function haptic(kind = 'light') {
   const b = window.webkit && window.webkit.messageHandlers && window.webkit.messageHandlers.jawnzPush;
   if (b) { try { b.postMessage({ cmd: 'haptic', kind }); } catch (e) { /* egal */ } }
 }
-function toast(msg) {
+function toast(msg, action) { // action: { label, run } für einen Knopf im Hinweis, etwa „In Ordner“
   const t = $('toast');
-  const bad = /nicht|Fehler|konnte|fehlt|falsch|Limit|zu viele/i.test(msg); // Fehlermeldungen sehen anders aus und bleiben länger
+  const bad = !action && /nicht|Fehler|konnte|fehlt|falsch|Limit|zu viele/i.test(msg); // Fehlermeldungen sehen anders aus und bleiben länger
   t.textContent = msg;
+  t.classList.toggle('has-act', !!action);
+  if (action) {
+    const b = document.createElement('button');
+    b.type = 'button'; b.className = 'toast-act'; b.textContent = action.label;
+    b.onclick = () => { clearTimeout(toast.t); t.classList.remove('show'); action.run(); };
+    t.append(b);
+  }
   t.classList.toggle('error', bad);
   if (bad) haptic('error');
   t.setAttribute('role', bad ? 'alert' : 'status');
   t.classList.add('show');
   clearTimeout(toast.t);
-  toast.t = setTimeout(() => t.classList.remove('show'), bad ? 4200 : 2200);
+  toast.t = setTimeout(() => t.classList.remove('show'), bad ? 4200 : action ? 4000 : 2200);
 }
 // Platzhalter-Karten, solange etwas lädt
 function skeletons(parent, n = 6) {
