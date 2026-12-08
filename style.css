@@ -2023,3 +2023,41 @@ dialog.sheet #ordersList .member.order { padding: 14px 16px; }
 
 /* Beim Schreiben (Handy) bleibt die untere Leiste weg, sie stünde sonst über der Tastatur */
 @media (max-width: 700px) { body.typing .tabs, body.kb-open .tabs { display: none; } }
+
+/* Gemerkt: Ordner wie Pinnwände bei Pinterest (großes Bild links, zwei kleine rechts) */
+.boards { display: grid; grid-template-columns: repeat(2, minmax(0, 1fr)); gap: 20px 12px; }
+.boards[hidden], .board-head[hidden], #savedSwitch[hidden], #savedGrid[hidden], .board-tools[hidden] { display: none; }
+.board-tile { display: flex; flex-direction: column; align-items: flex-start; gap: 2px; min-width: 0; padding: 0; border: 0; background: none; color: inherit; font: inherit; text-align: left; cursor: pointer; -webkit-tap-highlight-color: transparent; }
+.board-cover { width: 100%; aspect-ratio: 4 / 3; display: grid; grid-template-columns: 2fr 1fr; grid-template-rows: 1fr 1fr; gap: 2px; border-radius: var(--r-card); overflow: hidden; margin-bottom: 6px; transition: transform .2s var(--ease-out); }
+.board-tile:active .board-cover { transform: scale(.97); }
+.board-cover .bc { position: relative; background: var(--gray); overflow: hidden; }
+.board-cover .bc0 { grid-row: 1 / 3; }
+.board-cover img { position: absolute; inset: 8%; width: 84%; height: 84%; object-fit: contain; }
+.board-name { font-size: 16px; font-weight: 700; max-width: 100%; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
+.board-n { font-size: 13px; }
+.board-add .board-cover { display: flex; align-items: center; justify-content: center; background: none; border: 1.5px dashed var(--field); font-size: 40px; font-weight: 300; color: var(--muted); }
+.board-head { display: flex; flex-wrap: wrap; align-items: center; gap: 8px 12px; margin-bottom: 16px; }
+.board-head .builder-back { margin: 0; }
+.board-title { flex: 1 1 auto; min-width: 0; display: flex; flex-direction: column; }
+.board-title h2 { margin: 0; font-size: 22px; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
+.board-tools { display: flex; gap: 8px; }
+.board-tools .btn { min-height: var(--h-sm); padding: 0 14px; }
+.board-btn { position: absolute; left: 10px; top: 10px; width: 36px; height: 36px; padding: 0; border: 1px solid rgba(0,0,0,.08); border-radius: var(--r-ctrl); background: #fff; color: #111; box-shadow: 0 2px 6px rgba(0,0,0,.22); display: flex; align-items: center; justify-content: center; cursor: pointer; z-index: 2; -webkit-tap-highlight-color: transparent; }
+.board-btn svg { pointer-events: none; }
+.board-dialog { width: min(440px, 92vw); }
+.board-list { display: flex; flex-direction: column; gap: 4px; max-height: 50vh; max-height: 50dvh; overflow-y: auto; margin: 4px 0 12px; }
+.board-row { display: flex; align-items: center; gap: 12px; width: 100%; padding: 8px; border: 0; border-radius: var(--r-ctrl); background: none; color: inherit; font: inherit; text-align: left; cursor: pointer; }
+.board-row:hover, .board-row.on { background: var(--gray); }
+.board-thumb { position: relative; flex: none; width: 48px; height: 48px; border-radius: var(--r-ctrl); background: var(--gray); overflow: hidden; display: flex; align-items: center; justify-content: center; color: var(--muted); }
+.board-thumb img { position: absolute; inset: 6%; width: 88%; height: 88%; object-fit: contain; }
+.board-row-name { flex: 1; min-width: 0; font-weight: 600; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
+.board-check { font-weight: 700; }
+.board-new { display: flex; gap: 8px; }
+.board-new input { flex: 1; min-width: 0; }
+#boardName { width: 100%; margin: 4px 0 12px; }
+.toast.has-act { display: flex; align-items: center; gap: 16px; white-space: nowrap; }
+.toast.has-act.show { pointer-events: auto; }
+.toast-act { padding: 4px 0; border: 0; background: none; color: inherit; font: inherit; font-weight: 700; text-decoration: underline; text-underline-offset: 3px; cursor: pointer; }
+@media (min-width: 701px) {
+  .boards { grid-template-columns: repeat(auto-fill, minmax(220px, 1fr)); gap: 28px 20px; }
+}

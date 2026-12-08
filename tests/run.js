@@ -944,7 +944,7 @@ for (const [fn, args] of [
 
 test('Tabellen sind direkt nicht lesbar', async () => {
   const { url, key } = await api();
-  for (const t of ['item_comment', 'records', 'items', 'outfits', 'profiles', 'interests', 'replies', 'thread', 'message', 'offer', 'offer_item', 'flex_week', 'flex_entry', 'reports', 'follows', 'saves', 'blocks', 'admins', 'client_errors', 'team_person', 'team_activity', 'team_category', 'team_task', 'team_check', 'team_comment', 'team_channel', 'team_message', 'team_folder', 'team_idea', 'team_idea_person', 'team_idea_task', 'team_page', 'team_block']) {
+  for (const t of ['item_comment', 'records', 'items', 'outfits', 'profiles', 'interests', 'replies', 'thread', 'message', 'offer', 'offer_item', 'flex_week', 'flex_entry', 'reports', 'follows', 'saves', 'save_boards', 'blocks', 'admins', 'client_errors', 'team_person', 'team_activity', 'team_category', 'team_task', 'team_check', 'team_comment', 'team_channel', 'team_message', 'team_folder', 'team_idea', 'team_idea_person', 'team_idea_task', 'team_page', 'team_block']) {
     const r = await fetch(url + '/rest/v1/' + t + '?select=*&limit=1', { headers: { apikey: key } });
     const b = await r.json().catch(() => null);
     ok(r.status >= 400 || (Array.isArray(b) && b.length === 0), t + ' liefert Daten ohne Anmeldung');
@@ -1718,6 +1718,53 @@ test('Feed lädt beim Scrollen von allein nach, ohne Knopf', async () => {
     P.feed = real.feed; P.showFeed = real.show;
     Object.assign(feed, before, { loading: false, loadedAt: 0, more: false });
     d.getElementById('feedGrid').replaceChildren();
+  }
+});
+test('Gemerkt: Ordner wie bei Pinterest, Teile lassen sich hinein- und herausschieben', async () => {
+  const d = frame.contentWindow.document, P = W('Profile'), C = W('Cloud'), st = W('state'), sv = W('saved');
+  const real = { feed: P.feed, show: P.showFeed, thumbs: P.thumbUrls, client: C.client, view: st.view }, calls = [];
+  const recs = [{ username: 'a', id: 'x1', path: 'p1', ts: 3 }, { username: 'b', id: 'x2', path: 'p2', ts: 2 }, { username: 'c', id: 'o1', path: 'p3', ts: 1, outfit: true }];
+  P.feed = async () => recs.slice();
+  P.thumbUrls = async () => ({});
+  P.showFeed = async (list, grid) => { for (const r of list) { const c = d.createElement('div'); c.className = 'card'; c.innerHTML = '<div class="img"></div>'; c.dataset.id = r.id; grid.append(c); } };
+  C.client = () => ({ rpc: async (n, a) => {
+    calls.push([n, a]);
+    if (n === 'my_boards') return { data: { boards: [{ id: 'b1', name: 'Winter' }], map: { 'i:a/x1': 'b1' } }, error: null };
+    return { data: null, error: null };
+  } });
+  const view = d.getElementById('view-saved');
+  try {
+    Object.assign(sv, { board: null, kind: 'items' });
+    st.view = 'saved'; view.classList.add('active');
+    await W('renderSaved')();
+    const tiles = [...d.querySelectorAll('#savedBoards .board-tile')];
+    eq(tiles.map((t) => t.querySelector('.board-name').textContent + ' ' + t.querySelector('.board-n').textContent), ['Alle 3 gemerkt', 'Winter 1 gemerkt', 'Neuer Ordner Teile sortieren']);
+    ok(d.getElementById('savedGrid').hidden && d.getElementById('savedSwitch').hidden, 'Übersicht zeigt nur Ordner');
+    tiles[1].click();
+    ok(await until(() => d.querySelectorAll('#savedGrid .card').length === 1 && d.querySelector('#savedGrid .board-btn')));
+    eq([d.getElementById('boardTitle').textContent, d.getElementById('savedBoardHead').hidden, d.getElementById('boardTools').hidden], ['Winter', false, false]);
+    d.querySelector('#savedGrid .board-btn').click();
+    const dlg = d.getElementById('boardDialog');
+    ok(await until(() => dlg.open && d.querySelectorAll('#boardList .board-row').length === 2));
+    eq(d.querySelector('#boardList .board-row.on .board-row-name').textContent, 'Winter');
+    d.querySelector('#boardList .board-row').click(); // „Kein Ordner“
+    ok(await until(() => calls.some((c) => c[0] === 'save_to_board')));
+    eq(calls.find((c) => c[0] === 'save_to_board')[1], { p_kind: 'item', p_username: 'a', p_id: 'x1', p_board: null });
+    ok(await until(() => d.querySelectorAll('#savedGrid .card').length === 0 && d.getElementById('savedEmpty').classList.contains('show')), 'Ordner ist nicht leer');
+    d.getElementById('boardBack').click();
+    ok(await until(() => !d.getElementById('savedBoards').hidden));
+    eq(d.querySelectorAll('#savedBoards .board-n')[1].textContent, 'Leer');
+    // Hinweis nach dem Merken hat einen Knopf „In Ordner“
+    let ran = 0;
+    W('toast')('Gemerkt', { label: 'In Ordner', run: () => ran++ });
+    d.querySelector('#toast .toast-act').click();
+    eq(ran, 1);
+  } finally {
+    const dlg = d.getElementById('boardDialog'); if (dlg.open) dlg.close();
+    P.feed = real.feed; P.showFeed = real.show; P.thumbUrls = real.thumbs; C.client = real.client;
+    st.view = real.view; view.classList.remove('active');
+    Object.assign(sv, { board: null, kind: 'items', list: [], boards: [], map: {}, boardsOk: false });
+    d.getElementById('savedGrid').replaceChildren(); d.getElementById('savedBoards').replaceChildren();
   }
 });
 group('Fotos');
