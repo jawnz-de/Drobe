@@ -398,8 +398,7 @@ const Profile = (() => {
   }
 
   /* ---------- Legit-Check durch die Community ---------- */
-  const LEGIT_LIMIT = 5; // ab so vielen Fake-Stimmen wird das Teil eingefroren (Server: Migration 0052)
-  function legitBox(owner, id, own, loggedIn, askLogin, same, onFrozen) {
+  function legitBox(owner, id, own, loggedIn, askLogin, same) {
     const box = el('div', 'legit');
     box.hidden = true;
     const sb = Cloud.client();
@@ -410,7 +409,7 @@ const Profile = (() => {
       box.replaceChildren();
       box.append(el('h3', null, 'Legit-Check'));
       box.append(el('p', 'muted small', 'Die Community entscheidet mit, ob dieses Teil echt ist.'));
-      const vote = !own && d.status !== 'cleared' && d.status !== 'frozen'; // eigene, geprüfte oder eingefrorene Teile: nur ansehen
+      const vote = !own && d.status !== 'cleared'; // eigene oder vom Team geprüfte Teile: nur ansehen
       const counts = el('div', 'legit-counts');
       for (const [v, mark, word] of [['real', '\u2713', 'Echt'], ['fake', '\u2717', 'Fake']]) {
         const b = el('button', 'legit-count legit-' + v + (d.mine === v ? ' on' : ''));
@@ -455,10 +454,7 @@ const Profile = (() => {
         }
       }
       box.append(who);
-      if (d.status === 'frozen') box.append(el('p', 'legit-frozen', 'Eingefroren: Dieses Teil wird gerade vom JAWNZ-Team geprüft. Neue Anfragen sind erst danach möglich.'));
-      else if (d.status === 'cleared') box.append(el('p', 'legit-ok', 'Vom JAWNZ-Team geprüft.'));
-      else box.append(el('p', 'muted small', 'Ab ' + LEGIT_LIMIT + ' Fake-Stimmen wird das Teil eingefroren und vom Team geprüft.'));
-      if (onFrozen) onFrozen(d.status === 'frozen');
+      if (d.status === 'cleared') box.append(el('p', 'legit-ok', 'Vom JAWNZ-Team geprüft.'));
       if (!vote) return;
       box.append(el('p', 'muted small legit-note', 'Dein Name ist bei deiner Stimme für Mitglieder sichtbar.'));
     };
@@ -583,7 +579,7 @@ const Profile = (() => {
       }, () => {}); // Migration 0060 fehlt noch: dann ohne Verlauf
     }
 
-    if (it.vis !== 'private') info.append(legitBox(data.username, id, own, !!me, askLogin, same, (frozen) => { if (goBtn) goBtn.disabled = frozen; }));
+    if (it.vis !== 'private') info.append(legitBox(data.username, id, own, !!me, askLogin, same));
 
     const pickBox = el('div', 'pick-box'); // Knopf für Admins und Helfer, auch beim eigenen Teil
     pickBox.hidden = true;
@@ -695,6 +691,7 @@ const Profile = (() => {
     if (it.note) info.append(noteBlock(it.note));
     if (Array.isArray(it.history) && it.history.length) info.append(ownHistory(it));
     const me = Cloud.user();
+    if (me && visOf(it) !== 'private') info.append(legitBox(me.name, it.id, true, true, () => {}, () => $('publicView').contains(info))); // wie die anderen abgestimmt haben
     if (me) info.append(commentsBox(me.name, it.id)); // ganz unten, wie bei anderen
     page.append(photo, info);
     box.append(page);
@@ -2015,5 +2012,5 @@ const Profile = (() => {
     return list.map((r) => urls[r.path]).filter(Boolean);
   }
 
-  return { welcomePics, historyParts, showOwnItem, refreshOwnItem, avatarFor, reportComment: (user, comment) => askReport(user, null, comment), paintOwnAvatars, getOwnBio: () => ownBio, loadPeople, openPeople, openUserChat, openBrand, leave, start, search, fetchItems, showItems, feed, feedStage, showFeed, loadInbox, leaveThread };
+  return { welcomePics, historyParts, legitBox, showOwnItem, refreshOwnItem, avatarFor, reportComment: (user, comment) => askReport(user, null, comment), paintOwnAvatars, getOwnBio: () => ownBio, loadPeople, openPeople, openUserChat, openBrand, leave, start, search, fetchItems, showItems, feed, feedStage, showFeed, loadInbox, leaveThread };
 })();
