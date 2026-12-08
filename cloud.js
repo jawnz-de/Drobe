@@ -546,6 +546,7 @@ const Cloud = (() => {
       if (typeof Push !== 'undefined') await Push.unregister();
       if (sb) { try { await sb.auth.signOut(); } catch (e) { /* offline: lokal abmelden reicht */ } }
       try { localStorage.removeItem('jawnz-last-user'); } catch (e) { /* egal */ }
+      if (typeof SavedStore !== 'undefined') await SavedStore.clear(); // Gemerktes nicht für den nächsten auf dem Gerät lassen
       location.reload();
     };
   }

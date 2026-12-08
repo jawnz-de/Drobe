@@ -1976,9 +1976,9 @@ const Profile = (() => {
     if (kind === 'items' && rec.username && rec.id) likesFor(rec.username + '/' + rec.id, (n) => (setN ? setN(n) : meta.append(likeBadge(n))));
     return c;
   }
-  async function showFeed(list, grid, kind) {
+  async function showFeed(list, grid, kind, given) { // given: schon bekannte Bild-Links (etwa offline vom Gerät)
     const sb = Cloud.client();
-    const urls = list.length ? await thumbUrls(sb, list.map((r) => r.path)) : {};
+    const urls = given || (list.length ? await thumbUrls(sb, list.map((r) => r.path)) : {});
     const shape = kind === 'outfits' ? 'outfits' : 'items';
     for (const rec of list) grid.append(feedCard(rec, urls, rec.outfit ? 'outfits' : shape));
   }

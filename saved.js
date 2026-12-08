@@ -5,6 +5,7 @@ const saved = {
   kind: 'items', token: 0,
   board: null,   // null = Übersicht der Ordner, 'all' = alles Gemerkte, sonst die Nummer eines Ordners
   list: [], urls: {}, boards: [], map: {}, boardsOk: false,
+  offline: false, // true: ohne Netz, es zeigt sich der letzte Stand vom Gerät
 };
 const sEl = (tag, cls, text) => { const n = document.createElement(tag); if (cls) n.className = cls; if (text != null) n.textContent = text; return n; };
 const savedKey = (rec) => (rec.outfit ? 'o:' : 'i:') + rec.username + '/' + rec.id;
@@ -20,6 +21,69 @@ async function loadBoards() {
 const boardName = (id) => { const b = saved.boards.find((x) => x.id === id); return b ? b.name : ''; };
 const inBoard = (id) => (id === 'all' ? saved.list : saved.list.filter((r) => saved.map[savedKey(r)] === id));
 
+/* ---------- Offline: letzter Stand von „Gemerkt“ samt Vorschaubildern bleibt auf dem Gerät ---------- */
+// Die Liste steht im localStorage, die Bilder in einer eigenen kleinen Datenbank („jawnz-saved“). Beim Abmelden wird beides gelöscht.
+const SavedStore = (() => {
+  const KEY = 'jawnz-saved-offline';
+  let dbp = null, shown = [];
+  const open = () => dbp || (dbp = new Promise((resolve, reject) => {
+    const r = indexedDB.open('jawnz-saved', 1);
+    r.onupgradeneeded = () => r.result.createObjectStore('pics');
+    r.onsuccess = () => resolve(r.result);
+    r.onerror = () => { dbp = null; reject(r.error); };
+  }));
+  const run = async (mode, fn) => {
+    const d = await open();
+    return new Promise((resolve, reject) => {
+      const t = d.transaction('pics', mode), q = fn(t.objectStore('pics'));
+      t.oncomplete = () => resolve(q && q.result);
+      t.onerror = t.onabort = () => reject(t.error);
+    });
+  };
+  const me = () => (Cloud.user() && Cloud.user().id) || '';
+  let busy = null;
+  function save(list, boards, map, boardsOk, urls) {
+    if (!me()) return;
+    try { localStorage.setItem(KEY, JSON.stringify({ me: me(), list, boards, map, boardsOk, at: Date.now() })); } catch (e) { console.error(e); }
+    if (!busy) busy = keepPics(list.map((r) => r.path), urls).catch((e) => console.error(e)).finally(() => { busy = null; });
+    return busy;
+  }
+  // Fehlende Vorschaubilder holen, nicht mehr gemerkte löschen; nur Bilder, die sich wirklich öffnen lassen
+  async function keepPics(paths, urls) {
+    const want = new Set(paths), have = new Set(await run('readonly', (s) => s.getAllKeys()));
+    for (const k of have) if (!want.has(k)) await run('readwrite', (s) => s.delete(k));
+    for (const p of want) {
+      if (have.has(p) || !urls[p] || !/^https?:/.test(urls[p])) continue;
+      try {
+        const r = await fetch(urls[p]);
+        if (!r.ok) continue;
+        const b = await r.blob();
+        if (await imgDecodes(b)) await run('readwrite', (s) => s.put(b, p));
+      } catch (e) { /* nächstes Mal */ }
+    }
+  }
+  async function load() {
+    let snap = null;
+    try { snap = JSON.parse(localStorage.getItem(KEY)); } catch (e) { /* kein Stand */ }
+    if (!snap || !snap.me || snap.me !== me() || !Array.isArray(snap.list)) return null;
+    shown.forEach((u) => URL.revokeObjectURL(u));
+    shown = [];
+    const urls = {};
+    try {
+      for (const r of snap.list) {
+        const b = await run('readonly', (s) => s.get(r.path));
+        if (b) { urls[r.path] = URL.createObjectURL(b); shown.push(urls[r.path]); }
+      }
+    } catch (e) { console.error(e); }
+    return { ...snap, urls };
+  }
+  async function clear() {
+    try { localStorage.removeItem(KEY); } catch (e) { /* egal */ }
+    try { await run('readwrite', (s) => s.clear()); } catch (e) { /* egal */ }
+  }
+  return { save, load, clear, wait: () => busy };
+})();
+
 // Lädt alles neu (fresh) oder zeichnet nur mit dem letzten Stand neu, etwa nach dem Verschieben
 async function renderSaved(fresh = true) {
   if (state.view !== 'saved') return; // wird nur beim Öffnen des Reiters geladen
@@ -34,12 +98,20 @@ async function renderSaved(fresh = true) {
       const [all] = await Promise.all([Profile.feed('saved'), loadBoards().catch((e) => { console.error(e); saved.boardsOk = false; })]);
       if (token !== saved.token) return;
       saved.list = all;
-      saved.urls = all.length ? await Profile.thumbUrls(Cloud.client(), all.slice(0, 200).map((r) => r.path)) : {}; // Links gelten eine Stunde: jedes Mal neu
+      saved.urls = all.length ? await Profile.thumbUrls(Cloud.client(), all.map((r) => r.path)) : {}; // Links gelten eine Stunde: jedes Mal neu
       if (token !== saved.token) return;
+      saved.offline = false;
+      SavedStore.save(all, saved.boardsOk ? saved.boards : [], saved.boardsOk ? saved.map : {}, saved.boardsOk, saved.urls);
     } catch (e) {
       if (token !== saved.token) return;
       console.error(e);
+      const snap = await SavedStore.load(); // ohne Netz: letzter Stand vom Gerät
+      if (token !== saved.token) return;
       done();
+      if (snap) {
+        Object.assign(saved, { list: snap.list, boards: snap.boards || [], map: snap.map || {}, boardsOk: !!snap.boardsOk, urls: snap.urls, offline: true });
+        return renderSaved(false);
+      }
       showSavedParts(false);
       empty.classList.add('show');
       setEmpty(empty, navigator.onLine
@@ -51,6 +123,7 @@ async function renderSaved(fresh = true) {
   }
   if (!saved.boardsOk && saved.board === null) saved.board = 'all'; // Ordner gibt es (noch) nicht: wie früher alles zeigen
   if (saved.board && saved.board !== 'all' && !saved.boards.some((b) => b.id === saved.board)) saved.board = null; // Ordner gelöscht
+  $('savedOffline').hidden = !saved.offline;
   if (saved.board === null) return paintBoards();
   await paintBoard(token);
 }
@@ -94,7 +167,7 @@ function paintBoards() {
   add.innerHTML = '<div class="board-cover"><span aria-hidden="true">+</span></div>';
   add.append(sEl('b', 'board-name', 'Neuer Ordner'), sEl('span', 'board-n muted small', 'Teile sortieren'));
   add.onclick = async () => { const id = await askBoardName(); if (id) renderSaved(false); };
-  tiles.push(add);
+  if (!saved.offline) tiles.push(add);
   box.replaceChildren(...tiles);
 }
 
@@ -105,16 +178,16 @@ async function paintBoard(token) {
   $('boardTitle').textContent = own ? boardName(saved.board) : 'Alle';
   if (own) $('boardTitle').setAttribute('data-no-i18n', ''); else $('boardTitle').removeAttribute('data-no-i18n');
   $('boardCount').textContent = list.length ? list.length + ' gemerkt' : 'Leer';
-  $('boardTools').hidden = !own;
+  $('boardTools').hidden = !own || saved.offline;
   // Nur Outfits im Ordner: gleich die Outfits zeigen
   if (saved.kind === 'items' && list.length && !list.some((r) => !r.outfit)) saved.kind = 'outfits';
   document.querySelectorAll('#savedSwitch .chip').forEach((x) => x.classList.toggle('active', x.dataset.kind === saved.kind));
   const shown = list.filter((r) => !!r.outfit === (saved.kind === 'outfits'));
   grid.replaceChildren();
-  await Profile.showFeed(shown, grid, saved.kind);
+  await Profile.showFeed(shown, grid, saved.kind, saved.urls);
   if (token !== saved.token) return;
   // Ordner-Knopf oben links auf jedem Bild: dieses Gemerkte in einen anderen Ordner schieben
-  if (saved.boardsOk) {
+  if (saved.boardsOk && !saved.offline) {
     [...grid.children].forEach((card, i) => {
       const rec = shown[i], wrap = card.querySelector('.img-wrap') || card.querySelector('.img');
       if (!rec || !wrap) return;

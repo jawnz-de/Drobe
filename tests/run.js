@@ -1767,6 +1767,48 @@ test('Gemerkt: Ordner wie bei Pinterest, Teile lassen sich hinein- und heraussch
     d.getElementById('savedGrid').replaceChildren(); d.getElementById('savedBoards').replaceChildren();
   }
 });
+test('Gemerkt ohne Internet: letzter Stand samt Bildern kommt vom Gerät, beim Abmelden ist er weg', async () => {
+  const d = frame.contentWindow.document, P = W('Profile'), C = W('Cloud'), st = W('state'), sv = W('saved'), S = W('SavedStore');
+  const real = { feed: P.feed, show: P.showFeed, thumbs: P.thumbUrls, client: C.client, user: C.user, view: st.view };
+  const pic = await png(20, 20, (c) => { c.fillStyle = '#c33'; c.fillRect(0, 0, 20, 20); });
+  const recs = [{ username: 'a', id: 'x1', path: 'p1', ts: 2 }, { username: 'b', id: 'x2', path: 'p2', ts: 1 }];
+  let online = true;
+  C.user = () => ({ id: 'u-test', name: 'tester' });
+  P.feed = async () => { if (!online) throw new Error('offline'); return recs.slice(); };
+  P.thumbUrls = async () => ({ p1: 'http://localhost:1/kaputt', p2: 'http://localhost:1/kaputt' });
+  P.showFeed = async (list, grid, kind, urls) => { for (const r of list) { const c = d.createElement('div'); c.className = 'card'; c.innerHTML = '<div class="img">' + (urls[r.path] ? '<img src="' + urls[r.path] + '">' : '') + '</div>'; grid.append(c); } };
+  C.client = () => ({ rpc: async (n) => (n === 'my_boards' ? { data: { boards: [{ id: 'b1', name: 'Winter' }], map: { 'i:a/x1': 'b1' } }, error: null } : { data: null, error: null }) });
+  const view = d.getElementById('view-saved');
+  try {
+    await S.clear();
+    Object.assign(sv, { board: null, kind: 'items' });
+    st.view = 'saved'; view.classList.add('active');
+    await W('renderSaved')();
+    await S.wait();
+    ok(d.getElementById('savedOffline').hidden, 'online steht kein Hinweis');
+    // Bild für p1 liegt auf dem Gerät (der Download ging im Test absichtlich nicht)
+    const db = await new Promise((res) => { const r = frame.contentWindow.indexedDB.open('jawnz-saved', 1); r.onsuccess = () => res(r.result); });
+    await new Promise((res) => { const t = db.transaction('pics', 'readwrite'); t.objectStore('pics').put(pic, 'p1'); t.oncomplete = res; });
+    db.close();
+    online = false;
+    await W('renderSaved')();
+    ok(await until(() => d.querySelectorAll('#savedBoards .board-tile').length === 2), 'Ordner ohne Netz fehlen');
+    eq([d.getElementById('savedOffline').hidden, [...d.querySelectorAll('#savedBoards .board-name')].map((n) => n.textContent)], [false, ['Alle', 'Winter']]);
+    ok(d.querySelector('#savedBoards .bc0 img').src.startsWith('blob:'), 'Bild kommt nicht vom Gerät');
+    d.querySelectorAll('#savedBoards .board-tile')[1].click();
+    ok(await until(() => d.querySelectorAll('#savedGrid .card').length === 1));
+    ok(!d.querySelector('#savedGrid .board-btn') && d.getElementById('boardTools').hidden, 'ohne Netz lässt sich nichts verschieben');
+    await S.clear();
+    eq(await S.load(), null);
+  } finally {
+    P.feed = real.feed; P.showFeed = real.show; P.thumbUrls = real.thumbs; C.client = real.client; C.user = real.user;
+    st.view = real.view; view.classList.remove('active');
+    Object.assign(sv, { board: null, kind: 'items', list: [], boards: [], map: {}, boardsOk: false, offline: false });
+    d.getElementById('savedGrid').replaceChildren(); d.getElementById('savedBoards').replaceChildren();
+    d.getElementById('savedOffline').hidden = true;
+    await S.clear();
+  }
+});
 group('Fotos');
 test('Farbe: grauer Pulli unter gelbem Licht bleibt Grau, echtes Beige bleibt Beige', async () => {
   const shot = (wall, cloth) => Promise.all([

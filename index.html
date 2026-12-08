@@ -263,6 +263,7 @@ try { var t = localStorage.getItem('jawnz-theme'); if (t === 'light' || t === 'd
   <!-- GEMERKT: Teile und Outfits anderer, die ich mit „Merken“ gespeichert habe -->
   <section id="view-saved" class="view">
     <!-- Übersicht der Ordner (wie Pinnwände bei Pinterest); ein Ordner zeigt darunter seine Teile und Outfits -->
+    <p class="muted small saved-offline" id="savedOffline" hidden>Ohne Internet: du siehst den zuletzt gespeicherten Stand.</p>
     <div class="boards" id="savedBoards"></div>
     <div class="board-head" id="savedBoardHead" hidden>
       <button class="btn builder-back back-btn" type="button" id="boardBack">Zurück</button>
