@@ -229,9 +229,9 @@ function photoRow(box, list, add, onMove) {
     const tile = document.createElement('div'); tile.className = 'photo-tile' + (p.on ? ' on' : '');
     const b = document.createElement('button'); b.type = 'button'; b.className = 'photo-pick';
     b.setAttribute('aria-label', p.label || 'Foto ' + (i + 1));
-    b.disabled = !p.pick;
-    if (p.pick) b.onclick = p.pick;
-    const img = document.createElement('img'); img.src = src; img.alt = '';
+    // nicht „disabled“: sonst kommen am iPhone keine Berührungen an und das Foto ließe sich nicht ziehen
+    if (p.pick) b.onclick = p.pick; else { b.setAttribute('aria-disabled', 'true'); b.classList.add('no-pick'); }
+    const img = document.createElement('img'); img.src = src; img.alt = ''; img.draggable = false;
     b.append(img); tile.append(b);
     if (p.label) { const s = document.createElement('span'); s.className = 'photo-label'; s.textContent = p.label; tile.append(s); }
     if (p.remove) {
@@ -250,11 +250,8 @@ function photoRow(box, list, add, onMove) {
   old.forEach((url, blob) => { if (!now.has(blob)) URL.revokeObjectURL(url); });
 }
 // Fotos verschieben: am Handy gedrückt halten und ziehen, mit der Maus einfach ziehen. Tippen wählt weiter wie bisher.
+// Am Handy über Touch-Ereignisse: Zeiger-Ereignisse bricht iOS beim Gedrückthalten ab (eigenes Ziehen von Bildern, Scrollen).
 function dragTile(box, tile, onMove) {
-  if (!box.dragReady) { // während des Ziehens scrollt die Leiste nicht mit
-    box.dragReady = true;
-    box.addEventListener('touchmove', (e) => { if (box.dragging) e.preventDefault(); }, { passive: false });
-  }
   let g = null;
   const tiles = () => [...box.querySelectorAll('.photo-tile')];
   const start = () => {
@@ -266,6 +263,7 @@ function dragTile(box, tile, onMove) {
   };
   const place = (x) => {
     const others = tiles().filter((t) => t !== tile);
+    if (!others.length) return;
     const at = others.findIndex((t) => { const r = t.getBoundingClientRect(); return x < r.left + r.width / 2; });
     const ref = at < 0 ? others.at(-1).nextSibling : others[at];
     if (ref !== tile.nextSibling) box.insertBefore(tile, ref);
@@ -286,25 +284,39 @@ function dragTile(box, tile, onMove) {
     if (drop && to !== was.from) { haptic('select'); onMove(was.from, to); } else onMove(was.from, was.from);
   };
   tile.addEventListener('contextmenu', (e) => e.preventDefault());
+  tile.addEventListener('dragstart', (e) => e.preventDefault());
+  // Finger: kurz gedrückt halten, dann ziehen; wer vorher wischt, scrollt die Leiste
+  tile.addEventListener('touchstart', (e) => {
+    if (e.touches.length !== 1 || e.target.closest('.photo-x') || box.dragging) return;
+    const t = e.touches[0];
+    g = { x: t.clientX, y: t.clientY, on: false, touch: true };
+    g.timer = setTimeout(() => { if (g && !g.on) start(); }, 280);
+  }, { passive: true });
+  tile.addEventListener('touchmove', (e) => {
+    if (!g || !g.touch) return;
+    const t = e.touches[0];
+    if (!g.on) { if (Math.hypot(t.clientX - g.x, t.clientY - g.y) > 8) end(false); return; }
+    e.preventDefault(); // die Leiste scrollt nicht mit
+    place(t.clientX);
+  }, { passive: false });
+  tile.addEventListener('touchend', (e) => { if (g && g.touch) { if (g.on) e.preventDefault(); end(true); } });
+  tile.addEventListener('touchcancel', () => { if (g && g.touch) end(false); });
+  // Maus
   tile.addEventListener('pointerdown', (e) => {
-    if (e.button || e.target.closest('.photo-x') || box.dragging) return;
-    g = { x: e.clientX, y: e.clientY, on: false, touch: e.pointerType !== 'mouse' };
-    if (g.touch) g.timer = setTimeout(() => { if (g) start(); }, 280);
+    if (e.pointerType !== 'mouse' || e.button || e.target.closest('.photo-x') || box.dragging) return;
+    g = { x: e.clientX, y: e.clientY, on: false, touch: false };
   });
   tile.addEventListener('pointermove', (e) => {
-    if (!g) return;
+    if (!g || g.touch || e.pointerType !== 'mouse') return;
     if (!g.on) {
-      const moved = Math.hypot(e.clientX - g.x, e.clientY - g.y);
-      if (g.touch) { if (moved > 8) end(false); return; } // vorher gewischt: die Leiste scrollt normal
-      if (moved < 6) return;
+      if (Math.hypot(e.clientX - g.x, e.clientY - g.y) < 6) return;
       start();
       try { tile.setPointerCapture(e.pointerId); } catch (err) { /* egal */ }
     }
-    if (g.touch && !tile.hasPointerCapture(e.pointerId)) { try { tile.setPointerCapture(e.pointerId); } catch (err) { /* egal */ } }
     place(e.clientX);
   });
-  tile.addEventListener('pointerup', () => end(true));
-  tile.addEventListener('pointercancel', () => end(false));
+  tile.addEventListener('pointerup', (e) => { if (g && !g.touch && e.pointerType === 'mouse') end(true); });
+  tile.addEventListener('pointercancel', (e) => { if (g && !g.touch && e.pointerType === 'mouse') end(false); });
 }
 // Dreht ein Bild um beliebige Grad; die Leinwand wächst mit. Zugeschnitten wird erst beim Speichern (trim), damit
 // beim Bearbeiten Original und Bearbeitung dieselbe Größe behalten und sich Gelöschtes zurückholen lässt.
@@ -835,20 +847,23 @@ function refreshUpload() {
     : u.busy ? 'Der Hintergrund vom Titelbild wird entfernt. Das gehört bei JAWNZ immer dazu.'
       : 'Ohne Freistellen kann das Teil nicht hinzugefügt werden.';
   const idle = !locked && !u.saving;
+  // Verschieben geht immer (außer beim Speichern); nur das Titelbild wechselt erst, wenn sein Hintergrund fertig entfernt ist
   photoRow($('upPhotos'), [
-    { blob: u.useCut ? u.cut : u.orig, label: 'Titelbild', on: true },
+    { blob: u.useCut ? u.cut : u.orig, label: 'Titelbild', on: true, drag: idle && u.extras.length > 0 },
     ...u.extras.map((blob, i) => ({
       blob,
       pick: idle ? () => { stopDraw(); activeCtx = ctxUp; swapCover(u, i); $('upAngle').value = 0; doRemoveBg(ctxUp); } : null,
       remove: idle ? () => { u.extras.splice(i, 1); refreshUpload(); } : null,
-      drag: idle,
+      drag: !u.saving,
     })),
   ], u.extras.length < MAX_EXTRAS && !u.saving ? () => $('fileInput').click() : null, (from, to) => {
     if (upCur !== u) return;
+    const busy = u.busy || u.queue > 0;
+    if (busy && to === 0 && from !== 0) { to = 1; toast('Titelbild wechseln geht, sobald der Hintergrund entfernt ist'); }
     if (from !== to && moveUpPhoto(u, from, to)) { stopDraw(); activeCtx = ctxUp; $('upAngle').value = 0; doRemoveBg(ctxUp); }
     refreshUpload();
   });
-  $('upPhotosHint').hidden = !u.extras.length || !idle;
+  $('upPhotosHint').hidden = !u.extras.length || !!u.saving;
 }
 // Hintergrund vom Titelbild entfernen. Zurücknehmen kann man das nicht; zu viel Entferntes holt der Radierer zurück.
 async function doRemoveBg(c = activeCtx) {

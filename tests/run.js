@@ -1828,6 +1828,40 @@ test('Farbe: grauer Pulli unter gelbem Licht bleibt Grau, echtes Beige bleibt Be
   [src, cut] = await shot('rgb(150,95,50)', 'rgb(216,195,165)');
   eq((await det(cut, src, box)).color, 'Beige');
 });
+test('Hochladen: Fotos mit dem Finger verschieben (gedrückt halten, ziehen); kurzes Wischen scrollt nur', async () => {
+  const w = frame.contentWindow, d = w.document;
+  const box = d.createElement('div'); box.className = 'photo-row'; box.style.cssText = 'display:flex;gap:8px;position:fixed;left:0;top:0;width:400px';
+  d.body.append(box);
+  const pic = await png(10, 10, (c) => { c.fillStyle = '#333'; c.fillRect(0, 0, 10, 10); });
+  const moves = [];
+  try {
+    W('photoRow')(box, [0, 1, 2].map((i) => ({ blob: new Blob([pic], { type: 'image/png' }), drag: true, pick: () => moves.push('tap' + i) })), null, (from, to) => moves.push([from, to]));
+    const tiles = () => [...box.querySelectorAll('.photo-tile')];
+    eq(tiles().length, 3);
+    ok(tiles().every((t) => !t.querySelector('.photo-pick').disabled), 'gesperrte Knöpfe bekommen am iPhone keine Berührung');
+    const touch = (type, el, x) => {
+      const t = new w.Touch({ identifier: 1, target: el, clientX: x, clientY: 40 });
+      el.dispatchEvent(new w.TouchEvent(type, { touches: type === 'touchend' ? [] : [t], changedTouches: [t], bubbles: true, cancelable: true }));
+    };
+    const center = (el) => { const r = el.getBoundingClientRect(); return r.left + r.width / 2; };
+    // drittes Foto gedrückt halten und ganz nach vorne ziehen
+    const third = tiles()[2], x0 = center(third);
+    touch('touchstart', third, x0);
+    await new Promise((r) => setTimeout(r, 350));
+    ok(third.classList.contains('dragging'), 'Ziehen startet nicht nach dem Gedrückthalten');
+    touch('touchmove', third, 5);
+    touch('touchend', third, 5);
+    eq(moves, [[2, 0]]);
+    // schnelles Wischen ohne Halten: kein Verschieben
+    moves.length = 0;
+    const first = tiles()[0];
+    touch('touchstart', first, center(first));
+    touch('touchmove', first, center(first) + 40);
+    touch('touchend', first, center(first) + 40);
+    await new Promise((r) => setTimeout(r, 350));
+    eq([moves, first.classList.contains('dragging')], [[], false]);
+  } finally { box.remove(); }
+});
 test('Hochladen: Fotos lassen sich verschieben, der Name bleibt leer statt „IMG“', async () => {
   const move = W('moveUpPhoto');
   const u = { src: 'A', orig: 'A', extras: ['B', 'C', 'D'] };
