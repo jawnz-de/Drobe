@@ -2061,3 +2061,5 @@ dialog.sheet #ordersList .member.order { padding: 14px 16px; }
 @media (min-width: 701px) {
   .boards { grid-template-columns: repeat(auto-fill, minmax(220px, 1fr)); gap: 28px 20px; }
 }
+.saved-offline { margin: 0 0 12px; }
+.saved-offline[hidden] { display: none; }
