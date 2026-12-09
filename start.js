@@ -351,9 +351,10 @@ document.querySelectorAll('dialog').forEach((d) => {
     document.addEventListener('touchcancel', () => { if (p && p.on) paint(0); p = null; }, { passive: true });
   }
 
-  // 4) Fenster von unten (nur Handy): Griff oben, nach unten wegziehbar, Fenster ohne Aktion haben oben rechts ein ✕
+  // 4) Fenster von unten (nur Handy): Griff oben, nach unten wegziehbar oder Tipp daneben schließt es (kein ✕, wie bei Pinterest)
   ['oldItemDialog', 'ordersDialog', 'peopleDialog', 'reviewsDialog', 'reviewDialog', 'reportDialog', 'interestDialog', 'counterDialog', 'backupDialog',
-    'itemDialog', 'profileDialog', 'settingsDialog', 'colorsDialog', 'legalDialog', 'resetDialog', 'welcomeDialog', 'commentMenu', 'feedFilterDialog', 'pipDialog'].forEach((id) => {
+    'itemDialog', 'profileDialog', 'settingsDialog', 'colorsDialog', 'legalDialog', 'resetDialog', 'welcomeDialog', 'commentMenu', 'feedFilterDialog', 'pipDialog',
+    'boardDialog', 'boardNameDialog', 'chatMenu'].forEach((id) => {
     const d = $(id);
     if (!d) return;
     d.classList.add('bsheet');
@@ -378,16 +379,27 @@ document.querySelectorAll('dialog').forEach((d) => {
     }
     // Beim Bearbeiten eines Teils nicht wegziehbar, damit nichts versehentlich verloren geht
     const fixed = () => (id === 'itemDialog' && !d.classList.contains('viewing')) || id === 'resetDialog' || id === 'welcomeDialog';
+    // Ziehen geht am Griff oben immer, sonst überall, solange darunter nichts nach oben gescrollt ist und der Finger nach unten geht
+    const scrolledUp = (el) => { for (let n = el; n && n !== d.parentNode; n = n.parentElement) if (n.scrollTop > 0) return true; return false; };
     let g = null;
     d.addEventListener('touchstart', (e) => {
       g = null;
-      if (!phone() || e.touches.length !== 1 || fixed() || d.scrollTop > 0 || e.target.closest('.dlg-x')) return;
+      if (!phone() || e.touches.length !== 1 || fixed() || e.target.closest('.dlg-x, input, textarea, select, [contenteditable], .photo-row, .so-filters, input[type=range]')) return;
       const t = e.touches[0], r = d.getBoundingClientRect();
-      if (t.clientY - r.top <= 44) g = { y0: t.clientY, t0: Date.now(), dy: 0 };
+      const grip = t.clientY - r.top <= 44 && d.scrollTop <= 0;
+      if (!grip && scrolledUp(e.target)) return;
+      g = { y0: t.clientY, x0: t.clientX, t0: Date.now(), dy: 0, on: grip };
     }, { passive: true });
     d.addEventListener('touchmove', (e) => {
       if (!g) return;
-      g.dy = Math.max(0, e.touches[0].clientY - g.y0);
+      const tt = e.touches[0];
+      if (!g.on) { // erst entscheiden: nach unten ziehen oder normal scrollen/wischen
+        const ddy = tt.clientY - g.y0, ddx = tt.clientX - g.x0;
+        if (!ddy && !ddx) return;
+        if (ddy <= 0 || Math.abs(ddx) > ddy || !e.cancelable) { g = null; return; } // gleich beim ersten Schritt, sonst scrollt iOS schon
+        g.on = true; g.y0 = tt.clientY; g.t0 = Date.now();
+      }
+      g.dy = Math.max(0, tt.clientY - g.y0);
       d._dragY = g.dy;
       e.preventDefault();
       d.style.transition = 'none';
@@ -395,6 +407,7 @@ document.querySelectorAll('dialog').forEach((d) => {
     }, { passive: false });
     const done = () => {
       if (!g) return;
+      if (!g.on) { g = null; return; }
       const { dy, t0 } = g; g = null;
       const fast = dy / Math.max(1, Date.now() - t0) > 0.5;
       d.style.transition = '';
