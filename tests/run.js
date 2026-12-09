@@ -1562,7 +1562,25 @@ test('Computer: Unterkategorien schließen sich an ihrem Platz neben der Hauptka
   } finally { st.closetFilter = filter; frame.style.width = width; W('renderCloset')(); W('showView')(view); d.body.className = cls; await new Promise((r) => setTimeout(r, 500)); }
 });
 
-test('Handy: Fenster kommen von unten, Zurück ist ein Pfeil, Schließen ein ✕', () => {
+test('Handy: Fenster von unten schließt beim Runterziehen, auch aus der Mitte; Wischen zur Seite nicht', async () => {
+  const w = frame.contentWindow, d = w.document, dlg = d.getElementById('peopleDialog');
+  ok(w.matchMedia('(max-width: 700px)').matches, 'Test läuft nicht in Handy-Breite');
+  const touch = (type, x, y) => {
+    const t = new w.Touch({ identifier: 1, target: dlg.querySelector('h2'), clientX: x, clientY: y });
+    dlg.querySelector('h2').dispatchEvent(new w.TouchEvent(type, { touches: type === 'touchend' ? [] : [t], changedTouches: [t], bubbles: true, cancelable: true }));
+  };
+  try {
+    dlg.showModal();
+    const r = dlg.getBoundingClientRect(), y = r.top + 120, x = r.left + 100;
+    touch('touchstart', x, y); touch('touchmove', x + 60, y + 5); touch('touchmove', x + 120, y + 10); touch('touchend', x + 120, y + 10);
+    ok(dlg.open, 'Wischen zur Seite hat das Fenster geschlossen');
+    touch('touchstart', x, y);
+    for (let i = 1; i <= 8; i++) touch('touchmove', x, y + i * 25);
+    touch('touchend', x, y + 200);
+    ok(await until(() => !dlg.open, 1500), 'Runterziehen schließt nicht');
+  } finally { if (dlg.open) dlg.close(); dlg.style.transform = ''; }
+});
+test('Handy: Fenster kommen von unten ohne ✕, Zurück ist ein Pfeil', () => {
   const w = frame.contentWindow, d = w.document;
   const css = (n) => w.getComputedStyle(n);
   eq([...d.querySelectorAll('dialog')].filter((n) => n.id !== 'uploadDialog' && !n.classList.contains('bsheet')).map((n) => n.id), []);
@@ -1570,7 +1588,7 @@ test('Handy: Fenster kommen von unten, Zurück ist ein Pfeil, Schließen ein ✕
     const n = d.getElementById(id);
     eq([id, n.querySelectorAll('.dlg-x').length, css(n.querySelector('.x-close')).display], [id, 1, 'none']);
   }
-  for (const id of ['oldItemDialog', 'ordersDialog']) eq([id, css(d.querySelector('#' + id + ' .dlg-x')).display], [id, 'none']); // diese beiden haben am Handy bewusst kein ✕
+  for (const n of d.querySelectorAll('dialog.bsheet .dlg-x')) eq([n.closest('dialog').id, css(n).display], [n.closest('dialog').id, 'none']); // geschlossen wird per Runterziehen oder Tipp daneben
   for (const id of ['threadBack', 'builderBack']) eq([id, css(d.getElementById(id)).fontSize], [id, '0px']);
   ok(d.getElementById('soClose').getAttribute('aria-label') === 'Schließen' && d.getElementById('builderBack').getAttribute('aria-label') === 'Zurück', 'Beschriftung fehlt');
 });

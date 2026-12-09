@@ -1768,7 +1768,7 @@ body:not(.guest) .web-lang { display: none; }
 
   /* Fenster: alle von unten, Knöpfe unten über die ganze Breite */
   dialog.bsheet .x-close { display: none; }
-  dialog.bsheet .dlg-x { display: block; position: sticky; top: 0; z-index: 6; float: right; margin: -6px -8px 0 8px; background: var(--bg); }
+  dialog.bsheet .dlg-x { display: none !important; } /* kein ✕: Fenster von unten schließen per Runterziehen oder Tipp daneben */
   dialog.sheet.bsheet .dlg-x { align-self: flex-end; } /* in Listen-Fenstern wirkt float nicht: ✕ trotzdem oben rechts */
   #itemDialog .dlg-x { position: absolute; top: 28px; right: 24px; float: none; margin: 0; background: color-mix(in srgb, var(--bg) 88%, transparent); box-shadow: 0 1px 6px rgba(0, 0, 0, .16); }
   #itemDialog:not(.viewing) .dlg-x, #itemDialog:not(.viewing)::before { display: none; }
