@@ -291,6 +291,10 @@ function colorName(r, g, b) {
   const [h, s, l] = hslOf(r, g, b);
   if (l < 0.08 || (l < 0.16 && s < 0.25)) return 'Schwarz';
   if (l > 0.9 && s < 0.4) return 'Weiß';
+  // Fast farblos (kaum Unterschied zwischen den Kanälen): Weiß oder Grau, auch wenn ein Hauch Blau drin ist.
+  // HSL übertreibt die Sättigung heller Töne; so wird ein weißes Shirt im Schatten nicht Babyblau.
+  const spread = Math.max(r, g, b) - Math.min(r, g, b);
+  if (spread <= 12 || spread < Math.max(r, g, b) * 0.07) return Math.max(r, g, b) >= 180 ? 'Weiß' : 'Grau';
   // Helle, blasse Flächen (Creme, Off-White) haben in HSL oft hohe Sättigung, sind aber praktisch weiß/beige
   const ch = (Math.max(r, g, b) - Math.min(r, g, b));
   if (l > 0.72 && ch < 70 && h >= 20 && h < 120) return h < 65 && ch >= 25 ? 'Beige' : 'Weiß';
@@ -323,7 +327,7 @@ function lightGains(srcImg, cutImg, box) {
   const avg = (m[0] + m[1] + m[2]) / 3;
   const cast = (Math.max(...m) - Math.min(...m)) / avg; // wie stark der Stich im Verhältnis zur Helligkeit ist
   if (cast < 0.06 || cast > 0.45) return null; // kein Stich, oder der Hintergrund ist selbst farbig (Holz, bunte Decke)
-  return m.map((v) => Math.min(1.6, Math.max(0.6, 1 + 0.9 * (avg / v - 1)))); // fast ganz herausrechnen
+  return m.map((v) => Math.min(1.6, Math.max(0.6, 1 + 0.9 * (avg / v - 1)))); // fast ganz herausrechnen (schießt es über, fängt detectColor das ab)
 }
 // Genauer Ton für den Hex-Code: die Stelle im Farbraum, an der die meisten Pixel der Hauptfarbe liegen (nicht der
 // Durchschnitt, den Schatten und Lichtreflexe verfälschen). Feine Fächer zählen samt Nachbarn; aus dem vollsten wird gemittelt.
@@ -369,37 +373,60 @@ async function detectColor(blob, source, srcBox) {
     const c = document.createElement('canvas'); c.width = w; c.height = h;
     const g = c.getContext('2d', { willReadFrequently: true });
     g.drawImage(img, 0, 0, w, h);
-    const px = g.getImageData(0, 0, w, h).data;
-    if (gain) for (let i = 0; i < px.length; i += 4) for (let j = 0; j < 3; j++) px[i + j] = Math.min(255, px[i + j] * gain[j]);
-    const sum = {}; let seen = 0, clear = 0;
-    for (let i = 0; i < px.length; i += 4) {
-      if (px[i + 3] < 40) { clear++; continue; }
-      if (px[i + 3] < 200) continue;
-      seen++;
-      const n = colorName(px[i], px[i + 1], px[i + 2]);
-      const s = sum[n] || (sum[n] = { n: 0, r: 0, g: 0, b: 0, at: [] });
-      s.n++; s.r += px[i]; s.g += px[i + 1]; s.b += px[i + 2]; s.at.push(i);
-    }
-    if (seen < 30 || clear < w * h * 0.03) return null;
-    // Grau und Beige liegen eng beieinander und Schatten mischen sie: erst zusammenfassen, dann nach dem Farbstich entscheiden
-    if (sum.Grau && sum.Beige) {
-      for (const k of ['n', 'r', 'g', 'b']) sum.Grau[k] += sum.Beige[k];
-      sum.Grau.at = sum.Grau.at.concat(sum.Beige.at);
-      delete sum.Beige;
-    }
-    let [name, top] = Object.entries(sum).sort((x, y) => y[1].n - x[1].n)[0];
-    if (name === 'Grau' || name === 'Beige') {
-      const warm = (top.r - top.b) / top.n, light = (top.r + top.g + top.b) / (3 * top.n * 255);
-      if (warm >= 9 && light >= 0.4) name = 'Beige';
-      else {
-        // Grau mit erkennbarem Farbstich (egal welcher Farbe) zählt als diese Farbe
-        const m = [top.r, top.g, top.b].map((v) => v / top.n), chroma = Math.max(...m) - Math.min(...m);
-        const [h, s, l] = hslOf(...m);
-        name = chroma >= 10 && light > 0.2 && l < 0.9 ? hueName(h, Math.max(s, 0.2), l) : 'Grau';
-      }
-    }
-    return { color: name, hex: densestTone(px, top.at) };
+    const raw = g.getImageData(0, 0, w, h).data;
+    const plain = mainColor(raw, w * h);
+    if (!plain || !gain) return plain;
+    const px = new Uint8ClampedArray(raw);
+    for (let i = 0; i < px.length; i += 4) for (let j = 0; j < 3; j++) px[i + j] = Math.min(255, px[i + j] * gain[j]);
+    const fixed = mainColor(px, w * h);
+    // Die Lichtkorrektur darf einen Stich herausnehmen (grauer Pulli unter Lampenlicht wird wieder Grau),
+    // aber aus einem farblosen Teil keine Farbe machen (graue Hose oder weißes Shirt wird sonst Blau)
+    const plainNeutral = NEUTRAL.includes(plain.color) || plain.color === 'Beige';
+    if (!fixed || (plainNeutral && !NEUTRAL.includes(fixed.color) && fixed.color !== 'Beige')) return plain;
+    return fixed;
   } catch (e) { return null; }
+}
+const NEUTRAL = ['Schwarz', 'Grau', 'Weiß'];
+// Hauptfarbe und genauer Ton aus den Pixeln eines freigestellten Bildes; null ohne durchsichtigen Hintergrund
+function mainColor(px, area) {
+  const sum = {}; let seen = 0, clear = 0;
+  for (let i = 0; i < px.length; i += 4) {
+    if (px[i + 3] < 40) { clear++; continue; }
+    if (px[i + 3] < 200) continue;
+    seen++;
+    const n = colorName(px[i], px[i + 1], px[i + 2]);
+    const s = sum[n] || (sum[n] = { n: 0, r: 0, g: 0, b: 0, at: [] });
+    s.n++; s.r += px[i]; s.g += px[i + 1]; s.b += px[i + 2]; s.at.push(i);
+  }
+  if (seen < 30 || clear < area * 0.03) return null;
+  // Grau und Beige liegen eng beieinander und Schatten mischen sie: erst zusammenfassen, dann nach dem Farbstich entscheiden
+  if (sum.Grau && sum.Beige) {
+    for (const k of ['n', 'r', 'g', 'b']) sum.Grau[k] += sum.Beige[k];
+    sum.Grau.at = sum.Grau.at.concat(sum.Beige.at);
+    delete sum.Beige;
+  }
+  let [name, top] = Object.entries(sum).sort((x, y) => y[1].n - x[1].n)[0];
+  // Weiße Schuhe und Shirts liegen zum großen Teil im Schatten: viel Grau, aber ein deutlicher Teil richtig weiß
+  if ((name === 'Grau' || name === 'Beige') && sum['Weiß'] && sum['Weiß'].n >= seen * 0.25 && sum['Weiß'].n >= top.n * 0.5) { name = 'Weiß'; top = sum['Weiß']; }
+  if (name === 'Grau' || name === 'Beige') {
+    const warm = (top.r - top.b) / top.n, light = (top.r + top.g + top.b) / (3 * top.n * 255);
+    if (warm >= 9 && light >= 0.4) name = 'Beige';
+    else {
+      // Grau mit deutlichem Farbstich (egal welcher Farbe) zählt als diese Farbe; ein Hauch reicht nicht
+      const m = [top.r, top.g, top.b].map((v) => v / top.n), chroma = Math.max(...m) - Math.min(...m);
+      const [h, s, l] = hslOf(...m);
+      name = chroma >= 16 && chroma >= Math.max(...m) * 0.12 && light > 0.2 && l < 0.9 ? hueName(h, Math.max(s, 0.2), l) : 'Grau';
+    }
+  }
+  if (name === 'Weiß') return { color: name, hex: whiteTone(px, top.at) };
+  return { color: name, hex: densestTone(px, top.at) };
+}
+// Weiß wirkt auf Fotos oft grau oder bläulich (Schatten, kühles Licht): Ton aus dem helleren Drittel, ohne den Stich
+function whiteTone(px, at) {
+  const lum = (i) => px[i] + px[i + 1] + px[i + 2];
+  const bright = at.slice().sort((a, b) => lum(b) - lum(a)).slice(0, Math.max(30, Math.round(at.length / 3)));
+  const v = rgbOfHex(densestTone(px, bright)).reduce((t, x) => t + x, 0) / 3;
+  return hexOfRgb([v, v, v]);
 }
 const applyColor = (rec, c) => { if (c) { rec.color = c.color; rec.hex = c.hex; } };
 const pickedShade = (select) => (select.dataset.auto ? '' : select.dataset.hex || ''); // nur der selbst gewählte Ton
@@ -429,11 +456,12 @@ function labOf(hex) {
   return [116 * y - 16, 500 * (x - y), 200 * (y - z)];
 }
 let shadeLabs = null;
-function exactShade(hex) {
+// base: nur Töne dieser Grundfarbe (ein automatisch als Blau erkanntes Teil heißt dann Jeansblau statt Dunkelgrau)
+function exactShade(hex, base) {
   shadeLabs = shadeLabs || SHADES.map((s) => labOf(s[1]));
-  const p = labOf(hex);
+  const p = labOf(hex), only = base && SHADES.some((s) => s[2] === base) ? base : null;
   let best = 0, dist = Infinity;
-  shadeLabs.forEach((q, i) => { const d = (p[0] - q[0]) ** 2 + (p[1] - q[1]) ** 2 + (p[2] - q[2]) ** 2; if (d < dist) { dist = d; best = i; } });
+  shadeLabs.forEach((q, i) => { if (only && SHADES[i][2] !== only) return; const d = (p[0] - q[0]) ** 2 + (p[1] - q[1]) ** 2 + (p[2] - q[2]) ** 2; if (d < dist) { dist = d; best = i; } });
   return { name: SHADES[best][0], base: SHADES[best][2], hex: hex.toLowerCase() };
 }
 // Genauer Ton eines Teils: selbst gewählt (pick) oder automatisch erkannt; eigene Teile tragen hex, öffentliche liefern ihn als shade
@@ -441,16 +469,16 @@ function shadeOf(it) {
   const hex = it.shade || it.hex;
   return /^#[0-9a-f]{6}$/.test(hex || '') ? hex : null;
 }
-function shadeNode(hex) {
+function shadeNode(hex, base) {
   const box = document.createElement('span'); box.className = 'shade';
   const dot = document.createElement('i'); dot.style.background = hex;
-  const name = document.createElement('span'); name.textContent = exactShade(hex).name;
+  const name = document.createElement('span'); name.textContent = exactShade(hex, base).name;
   const code = document.createElement('span'); code.className = 'shade-hex'; code.setAttribute('data-no-i18n', ''); code.textContent = hex.toUpperCase();
   box.append(dot, name, code);
   return box;
 }
 // Zeile „Farbe“ in den Angaben: mit selbst gewähltem Ton statt nur der Grundfarbe
-function colorValue(dd, it) { const hex = shadeOf(it); if (hex) dd.replaceChildren(shadeNode(hex)); }
+function colorValue(dd, it) { const hex = shadeOf(it); if (hex) dd.replaceChildren(shadeNode(hex, it.pick ? null : it.color)); }
 // Farbfeld im Formular: Ton merken (Filterfarbe wird dazu eingestellt) oder wieder vergessen.
 // auto: automatisch erkannter Ton, er wird angezeigt, zählt aber nicht als selbst gewählt
 function setShade(select, hex, keepValue, auto) {
@@ -459,7 +487,7 @@ function setShade(select, hex, keepValue, auto) {
   if (hex) {
     select.dataset.hex = hex;
     if (!keepValue) select.value = exactShade(hex).base;
-    line.replaceChildren(shadeNode(hex));
+    line.replaceChildren(shadeNode(hex, auto ? select.value : null));
   } else {
     delete select.dataset.hex;
     line.replaceChildren();

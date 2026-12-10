@@ -91,7 +91,7 @@ for (const [rgb, name] of NAMES) test('colorName ' + rgb.join(',') + ' → ' + n
 const swatch = (fill, shade) => png(100, 100, (g) => { g.fillStyle = fill; g.fillRect(20, 20, 60, 60); if (shade) { g.fillStyle = shade; g.fillRect(20, 20, 60, 15); } });
 for (const [label, fill, shade, want] of [
   ['Beige', '#d8c3a5', null, 'Beige'], ['Beige mit Schatten', '#d8c3a5', '#8a7f70', 'Beige'], ['Sand', '#c9b48f', null, 'Beige'],
-  ['Grau', '#8c8c8c', null, 'Grau'], ['Hellgrau', '#d0d0d0', null, 'Grau'], ['Anthrazit', '#3a3d40', null, 'Grau'], ['Schwarz', '#101010', null, 'Schwarz'],
+  ['Grau', '#8c8c8c', null, 'Grau'], ['Hellgrau', '#a8a8a8', null, 'Grau'], ['Anthrazit', '#3a3d40', null, 'Grau'], ['Schwarz', '#101010', null, 'Schwarz'],
   ['Jeansblau', '#4a6a94', null, 'Blau'], ['Dunkelblau wird Blau', '#1f2a44', null, 'Blau'], ['Hellblau wird Blau', '#a9c4e0', null, 'Blau'], ['Mattes Hellblau', '#c5ced9', null, 'Blau'],
 ]) test('detectColor ' + label, async () => eq((await W('detectColor')(await swatch(fill, shade))).color, want));
 test('detectColor: Hex-Code kommt vom größten Farbfleck, nicht vom Durchschnitt mit Schatten', async () => {
@@ -113,6 +113,20 @@ test('Hexcode automatisch: wird angezeigt, zählt aber nicht als selbst gewählt
   eq(r.shown, 'Blau#2F6FD6');
   eq(r.kept, ['Blau', '#2f6fd6', null], 'bleibt automatisch');
   eq(r.picked, ['Rot', '#6d1f2f', true]);
+});
+for (const [label, fill, shade, want] of [
+  ['Weißes Shirt im kühlen Licht', '#bdc6c9', '#9aa3a8', 'Weiß'], ['Weißes Shirt im Schatten', '#bac1c5', null, 'Weiß'],
+  ['Graue Hose mit Hauch Blau', '#696f78', null, 'Grau'], ['Weiße Schuhe, viel Schatten', '#b6bbb7', '#dfe3e0', 'Weiß'],
+  ['Navy bleibt Blau', '#292c3c', null, 'Blau'], ['Jeans bleibt Blau', '#46687c', null, 'Blau'],
+]) test('detectColor ' + label, async () => eq((await W('detectColor')(await swatch(fill, shade))).color, want));
+test('detectColor: Weiß bekommt einen hellen Ton ohne Blaustich', async () => {
+  const hex = (await W('detectColor')(await swatch('#bdc6c9'))).hex, [r, g, b] = W('rgbOfHex')(hex);
+  ok(r === g && g === b && r >= 180, hex);
+});
+test('Hexcode-Name passt zur Grundfarbe: blaues Teil heißt nicht Dunkelgrau', () => {
+  eq(W('exactShade')('#586779').name, 'Dunkelgrau');
+  eq(W('exactShade')('#586779', 'Blau').base, 'Blau');
+  eq(W('exactShade')('#586779', 'Gibtsnicht').name, 'Dunkelgrau');
 });
 test('detectColor: Foto ohne durchsichtigen Hintergrund → keine Farbe', async () => {
   eq(await W('detectColor')(await png(100, 100, (g) => { g.fillStyle = '#c0392b'; g.fillRect(0, 0, 100, 100); })), null);
@@ -1865,6 +1879,12 @@ test('Farbe: grauer Pulli unter gelbem Licht bleibt Grau, echtes Beige bleibt Be
   // beiger Pulli auf Holzboden: der Boden ist selbst farbig, kein Lichtstich
   [src, cut] = await shot('rgb(150,95,50)', 'rgb(216,195,165)');
   eq((await det(cut, src, box)).color, 'Beige');
+  // graue Hose vor beiger Wand: die Korrektur würde sie blau machen, das darf nicht passieren
+  [src, cut] = await shot('rgb(225,205,170)', 'rgb(110,110,108)');
+  eq((await det(cut, src, box)).color, 'Grau');
+  // weißes Shirt vor beiger Wand bleibt Weiß
+  [src, cut] = await shot('rgb(225,205,170)', 'rgb(200,202,204)');
+  eq((await det(cut, src, box)).color, 'Weiß');
 });
 test('Hochladen: Fotos mit dem Finger verschieben (gedrückt halten, ziehen); kurzes Wischen scrollt nur', async () => {
   const w = frame.contentWindow, d = w.document;
