@@ -325,6 +325,31 @@ function lightGains(srcImg, cutImg, box) {
   if (cast < 0.06 || cast > 0.45) return null; // kein Stich, oder der Hintergrund ist selbst farbig (Holz, bunte Decke)
   return m.map((v) => Math.min(1.6, Math.max(0.6, 1 + 0.9 * (avg / v - 1)))); // fast ganz herausrechnen
 }
+// Genauer Ton für den Hex-Code: die Stelle im Farbraum, an der die meisten Pixel der Hauptfarbe liegen (nicht der
+// Durchschnitt, den Schatten und Lichtreflexe verfälschen). Feine Fächer zählen samt Nachbarn; aus dem vollsten wird gemittelt.
+function densestTone(px, at) {
+  const key = (i) => ((px[i] >> 4) << 8) | ((px[i + 1] >> 4) << 4) | (px[i + 2] >> 4);
+  const count = new Map();
+  for (const i of at) { const q = key(i); count.set(q, (count.get(q) || 0) + 1); }
+  let best = -1, most = -1;
+  for (const q of count.keys()) {
+    const r = q >> 8, g = (q >> 4) & 15, b = q & 15;
+    let n = 0;
+    for (let dr = -1; dr <= 1; dr++) for (let dg = -1; dg <= 1; dg++) for (let db = -1; db <= 1; db++) {
+      const rr = r + dr, gg = g + dg, bb = b + db;
+      if (rr >= 0 && rr < 16 && gg >= 0 && gg < 16 && bb >= 0 && bb < 16) n += count.get((rr << 8) | (gg << 4) | bb) || 0;
+    }
+    n = n + 2 * count.get(q); // die Mitte zählt mehr: so gewinnt der dichteste Fleck, nicht der Rand dazwischen
+    if (n > most) { most = n; best = q; }
+  }
+  const br = best >> 8, bg = (best >> 4) & 15, bb = best & 15, s = [0, 0, 0];
+  let n = 0;
+  for (const i of at) {
+    if (Math.abs((px[i] >> 4) - br) > 1 || Math.abs((px[i + 1] >> 4) - bg) > 1 || Math.abs((px[i + 2] >> 4) - bb) > 1) continue;
+    n++; s[0] += px[i]; s[1] += px[i + 1]; s[2] += px[i + 2];
+  }
+  return hexOfRgb(s.map((v) => v / n));
+}
 // Häufigste Farbe der sichtbaren Pixel; nur bei freigestellten Bildern (mit durchsichtigem Hintergrund), sonst null.
 // Mit dem Originalfoto (source, srcBox) wird vorher die Lichtfarbe herausgerechnet: grauer Pulli unter Lampenlicht bleibt grau.
 async function detectColor(blob, source, srcBox) {
@@ -352,13 +377,14 @@ async function detectColor(blob, source, srcBox) {
       if (px[i + 3] < 200) continue;
       seen++;
       const n = colorName(px[i], px[i + 1], px[i + 2]);
-      const s = sum[n] || (sum[n] = { n: 0, r: 0, g: 0, b: 0 });
-      s.n++; s.r += px[i]; s.g += px[i + 1]; s.b += px[i + 2];
+      const s = sum[n] || (sum[n] = { n: 0, r: 0, g: 0, b: 0, at: [] });
+      s.n++; s.r += px[i]; s.g += px[i + 1]; s.b += px[i + 2]; s.at.push(i);
     }
     if (seen < 30 || clear < w * h * 0.03) return null;
     // Grau und Beige liegen eng beieinander und Schatten mischen sie: erst zusammenfassen, dann nach dem Farbstich entscheiden
     if (sum.Grau && sum.Beige) {
       for (const k of ['n', 'r', 'g', 'b']) sum.Grau[k] += sum.Beige[k];
+      sum.Grau.at = sum.Grau.at.concat(sum.Beige.at);
       delete sum.Beige;
     }
     let [name, top] = Object.entries(sum).sort((x, y) => y[1].n - x[1].n)[0];
@@ -372,11 +398,11 @@ async function detectColor(blob, source, srcBox) {
         name = chroma >= 10 && light > 0.2 && l < 0.9 ? hueName(h, Math.max(s, 0.2), l) : 'Grau';
       }
     }
-    const hex = '#' + [top.r, top.g, top.b].map((v) => Math.round(v / top.n).toString(16).padStart(2, '0')).join('');
-    return { color: name, hex };
+    return { color: name, hex: densestTone(px, top.at) };
   } catch (e) { return null; }
 }
 const applyColor = (rec, c) => { if (c) { rec.color = c.color; rec.hex = c.hex; } };
+const pickedShade = (select) => (select.dataset.auto ? '' : select.dataset.hex || ''); // nur der selbst gewählte Ton
 
 /* ---------- Pipette: Farbe selbst aus dem Foto wählen ---------- */
 // Genaue Farbtöne [Name, Hex, Farbe im Filter]; zu einem gewählten Hex-Code zählt der Ton, der fürs Auge am nächsten liegt
@@ -410,9 +436,9 @@ function exactShade(hex) {
   shadeLabs.forEach((q, i) => { const d = (p[0] - q[0]) ** 2 + (p[1] - q[1]) ** 2 + (p[2] - q[2]) ** 2; if (d < dist) { dist = d; best = i; } });
   return { name: SHADES[best][0], base: SHADES[best][2], hex: hex.toLowerCase() };
 }
-// Selbst gewählter Ton eines Teils: eigene Teile tragen hex und pick, öffentliche liefern ihn als shade
+// Genauer Ton eines Teils: selbst gewählt (pick) oder automatisch erkannt; eigene Teile tragen hex, öffentliche liefern ihn als shade
 function shadeOf(it) {
-  const hex = it.shade || (it.pick ? it.hex : '');
+  const hex = it.shade || it.hex;
   return /^#[0-9a-f]{6}$/.test(hex || '') ? hex : null;
 }
 function shadeNode(hex) {
@@ -425,9 +451,11 @@ function shadeNode(hex) {
 }
 // Zeile „Farbe“ in den Angaben: mit selbst gewähltem Ton statt nur der Grundfarbe
 function colorValue(dd, it) { const hex = shadeOf(it); if (hex) dd.replaceChildren(shadeNode(hex)); }
-// Farbfeld im Formular: gewählten Ton merken (Filterfarbe wird dazu eingestellt) oder wieder vergessen
-function setShade(select, hex, keepValue) {
+// Farbfeld im Formular: Ton merken (Filterfarbe wird dazu eingestellt) oder wieder vergessen.
+// auto: automatisch erkannter Ton, er wird angezeigt, zählt aber nicht als selbst gewählt
+function setShade(select, hex, keepValue, auto) {
   const line = select.closest('.color-field').querySelector('.shade-line');
+  if (auto && hex) select.dataset.auto = '1'; else delete select.dataset.auto;
   if (hex) {
     select.dataset.hex = hex;
     if (!keepValue) select.value = exactShade(hex).base;
