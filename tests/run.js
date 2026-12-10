@@ -94,6 +94,26 @@ for (const [label, fill, shade, want] of [
   ['Grau', '#8c8c8c', null, 'Grau'], ['Hellgrau', '#d0d0d0', null, 'Grau'], ['Anthrazit', '#3a3d40', null, 'Grau'], ['Schwarz', '#101010', null, 'Schwarz'],
   ['Jeansblau', '#4a6a94', null, 'Blau'], ['Dunkelblau wird Blau', '#1f2a44', null, 'Blau'], ['Hellblau wird Blau', '#a9c4e0', null, 'Blau'], ['Mattes Hellblau', '#c5ced9', null, 'Blau'],
 ]) test('detectColor ' + label, async () => eq((await W('detectColor')(await swatch(fill, shade))).color, want));
+test('detectColor: Hex-Code kommt vom größten Farbfleck, nicht vom Durchschnitt mit Schatten', async () => {
+  const blob = await png(100, 100, (g) => { g.fillStyle = '#2f6fd6'; g.fillRect(20, 20, 60, 60); g.fillStyle = '#183a70'; g.fillRect(20, 20, 60, 22); });
+  eq((await W('detectColor')(blob)).hex, '#2f6fd6');
+});
+test('Hexcode automatisch: wird angezeigt, zählt aber nicht als selbst gewählt; Pipette hat Vorrang', () => {
+  const r = JSON.parse(W(`(() => {
+    const rec = { color: 'Blau', hex: '#2f6fd6' }, sel = document.getElementById('itdcolor'), out = {};
+    out.view = !!shadeOf(rec);
+    fillDetails('itd', rec);
+    out.shown = sel.closest('.color-field').querySelector('.shade-line').textContent;
+    readDetails('itd', 'items', rec); out.kept = [rec.color, rec.hex, rec.pick];
+    setShade(sel, '#6d1f2f'); readDetails('itd', 'items', rec); out.picked = [rec.color, rec.hex, rec.pick];
+    fillDetails('itd', {});
+    return JSON.stringify(out);
+  })()`));
+  ok(r.view, 'Hexcode in der Ansicht fehlt');
+  eq(r.shown, 'Blau#2F6FD6');
+  eq(r.kept, ['Blau', '#2f6fd6', null], 'bleibt automatisch');
+  eq(r.picked, ['Rot', '#6d1f2f', true]);
+});
 test('detectColor: Foto ohne durchsichtigen Hintergrund → keine Farbe', async () => {
   eq(await W('detectColor')(await png(100, 100, (g) => { g.fillStyle = '#c0392b'; g.fillRect(0, 0, 100, 100); })), null);
 });

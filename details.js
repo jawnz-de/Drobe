@@ -85,7 +85,7 @@ function buildDetails(box, visBox, p, kind) {
 }
 function fillDetails(p, rec) {
   for (const k of Object.keys(DETAIL_TEXT)) $(p + k).value = rec[k] || '';
-  if ($(p + 'cond')) { $(p + 'cond').value = rec.cond || ''; $(p + 'rarity').value = rec.rarity || ''; $(p + 'color').value = rec.color || ''; setShade($(p + 'color'), rec.pick ? rec.hex : '', true); }
+  if ($(p + 'cond')) { $(p + 'cond').value = rec.cond || ''; $(p + 'rarity').value = rec.rarity || ''; $(p + 'color').value = rec.color || ''; setShade($(p + 'color'), rec.hex || '', true, !rec.pick); }
   $(p + 'vis').value = visOf(rec);
   if ($(p + 'price')) $(p + 'price').value = rec.price != null ? String(rec.price).replace('.', ',') : '';
 }
@@ -94,7 +94,7 @@ function readDetails(p, kind, rec) {
   const src = { vis: $(p + 'vis').value };
   for (const k of Object.keys(DETAIL_TEXT)) src[k] = $(p + k).value;
   if (kind === 'items') {
-    src.cond = $(p + 'cond').value; src.rarity = $(p + 'rarity').value; src.color = $(p + 'color').value; const shade = $(p + 'color').dataset.hex; src.pick = !!shade; src.hex = shade || (src.color && src.color === rec.color && !rec.pick ? rec.hex : '');
+    src.cond = $(p + 'cond').value; src.rarity = $(p + 'rarity').value; src.color = $(p + 'color').value; const shade = pickedShade($(p + 'color')); src.pick = !!shade; src.hex = shade || (src.color && src.color === rec.color && !rec.pick ? rec.hex : '');
     const raw = $(p + 'price').value.trim().replace(',', '.');
     if (raw) {
       const n = Number(raw);
