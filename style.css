@@ -2063,3 +2063,14 @@ dialog.sheet #ordersList .member.order { padding: 14px 16px; }
 }
 .saved-offline { margin: 0 0 12px; }
 .saved-offline[hidden] { display: none; }
+
+/* Outfit bauen am Computer: Knöpfe im Bedienfeld als gleich breites 2×2-Raster (Speichern | Neu, Farben | PNG), nichts ragt über den Rand */
+@media (min-width: 1101px), (min-width: 701px) and (orientation: landscape) {
+  .builder .panel { display: grid; grid-template-columns: 1fr 1fr; gap: 8px; align-content: start; }
+  .builder .panel > .field, .builder .panel > .hint { grid-column: 1 / -1; }
+  .builder .panel > .field { margin-bottom: 8px; }
+  .builder .panel > .row { display: contents; }
+  .builder .panel > .row .btn { width: 100%; min-width: 0; padding: 0 12px; }
+  .builder .panel #outfitDelete { grid-column: 1 / -1; }
+  .builder .panel > .hint { margin: 8px 0 0; }
+}
