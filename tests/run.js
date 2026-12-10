@@ -117,7 +117,7 @@ test('Hexcode automatisch: wird angezeigt, zählt aber nicht als selbst gewählt
 for (const [label, fill, shade, want] of [
   ['Weißes Shirt im kühlen Licht', '#bdc6c9', '#9aa3a8', 'Weiß'], ['Weißes Shirt im Schatten', '#bac1c5', null, 'Weiß'],
   ['Graue Hose mit Hauch Blau', '#696f78', null, 'Grau'], ['Weiße Schuhe, viel Schatten', '#b6bbb7', '#dfe3e0', 'Weiß'],
-  ['Navy bleibt Blau', '#292c3c', null, 'Blau'], ['Jeans bleibt Blau', '#46687c', null, 'Blau'],
+  ['Navy bleibt Blau', '#292c3c', null, 'Blau'], ['Grauer Pulli mit Hauch Gelb', '#7d7b72', null, 'Grau'], ['Hellbeige bleibt Beige', '#c9bba3', null, 'Beige'], ['Schwarzes Shirt wirkt blaugrau', '#131822', null, 'Schwarz'], ['Navy-Crewneck bleibt Blau', '#292c3c', '#1d2030', 'Blau'], ['Jeans bleibt Blau', '#46687c', null, 'Blau'],
 ]) test('detectColor ' + label, async () => eq((await W('detectColor')(await swatch(fill, shade))).color, want));
 test('detectColor: Weiß bekommt einen hellen Ton ohne Blaustich', async () => {
   const hex = (await W('detectColor')(await swatch('#bdc6c9'))).hex, [r, g, b] = W('rgbOfHex')(hex);

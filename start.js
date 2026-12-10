@@ -18,7 +18,7 @@ async function migrateCategories() {
 
 // Teile ohne Farbe nachträglich auswerten (nur freigestellte; die anderen werden als geprüft markiert).
 // Läuft bei jedem Start und nach jedem Abgleich; `colorV` hebt frühere „geprüft“-Markierungen auf, wenn sich die Erkennung ändert.
-const COLOR_V = 6; // 4: Lichtfarbe aus dem Hintergrund herausgerechnet; 5: Hex-Code vom dichtesten Farbfleck; 6: Weiß/Grau nicht mehr Blau
+const COLOR_V = 7; // 4: Lichtfarbe aus dem Hintergrund herausgerechnet; 5: Hex-Code vom dichtesten Farbfleck; 6: Weiß/Grau nicht mehr Blau; 7: leicht warmes Grau nicht mehr Beige, fast schwarzes Blaugrau ist Schwarz
 let colorBusy = false;
 async function backfillColors() {
   if (colorBusy) return;
