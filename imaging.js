@@ -410,7 +410,7 @@ function mainColor(px, area) {
   if ((name === 'Grau' || name === 'Beige') && sum['Weiß'] && sum['Weiß'].n >= seen * 0.25 && sum['Weiß'].n >= top.n * 0.5) { name = 'Weiß'; top = sum['Weiß']; }
   if (name === 'Grau' || name === 'Beige') {
     const warm = (top.r - top.b) / top.n, light = (top.r + top.g + top.b) / (3 * top.n * 255);
-    if (warm >= 9 && light >= 0.4) name = 'Beige';
+    if (warm >= 9 && warm >= light * 255 * 0.12 && light >= 0.4) name = 'Beige'; // nur deutlich gelblich ist Beige; ein Hauch Wärme bleibt Grau (grauer Pulli wurde sonst Khaki)
     else {
       // Grau mit deutlichem Farbstich (egal welcher Farbe) zählt als diese Farbe; ein Hauch reicht nicht
       const m = [top.r, top.g, top.b].map((v) => v / top.n), chroma = Math.max(...m) - Math.min(...m);
@@ -419,7 +419,10 @@ function mainColor(px, area) {
     }
   }
   if (name === 'Weiß') return { color: name, hex: whiteTone(px, top.at) };
-  return { color: name, hex: densestTone(px, top.at) };
+  const hex = densestTone(px, top.at), rgb = rgbOfHex(hex), mx = Math.max(...rgb);
+  // Schwarze Shirts wirken auf Fotos wie ganz dunkles Blaugrau: sehr dunkel und kaum farbig ist Schwarz, nicht Navy
+  if (!NEUTRAL.includes(name) && mx < 45 && mx - Math.min(...rgb) <= 20) name = 'Schwarz';
+  return { color: name, hex };
 }
 // Weiß wirkt auf Fotos oft grau oder bläulich (Schatten, kühles Licht): Ton aus dem helleren Drittel, ohne den Stich
 function whiteTone(px, at) {
