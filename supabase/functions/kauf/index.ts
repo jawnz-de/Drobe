@@ -1,9 +1,11 @@
 // Bezahlen mit Stripe, Etappe 2 Schritt 1 (Migration 0083): Der Käufer bezahlt ein angenommenes Angebot in der App.
 // Die App ruft die Funktion mit dem Anmelde-Token des Käufers auf und schickt { action, offer, … }. Verify JWT aus, die Funktion prüft selbst.
 //   vorschau   : alles für den Checkout (Teil, Preis, Versand, Plattformgebühr, Käuferschutz, Gesamt mit und ohne Schutz, letzte Lieferadresse)
-//   zahlen     : { adresse, schutz, agb } legt den Kauf an und eine Zahlung (PaymentIntent) direkt auf dem Stripe-Konto des Verkäufers (Direct Charge).
-//                Der Käufer zahlt Preis + Versand + Plattformgebühr (+ Käuferschutz, wenn gebucht). Der Verkäufer bekommt Preis + Versand (0 %),
-//                JAWNZ als application fee Plattformgebühr + Käuferschutz minus die geschätzte Stripe-Gebühr (Migration 0084).
+//   zahlen     : { adresse, schutz, agb } legt den Kauf an und eine Zahlung (PaymentIntent) bei JAWNZ, die Preis + Versand fest an das
+//                Stripe-Konto des Verkäufers weiterleitet (Destination Charge, on_behalf_of = Verkäufer).
+//                Der Käufer zahlt Preis + Versand + Plattformgebühr (+ Käuferschutz, wenn gebucht). Der Verkäufer bekommt immer genau
+//                Preis + Versand (0 %), egal mit welcher Karte. JAWNZ behält den Rest und bezahlt davon Stripes Gebühr.
+//                Deshalb bei Erstattungen (Schritt 3): reverse_transfer=true, und Rückbuchungen laufen über das JAWNZ-Konto.
 //   bestaetigen: fragt Stripe, ob bezahlt ist. Wenn ja: Kauf „bezahlt“, Teil verkauft, andere offene Angebote abgelehnt, Nachricht im Chat.
 // Das Geld bleibt beim Verkäufer bei Stripe liegen (Auszahlungen „manuell“) bis zur Freigabe (Schritt 2).
 //
@@ -42,16 +44,15 @@ const SCHUTZ_TEXT_VERSION = '2026-12-12';
 const AGB_TEXT_VERSION = '2026-12-12';
 // Käuferschutz, freiwillig: 1,3 % des Artikelpreises + 0,47 €, mindestens 1 € (Versand zählt nicht mit)
 const schutzBetrag = (preis: number) => Math.max(100, Math.round(preis * 0.013) + 47);
-// Stripe nimmt seine Gebühr beim Verkäufer (Direct Charge). Schätzung für Karten aus dem EWR: 1,5 % + 0,25 € vom bezahlten Betrag.
-const stripeGebuehr = (gesamt: number) => Math.round(gesamt * 0.015) + 25;
 // Plattformgebühr, Pflicht und gleich bei jeder Zahlart: 1,5 % + 0,25 € vom Gesamtbetrag (sie selbst eingerechnet), damit sie
-// Stripes Gebühr bei EWR-Karten deckt und der Verkäufer Preis + Versand bekommt
+// Stripes Gebühr bei EWR-Karten deckt. Bei teureren Karten (außerhalb des EWR, Firmenkarten) zahlt JAWNZ den Aufpreis.
 const plattformGebuehr = (ohne: number) => Math.ceil((ohne * 0.015 + 25) / (1 - 0.015));
 function rechnen(preis: number, versand: number, mitSchutz: boolean) {
   const schutz = mitSchutz ? schutzBetrag(preis) : 0;
   const plattform = plattformGebuehr(preis + versand + schutz);
   const gesamt = preis + versand + schutz + plattform;
-  return { schutz, plattform, gesamt, gebuehr: Math.max(0, plattform + schutz - stripeGebuehr(gesamt)) };
+  // gebuehr: was bei JAWNZ bleibt (kauf.fee_cents), davon geht noch Stripes Gebühr ab
+  return { schutz, plattform, gesamt, gebuehr: plattform + schutz };
 }
 
 type Adresse = { name: string; strasse: string; plz: string; ort: string };
@@ -98,7 +99,7 @@ Deno.serve(async (req) => {
     if (action === 'bestaetigen') {
       if (!kauf || !kauf.payment_intent) return json({ error: 'Kein Kauf' }, 404);
       if (kauf.status !== 'offen') return json({ status: kauf.status });
-      const pi = await stripe('payment_intents/' + kauf.payment_intent, undefined, undefined, kauf.seller_account);
+      const pi = await stripe('payment_intents/' + kauf.payment_intent);
       if (pi.status !== 'succeeded') return json({ status: 'offen', zahlung: pi.status });
       const jetzt = new Date().toISOString();
       // Nur einmal: wer zuerst auf „bezahlt“ setzt, schreibt auch die Nachricht
@@ -180,25 +181,28 @@ Deno.serve(async (req) => {
       }
       const versandAn = { name: a.name, address: { line1: a.strasse, postal_code: a.plz, city: a.ort, country: 'DE' } };
       const meta = { kauf: k.id, offer: o.id, buyer: user.id, seller: o.to_user, item: l.item_id, schutz: mitSchutz ? 'ja' : 'nein' };
-      // Schon eine offene Zahlung: weiterverwenden. Hat der Käufer den Käuferschutz umgehakt, Betrag und Gebühr dort anpassen.
+      // Schon eine offene Zahlung: weiterverwenden. Hat der Käufer den Käuferschutz umgehakt, den Betrag dort anpassen.
       if (k.payment_intent && k.seller_account === konto.account_id) {
-        const alt = await stripe('payment_intents/' + k.payment_intent, undefined, undefined, konto.account_id);
+        const alt = await stripe('payment_intents/' + k.payment_intent);
         const anpassbar = alt.status === 'requires_payment_method' || (alt.amount === gesamt && ['requires_confirmation', 'requires_action'].includes(alt.status));
         if (anpassbar) {
-          await stripe('payment_intents/' + alt.id, { amount: gesamt, application_fee_amount: gebuehr, shipping: versandAn, metadata: meta }, undefined, konto.account_id);
+          await stripe('payment_intents/' + alt.id, { amount: gesamt, transfer_data: { amount: preis + versand }, shipping: versandAn, metadata: meta });
           return json({ client_secret: alt.client_secret, publishable_key: pk, konto: konto.account_id, gesamt });
         }
         if (alt.status === 'succeeded') return json({ error: 'Schon bezahlt' }, 409);
-        if (alt.status !== 'canceled') await stripe('payment_intents/' + alt.id + '/cancel', {}, undefined, konto.account_id).catch(() => null);
+        if (alt.status !== 'canceled') await stripe('payment_intents/' + alt.id + '/cancel', {}).catch(() => null);
       }
       const pi = await stripe('payment_intents', {
-        amount: gesamt, currency: 'eur', application_fee_amount: gebuehr,
+        amount: gesamt, currency: 'eur',
+        // Der Verkäufer bleibt Händler dieser Zahlung; an sein Konto geht fest Preis + Versand
+        on_behalf_of: konto.account_id,
+        transfer_data: { destination: konto.account_id, amount: preis + versand },
         // Schritt 1: Karte (dazu gehören Apple Pay und Google Pay). PayPal & Co. kommen später; der Checkout fragt dasselbe ab.
         allowed_payment_method_types: ['card'], // Stripe lehnt das alte payment_method_types seit API 2026-08-26 ab
         description: 'JAWNZ: ' + String(it.name || 'Teil').slice(0, 200),
         shipping: versandAn,
         metadata: meta,
-      }, `jawnz-kauf-${k.id}-${gesamt}-${Math.floor(Date.now() / 60000)}`, konto.account_id);
+      }, `jawnz-kauf2-${k.id}-${gesamt}-${Math.floor(Date.now() / 60000)}`);
       await db.from('kauf').update({ payment_intent: pi.id }).eq('id', k.id);
       return json({ client_secret: pi.client_secret, publishable_key: pk, konto: konto.account_id, gesamt });
     }

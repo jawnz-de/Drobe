@@ -675,8 +675,8 @@ const Kasse = (() => {
     preise();
     try {
       await loadStripe();
-      stripe = window.Stripe(d.publishable_key, { stripeAccount: d.konto, locale: (document.documentElement.lang || 'de') === 'en' ? 'en' : 'de' });
-      elements = stripe.elements({ mode: 'payment', amount: variante().gesamt, currency: 'eur', paymentMethodTypes: ['card'], appearance: appearance() });
+      stripe = window.Stripe(d.publishable_key, { locale: (document.documentElement.lang || 'de') === 'en' ? 'en' : 'de' });
+      elements = stripe.elements({ mode: 'payment', amount: variante().gesamt, currency: 'eur', paymentMethodTypes: ['card'], onBehalfOf: d.konto, appearance: appearance() });
       // Adressfeld mit Vorschlägen beim Tippen (Google, mit dem Schlüssel von Stripe: nur zusammen mit dem Zahlungsfeld).
       // Modus „billing“: Die Lieferadresse an der Zahlung setzt schon die Funktion „kauf“, das Feld darf sie nicht nochmal schicken.
       const a = d.adresse;
