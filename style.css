@@ -881,7 +881,7 @@ textarea::placeholder { color: #a8a8a8; opacity: 1; }
 .avatar.xs { width: 20px; height: 20px; font-size: 10px; }
 
 /* Einstellungen: klappen oben unter dem Menüknopf auf statt als Fenster in der Mitte */
-#settingsDialog { position: fixed; margin: 0; top: calc(env(safe-area-inset-top, 0px) + 8px); right: var(--pad-page); left: auto; bottom: auto;
+#settingsDialog { position: fixed; margin: 0; top: calc(env(safe-area-inset-top, 0px) + 8px); right: max(var(--pad-page), calc((100% - 1600px) / 2 + var(--pad-page))); left: auto; bottom: auto;
   width: min(400px, calc(100vw - 2 * var(--pad-page))); max-height: calc(100dvh - 16px - env(safe-area-inset-top, 0px)); overflow: auto; transform-origin: top right; }
 #settingsDialog[open] { animation: drop-in .28s var(--ease-out); }
 #settingsDialog.closing { animation: drop-out .18s var(--ease-out) forwards; }
@@ -1307,10 +1307,10 @@ dialog.sheet .member .avatar { width: 56px; height: 56px; font-size: 22px; }
   #publicView .me-info .linkish { align-self: flex-start; text-align: left; padding: 0; margin-top: 2px; }
 }
 
-/* Kopfzeile: der Einstellungs-Button hängt rechts über der Zeile und macht sie nicht höher, so steht JAWNZ überall auf gleicher Höhe */
+/* Kopfzeile: der Einstellungs-Button steht auf breiten Bildschirmen bündig mit dem Inhalt (main ist höchstens 1600px), hängt rechts über der Zeile und macht sie nicht höher, so steht JAWNZ überall auf gleicher Höhe */
 @media (min-width: 701px) {
   .top { position: relative; }
-  .top > .menu { position: absolute; right: var(--pad-page); top: 0; bottom: 0; margin: auto 0; width: 52px; height: 52px; }
+  .top > .menu { position: absolute; right: max(var(--pad-page), calc((100% - 1600px) / 2 + var(--pad-page))); top: 0; bottom: 0; margin: auto 0; width: 52px; height: 52px; }
 }
 .offer-card[hidden] { display: none; }
 @media (max-width: 700px) { /* Angebot am Handy: Knöpfe füllen die Zeile, bei drei Knöpfen steht „Annehmen“ allein oben */
