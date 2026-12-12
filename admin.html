@@ -161,6 +161,7 @@
   .chat .msg.me { align-self: flex-end; }
   .chat .msg small { margin: 0; font-size: 12px; }
   .chat .msg.system { align-self: center; max-width: 88%; background: transparent; border: 1px dashed var(--line); color: var(--muted); text-align: center; align-items: center; }
+  .chat .msg img { display: block; width: 100%; max-width: 240px; max-height: 280px; object-fit: cover; border-radius: 12px; }
   .chat .msg.system b { font-size: 11px; letter-spacing: .04em; text-transform: uppercase; opacity: .7; }
   .counter { text-align: right; font-size: 12px; color: var(--muted); margin-top: 2px; }
   #toast { position: fixed; left: 50%; bottom: 24px; transform: translateX(-50%); background: var(--text); color: var(--bg); padding: 12px 18px; border-radius: 12px; max-width: calc(100vw - 32px); z-index: 10; }
@@ -916,11 +917,21 @@
     list.replaceChildren();
     if (error) { list.append(el('p', 'err', 'Der Chat konnte nicht geladen werden.')); return; }
     if (!data.length) { list.append(el('p', 'muted', 'Keine Nachrichten.')); return; }
+    // Fotos brauchen kurzlebige Links (Migration 0090); ohne sie bleibt es beim Wort „(Foto)“
+    const pfade = data.filter((m) => m.image).map((m) => m.image), links = {};
+    if (pfade.length) {
+      const r = await sb.storage.from('chat').createSignedUrls(pfade, 3600);
+      for (const x of r.data || []) if (x.signedUrl) links[x.path] = x.signedUrl;
+    }
     for (const m of data) {
       // Bot-Nachrichten wie in der App: mittig, gestrichelt, „JAWNZ Bot“ oben. Sonst Verkäufer rechts, Käufer links.
       const b = el('div', 'msg' + (m.system ? ' system' : m.sender === o.seller ? ' me' : ''));
       if (m.system) b.append(el('b', null, 'JAWNZ Bot'));
-      b.append(el('span', null, m.photo && !m.body ? '(Foto)' : m.body));
+      if (links[m.image]) {
+        const a = el('a'); a.href = links[m.image]; a.target = '_blank'; a.rel = 'noopener';
+        const im = el('img'); im.alt = 'Foto'; im.src = links[m.image]; a.append(im); b.append(a);
+      }
+      if (m.body || (m.photo && !links[m.image])) b.append(el('span', null, m.body || '(Foto)'));
       const zeit = new Date(m.at).toLocaleString('de-DE', { day: '2-digit', month: '2-digit', hour: '2-digit', minute: '2-digit' });
       b.append(el('small', null, (m.system ? '' : (m.sender || '?') + ' · ') + zeit));
       list.append(b);

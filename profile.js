@@ -1410,9 +1410,11 @@ const Profile = (() => {
     }
     $('shipSend').disabled = false;
   }
-  let problemOffer = null;
+  let problemOffer = null, problemThread = null;
   function askProblem(offerId) {
     problemOffer = offerId;
+    problemThread = thread && thread.id;
+    $('probPhotos').value = '';
     $('probReason').value = '';
     $('probText').value = '';
     $('probError').textContent = '';
@@ -1424,12 +1426,26 @@ const Profile = (() => {
     if (!problemOffer || !sb || $('probSend').disabled) return;
     const grund = $('probReason').value;
     if (!grund) { $('probError').textContent = 'Bitte wähle, was nicht passt.'; return; }
+    const fotos = [...$('probPhotos').files];
+    if (fotos.length > 3) { $('probError').textContent = 'Höchstens 3 Fotos.'; return; }
     $('probSend').disabled = true;
     try {
       const { error } = await sb.rpc('kauf_problem_melden', { p_offer: problemOffer, p_grund: grund, p_text: $('probText').value });
       if (error) throw error;
+      // Erst ist das Geld angehalten, dann kommen die Fotos als normale Nachrichten in den Chat
+      let fehlt = false;
+      for (const file of fotos) {
+        try {
+          const blob = await shrinkPhoto(file);
+          const path = problemThread + '/' + (crypto.randomUUID ? crypto.randomUUID() : Date.now() + '-' + Math.random().toString(36).slice(2)) + '.jpg';
+          const up = await sb.storage.from('chat').upload(path, blob, { contentType: 'image/jpeg' });
+          if (up.error) throw up.error;
+          const r = await sb.rpc('send_reply', { p_interest: problemThread, p_body: '', p_image: path });
+          if (r.error) throw r.error;
+        } catch (x) { console.error(x); fehlt = true; }
+      }
       $('problemDialog').close();
-      toast('Problem gemeldet');
+      toast(fehlt ? 'Problem gemeldet. Ein Foto fehlt, bitte schick es im Chat nach.' : 'Problem gemeldet');
       refreshThread(true);
     } catch (e) {
       console.error(e);
