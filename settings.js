@@ -621,13 +621,8 @@ const Kasse = (() => {
   function appearance() {
     const css = getComputedStyle(document.documentElement), v = (n, d) => (css.getPropertyValue(n) || '').trim() || d;
     return { theme: 'stripe', variables: { fontFamily: getComputedStyle(document.body).fontFamily, colorPrimary: v('--red', '#e60023'),
-      colorText: v('--text', '#111111'), colorBackground: v('--bg', '#ffffff'), borderRadius: '12px' },
-      // Safari am Mac legt sein eigenes Kontakte-Fenster („Adresse eintragen“) genau über die ersten Vorschläge. Es lässt sich
-      // von der Seite aus nicht abschalten oder verschieben, deshalb rücken die Vorschläge dort darunter.
-      // Stripe ignoriert Abstände an der Liste, einen Rahmen in Hintergrundfarbe nimmt es aber: oben bleibt Platz für das Fenster.
-      rules: safariMac() ? { '.Dropdown': { borderTop: '88px solid ' + v('--bg', '#ffffff') } } : {} };
+      colorText: v('--text', '#111111'), colorBackground: v('--bg', '#ffffff'), borderRadius: '12px' } };
   }
-  const safariMac = () => /^((?!chrome|chromium|crios|fxios|edg|android).)*safari/i.test(navigator.userAgent) && matchMedia('(pointer: fine)').matches;
   const FEHLER = {
     'Name fehlt': 'Bitte gib deinen Vor- und Nachnamen ein.',
     'Adresse unvollständig': 'Bitte gib deine vollständige Adresse ein.',
