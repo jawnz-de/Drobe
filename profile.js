@@ -946,8 +946,16 @@ const Profile = (() => {
     const list = orders.filter((o) => (!orderFilter.side || (orderFilter.side === 'buy') === !!o.buyer)
       && (!orderFilter.state || (orderFilter.state === 'done') === (o.state === 'done')));
     if (!list.length) return message(box, 'Hier ist gerade nichts.');
+    // Am Computer stehen die offenen Bestellungen zusammen oben (Reihenfolge und Überschriften per CSS, am Handy unsichtbar)
+    for (const [done, title] of [[false, 'Offen'], [true, 'Abgeschlossen']]) {
+      const n = list.filter((o) => (o.state === 'done') === done).length;
+      if (!n) continue;
+      const h = el('h3', 'orders-group' + (done ? ' done' : ''), title);
+      h.append(el('span', 'muted', String(n)));
+      box.append(h);
+    }
     for (const o of list) {
-      const b = el('button', 'member order');
+      const b = el('button', 'member order' + (o.state === 'done' ? ' done' : ''));
       b.type = 'button';
       const t = el('span', 'order-text');
       t.append(el('b', null, brandName(o)),
