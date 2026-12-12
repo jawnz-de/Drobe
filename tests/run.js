@@ -1572,9 +1572,9 @@ test('Computer: die Reiter sehen aus wie am Handy (Text mit Strich darunter)', a
   const w = frame.contentWindow, d = w.document, width = frame.style.width;
   try {
     frame.style.width = '1100px'; await new Promise((r) => setTimeout(r, 250));
-    for (const q of ['#feedSwitch .chip', '#searchMode .chip', '#legalTabs .chip']) {
+    for (const [q, size] of [['#feedSwitch .chip', '19px'], ['#searchMode .chip', '19px'], ['#legalTabs .chip', '17px']]) {
       const c = w.getComputedStyle(d.querySelector(q));
-      eq([q, c.borderTopWidth, c.borderBottomWidth, c.borderTopLeftRadius, c.fontSize], [q, '0px', '2px', '0px', '17px']);
+      eq([q, c.borderTopWidth, c.borderBottomWidth, c.borderTopLeftRadius, c.fontSize], [q, '0px', '2px', '0px', size]);
     }
   } finally { frame.style.width = width; await new Promise((r) => setTimeout(r, 250)); }
 });

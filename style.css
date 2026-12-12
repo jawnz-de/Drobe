@@ -2195,3 +2195,9 @@ body:not(.guest) .web-lang { display: none; }
 @media (min-width: 701px) {
   .top { padding-left: max(var(--pad-page), calc((100% - 1600px) / 2 + var(--pad-page))); padding-right: max(var(--pad-page), calc((100% - 1600px) / 2 + var(--pad-page))); }
 }
+
+/* Computer: Logo und die Reiter in Feed und Suche etwas größer */
+@media (min-width: 701px) {
+  .top h1 { font-size: 30px; }
+  #feedSwitch .chip, #view-search #searchMode .chip { font-size: 19px; }
+}
