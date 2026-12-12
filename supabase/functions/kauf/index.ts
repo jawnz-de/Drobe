@@ -1,8 +1,9 @@
 // Bezahlen mit Stripe, Etappe 2 Schritt 1 (Migration 0083): Der Käufer bezahlt ein angenommenes Angebot in der App.
 // Die App ruft die Funktion mit dem Anmelde-Token des Käufers auf und schickt { action, offer, … }. Verify JWT aus, die Funktion prüft selbst.
-//   vorschau   : alles für den Checkout (Teil, Preis, Versand, Käuferschutz, Gesamt, letzte Lieferadresse, Stripe-Schlüssel)
-//   zahlen     : { adresse } legt den Kauf an und eine Zahlung (PaymentIntent) direkt auf dem Stripe-Konto des Verkäufers (Direct Charge).
-//                JAWNZ bekommt als application fee den Käuferschutz minus die geschätzte Stripe-Gebühr, der Verkäufer Preis + Versand.
+//   vorschau   : alles für den Checkout (Teil, Preis, Versand, Plattformgebühr, Käuferschutz, Gesamt mit und ohne Schutz, letzte Lieferadresse)
+//   zahlen     : { adresse, schutz, agb } legt den Kauf an und eine Zahlung (PaymentIntent) direkt auf dem Stripe-Konto des Verkäufers (Direct Charge).
+//                Der Käufer zahlt Preis + Versand + Plattformgebühr (+ Käuferschutz, wenn gebucht). Der Verkäufer bekommt Preis + Versand (0 %),
+//                JAWNZ als application fee Plattformgebühr + Käuferschutz minus die geschätzte Stripe-Gebühr (Migration 0084).
 //   bestaetigen: fragt Stripe, ob bezahlt ist. Wenn ja: Kauf „bezahlt“, Teil verkauft, andere offene Angebote abgelehnt, Nachricht im Chat.
 // Das Geld bleibt beim Verkäufer bei Stripe liegen (Auszahlungen „manuell“) bis zur Freigabe (Schritt 2).
 //
@@ -36,11 +37,22 @@ async function stripe(path: string, body?: Record<string, unknown>, idem?: strin
   return data;
 }
 
-// Käuferschutz laut Business-Plan: 2,8 % des Artikelpreises + 0,72 €, mindestens 1 € (Versand zählt nicht mit)
-const schutz = (preis: number) => Math.max(100, Math.round(preis * 0.028) + 72);
-// Stripe nimmt seine Gebühr beim Verkäufer (fees_collector = stripe). Damit der Verkäufer trotzdem Preis + Versand bekommt,
-// trägt JAWNZ sie aus dem Käuferschutz. Schätzung für Karten aus dem EWR (1,5 % + 0,25 €); andere Karten kosten etwas mehr.
+// Stand der Texte, denen der Käufer zustimmt (wird je Bestellung gespeichert). Ändert sich ein Text, hier hochzählen.
+const SCHUTZ_TEXT_VERSION = '2026-12-12';
+const AGB_TEXT_VERSION = '2026-12-12';
+// Käuferschutz, freiwillig: 1,3 % des Artikelpreises + 0,47 €, mindestens 1 € (Versand zählt nicht mit)
+const schutzBetrag = (preis: number) => Math.max(100, Math.round(preis * 0.013) + 47);
+// Stripe nimmt seine Gebühr beim Verkäufer (Direct Charge). Schätzung für Karten aus dem EWR: 1,5 % + 0,25 € vom bezahlten Betrag.
 const stripeGebuehr = (gesamt: number) => Math.round(gesamt * 0.015) + 25;
+// Plattformgebühr, Pflicht und gleich bei jeder Zahlart: 1,5 % + 0,25 € vom Gesamtbetrag (sie selbst eingerechnet), damit sie
+// Stripes Gebühr bei EWR-Karten deckt und der Verkäufer Preis + Versand bekommt
+const plattformGebuehr = (ohne: number) => Math.ceil((ohne * 0.015 + 25) / (1 - 0.015));
+function rechnen(preis: number, versand: number, mitSchutz: boolean) {
+  const schutz = mitSchutz ? schutzBetrag(preis) : 0;
+  const plattform = plattformGebuehr(preis + versand + schutz);
+  const gesamt = preis + versand + schutz + plattform;
+  return { schutz, plattform, gesamt, gebuehr: Math.max(0, plattform + schutz - stripeGebuehr(gesamt)) };
+}
 
 type Adresse = { name: string; strasse: string; plz: string; ort: string };
 function adressePruefen(raw: any): Adresse | string {
@@ -100,7 +112,8 @@ Deno.serve(async (req) => {
         if (kauf.thread_id) {
           const eur = (c: number) => (c / 100).toLocaleString('de-DE', { style: 'currency', currency: 'EUR' });
           await db.from('message').insert({ thread_id: kauf.thread_id, sender: user.id, kind: 'system',
-            body: `Bezahlt: ${eur(kauf.total_cents)} über JAWNZ. Bitte verschicke das Teil innerhalb von 5 Tagen und trag die Sendungsnummer hier ein. `
+            body: `Bezahlt: ${eur(kauf.total_cents)} über JAWNZ${kauf.schutz ? ', mit Käuferschutz' : ', ohne Käuferschutz'}. `
+              + 'Bitte verschicke das Teil innerhalb von 5 Tagen und trag die Sendungsnummer hier ein. '
               + 'Das Geld wird freigegeben, sobald der Käufer bestätigt, dass alles passt, oder 2 Tage nach der Zustellung.'
               + (kauf.address ? `\nLieferadresse: ${kauf.address.name}, ${kauf.address.strasse}, ${kauf.address.plz} ${kauf.address.ort}` : '') });
         }
@@ -120,9 +133,7 @@ Deno.serve(async (req) => {
     const preis = o.amount_cents;
     const vs = Number(it.data && it.data.shipping);
     const versand = Number.isFinite(vs) && vs >= 0 && vs <= 100 ? Math.round(vs * 100) : 0;
-    const kschutz = schutz(preis);
-    const gesamt = preis + versand + kschutz;
-    const gebuehr = Math.max(0, kschutz - stripeGebuehr(gesamt));
+    const ohne = rechnen(preis, versand, false), mit = rechnen(preis, versand, true);
 
     if (action === 'vorschau') {
       const { data: prof } = await db.from('profiles').select('username').eq('user_id', o.to_user).maybeSingle();
@@ -137,7 +148,9 @@ Deno.serve(async (req) => {
       return json({
         teil: { name: it.name || (it.data && it.data.name) || 'Teil', brand: it.brand || null, size: it.size || null, bild },
         verkaeufer: prof ? prof.username : null,
-        preis, versand, schutz: kschutz, gesamt,
+        preis, versand,
+        ohne: { plattform: ohne.plattform, schutz: 0, gesamt: ohne.gesamt },
+        mit: { plattform: mit.plattform, schutz: mit.schutz, gesamt: mit.gesamt },
         adresse: (kauf && kauf.address) || (letzte && letzte.address) || null,
         publishable_key: pk, konto: konto.account_id,
       });
@@ -146,22 +159,33 @@ Deno.serve(async (req) => {
     if (action === 'zahlen') {
       const a = adressePruefen(body.adresse);
       if (typeof a === 'string') return json({ error: a }, 400);
+      if (body.agb !== true) return json({ error: 'AGB fehlen' }, 400);
+      const mitSchutz = body.schutz === true;
+      const r = mitSchutz ? mit : ohne;
+      const gesamt = r.gesamt, gebuehr = r.gebuehr;
+      const jetzt = new Date().toISOString();
       const felder = { listing_id: l.id, item_id: l.item_id, seller_account: konto.account_id, livemode, price_cents: preis, shipping_cents: versand,
-        protection_cents: kschutz, total_cents: gesamt, fee_cents: gebuehr, address: a, updated_at: new Date().toISOString() };
+        platform_fee_cents: r.plattform, protection_cents: r.schutz, total_cents: gesamt, fee_cents: gebuehr, address: a,
+        schutz: mitSchutz, schutz_zustimmung_at: mitSchutz ? jetzt : null, schutz_text_version: mitSchutz ? SCHUTZ_TEXT_VERSION : null,
+        agb_zustimmung_at: jetzt, agb_text_version: AGB_TEXT_VERSION, updated_at: jetzt };
       let k = kauf;
-      if (k) await db.from('kauf').update(felder).eq('id', k.id);
-      else {
+      if (k) {
+        const { error } = await db.from('kauf').update(felder).eq('id', k.id);
+        if (error) throw new Error(error.message);
+      } else {
         const { data: neu, error } = await db.from('kauf').insert({ offer_id: o.id, thread_id: o.thread_id, buyer: user.id, seller: o.to_user, ...felder })
           .select('*').single();
         if (error) throw new Error(error.message);
         k = neu;
       }
       const versandAn = { name: a.name, address: { line1: a.strasse, postal_code: a.plz, city: a.ort, country: 'DE' } };
-      // Schon eine offene Zahlung mit gleichem Betrag: weiterverwenden (nur die Adresse aktualisieren)
+      const meta = { kauf: k.id, offer: o.id, buyer: user.id, seller: o.to_user, item: l.item_id, schutz: mitSchutz ? 'ja' : 'nein' };
+      // Schon eine offene Zahlung: weiterverwenden. Hat der Käufer den Käuferschutz umgehakt, Betrag und Gebühr dort anpassen.
       if (k.payment_intent && k.seller_account === konto.account_id) {
         const alt = await stripe('payment_intents/' + k.payment_intent, undefined, undefined, konto.account_id);
-        if (alt.amount === gesamt && ['requires_payment_method', 'requires_confirmation', 'requires_action'].includes(alt.status)) {
-          await stripe('payment_intents/' + alt.id, { shipping: versandAn }, undefined, konto.account_id);
+        const anpassbar = alt.status === 'requires_payment_method' || (alt.amount === gesamt && ['requires_confirmation', 'requires_action'].includes(alt.status));
+        if (anpassbar) {
+          await stripe('payment_intents/' + alt.id, { amount: gesamt, application_fee_amount: gebuehr, shipping: versandAn, metadata: meta }, undefined, konto.account_id);
           return json({ client_secret: alt.client_secret, publishable_key: pk, konto: konto.account_id, gesamt });
         }
         if (alt.status === 'succeeded') return json({ error: 'Schon bezahlt' }, 409);
@@ -173,8 +197,8 @@ Deno.serve(async (req) => {
         payment_method_types: ['card'],
         description: 'JAWNZ: ' + String(it.name || 'Teil').slice(0, 200),
         shipping: versandAn,
-        metadata: { kauf: k.id, offer: o.id, buyer: user.id, seller: o.to_user, item: l.item_id },
-      }, `jawnz-kauf-${k.id}-${gesamt}-${Date.now() >> 16}`, konto.account_id);
+        metadata: meta,
+      }, `jawnz-kauf-${k.id}-${gesamt}-${Math.floor(Date.now() / 60000)}`, konto.account_id);
       await db.from('kauf').update({ payment_intent: pi.id }).eq('id', k.id);
       return json({ client_secret: pi.client_secret, publishable_key: pk, konto: konto.account_id, gesamt });
     }

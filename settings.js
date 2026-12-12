@@ -630,7 +630,23 @@ const Kasse = (() => {
     'Das Teil ist nicht mehr verfügbar': 'Das Teil ist leider nicht mehr verfügbar.',
     'Der Verkäufer kann noch keine Zahlungen annehmen': 'Der Verkäufer kann gerade noch keine Zahlungen annehmen.',
     'Das Angebot ist nicht angenommen': 'Das Angebot ist nicht mehr angenommen.',
+    'AGB fehlen': 'Bitte akzeptiere die AGB und die Widerrufsbelehrung.',
   };
+  // Preisübersicht passend zum Käuferschutz-Haken: Beträge kommen vom Server (mit und ohne Schutz), hier wird nur umgeschaltet
+  const variante = () => (ctx && ctx.daten ? ctx.daten[$('ksSchutzJa').checked ? 'mit' : 'ohne'] : null);
+  function preise() {
+    const d = ctx && ctx.daten, v = variante();
+    if (!d || !v) return;
+    $('ksArtikel').textContent = euro(d.preis);
+    $('ksVersand').textContent = d.versand > 0 ? euro(d.versand) : t('Kostenlos');
+    $('ksPlattform').textContent = euro(v.plattform);
+    $('ksSchutzZeile').hidden = !v.schutz;
+    $('ksSchutz').textContent = euro(v.schutz);
+    $('ksSumme').textContent = euro(v.gesamt);
+    $('ksGesamt').textContent = euro(v.gesamt);
+    $('ksSchutzText').textContent = 'Ich möchte den Käuferschutz für ' + euro(d.mit.schutz) + ' buchen';
+    if (elements) elements.update({ amount: v.gesamt }); // Stripes Zahlungsfeld kennt immer den aktuellen Betrag
+  }
   const fehler = (t) => { $('ksFehler').textContent = t || ''; if (t) $('ksFehler').scrollIntoView({ block: 'center', behavior: 'smooth' }); };
   function zurueck() {
     const t = ctx && ctx.thread;
@@ -642,7 +658,9 @@ const Kasse = (() => {
     showView('kasse');
     fehler('');
     $('ksZahlen').disabled = true;
-    $('ksSchutzJa').checked = false;
+    $('ksSchutzJa').checked = false; // Käuferschutz ist freiwillig und nie vorangehakt
+    $('ksAgb').checked = false;
+    elements = null;
     $('ksName').textContent = 'Wird geladen …'; $('ksInfo').textContent = ''; $('ksTeilPreis').textContent = ''; $('ksBild').hidden = true;
     $('ksZahlung').replaceChildren();
     let d;
@@ -653,17 +671,13 @@ const Kasse = (() => {
     $('ksInfo').textContent = [d.teil.brand, d.teil.size, d.verkaeufer ? 'von ' + d.verkaeufer : ''].filter(Boolean).join(' · ');
     $('ksTeilPreis').textContent = euro(d.preis);
     if (d.teil.bild) { $('ksBild').src = d.teil.bild; $('ksBild').hidden = false; $('ksBild').onerror = () => { $('ksBild').hidden = true; }; }
-    $('ksArtikel').textContent = euro(d.preis);
-    $('ksVersand').textContent = d.versand > 0 ? euro(d.versand) : 'Kostenlos';
-    $('ksSchutz').textContent = euro(d.schutz);
-    $('ksSumme').textContent = euro(d.gesamt);
-    $('ksGesamt').textContent = euro(d.gesamt);
+    preise();
     const a = d.adresse || {};
     $('ksAdrName').value = a.name || ''; $('ksAdrStrasse').value = a.strasse || ''; $('ksAdrPlz').value = a.plz || ''; $('ksAdrOrt').value = a.ort || '';
     try {
       await loadStripe();
       stripe = window.Stripe(d.publishable_key, { stripeAccount: d.konto, locale: (document.documentElement.lang || 'de') === 'en' ? 'en' : 'de' });
-      elements = stripe.elements({ mode: 'payment', amount: d.gesamt, currency: 'eur', paymentMethodTypes: ['card'], appearance: appearance() });
+      elements = stripe.elements({ mode: 'payment', amount: variante().gesamt, currency: 'eur', paymentMethodTypes: ['card'], appearance: appearance() });
       elements.create('payment', { layout: 'tabs', fields: { billingDetails: { address: 'auto' } } }).mount('#ksZahlung');
       $('ksZahlen').disabled = false;
     } catch (e) { fehler('Das Zahlungsfeld konnte nicht geladen werden. Prüf deine Verbindung.'); }
@@ -673,15 +687,17 @@ const Kasse = (() => {
     const adresse = { name: $('ksAdrName').value.trim(), strasse: $('ksAdrStrasse').value.trim(), plz: $('ksAdrPlz').value.trim(), ort: $('ksAdrOrt').value.trim() };
     if (!adresse.name) { fehler(FEHLER['Name fehlt']); $('ksAdrName').focus(); return; }
     if (!adresse.strasse || !/^\d{5}$/.test(adresse.plz) || !adresse.ort) { fehler(FEHLER['Adresse unvollständig']); return; }
-    // Käuferschutz nur mit aktiver Zustimmung (nicht vorangehakt, Urteil KG Berlin)
-    if (!$('ksSchutzJa').checked) { fehler('Bitte bestätige den Käuferschutz, um in der App zu bezahlen.'); return; }
+    // Pflicht: AGB und Widerrufsbelehrung. Der Käuferschutz ist freiwillig (ohne Haken: kein Schutz, kein Geld-zurück-Verfahren)
+    if (!$('ksAgb').checked) { fehler(FEHLER['AGB fehlen']); return; }
+    const schutz = $('ksSchutzJa').checked;
     fehler('');
     const btn = $('ksZahlen');
     btn.disabled = true; btn.textContent = 'Wird bezahlt …';
     try {
       const { error: feld } = await elements.submit();
       if (feld) { fehler(feld.message); return; }
-      const z = await call('zahlen', { adresse });
+      const z = await call('zahlen', { adresse, schutz, agb: true });
+      if (z.gesamt !== variante().gesamt) { fehler('Der Preis hat sich geändert. Bitte prüf die Übersicht und tipp nochmal auf Zahlen.'); return; }
       const { error } = await stripe.confirmPayment({ elements, clientSecret: z.client_secret, redirect: 'if_required',
         confirmParams: { return_url: location.origin + location.pathname } });
       if (error) { fehler(error.message || 'Die Zahlung hat nicht geklappt.'); return; }
@@ -698,8 +714,14 @@ const Kasse = (() => {
   }
   $('ksZahlen').addEventListener('click', zahlen);
   $('ksZurueck').addEventListener('click', zurueck);
-  $('ksSchutzInfo').addEventListener('click', () => askConfirm('Mit dem Käuferschutz bekommst du dein Geld zurück, wenn das Teil nicht ankommt oder nicht der Beschreibung entspricht. '
-    + 'Das Geld geht erst an den Verkäufer, wenn du bestätigst, dass alles passt, oder 2 Tage nach der Zustellung. '
-    + 'Er kostet 2,8 % vom Preis + 0,72 €, mindestens 1 €.', 'Verstanden', true));
+  $('ksSchutzJa').addEventListener('change', () => { fehler(''); preise(); });
+  $('ksAgb').addEventListener('change', () => fehler(''));
+  $('ksSchutzInfo').addEventListener('click', () => askConfirm('Der Käuferschutz ist freiwillig. Mit ihm bekommst du dein Geld zurück, wenn das Teil nicht ankommt, '
+    + 'beim Versand beschädigt wurde oder deutlich von der Beschreibung abweicht (zum Beispiel eine Fälschung). Dafür stellst du in der App einen Antrag, '
+    + 'bevor das Geld an den Verkäufer geht. Ohne Käuferschutz gibt es kein Geld-zurück-Verfahren über JAWNZ. '
+    + 'Er kostet 1,3 % vom Artikelpreis + 0,47 €, mindestens 1 €.', 'Verstanden', true));
+  $('ksPlattformInfo').addEventListener('click', () => askConfirm('Die Plattformgebühr fällt bei jedem Kauf in der App an, egal wie du bezahlst. '
+    + 'Damit bezahlen wir die sichere Zahlungsabwicklung und den Betrieb von JAWNZ. Sie beträgt 1,5 % vom Gesamtbetrag + 0,25 €. '
+    + 'Der Verkäufer zahlt keine Gebühren.', 'Verstanden', true));
   return { open };
 })();

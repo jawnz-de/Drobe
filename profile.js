@@ -1304,7 +1304,7 @@ const Profile = (() => {
         const ctx = { ...thread };
         Cloud.client().rpc('kauf_moeglich', { p_offer: o.id }).then(({ data }) => {
           if (!data || !data.bezahlbar || !thread || thread.id !== ctx.id) return;
-          note.textContent = 'Bezahle sicher in der App. Mit Käuferschutz bekommst du dein Geld zurück, wenn das Teil nicht ankommt oder nicht der Beschreibung entspricht.';
+          note.textContent = 'Bezahle sicher in der App. Auf Wunsch mit Käuferschutz: Dann bekommst du dein Geld zurück, wenn das Teil nicht ankommt oder nicht der Beschreibung entspricht.';
           const b = el('button', 'btn primary', 'Jetzt bezahlen'); b.type = 'button';
           b.onclick = () => Kasse.open(o.id, ctx);
           actions.prepend(b);

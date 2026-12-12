@@ -1502,8 +1502,13 @@ button.hist-row:hover b { text-decoration: underline; }
 .kasse-info-l { display: inline-flex; align-items: center; gap: 4px; }
 .kasse-summe { font-weight: 700; border-bottom: 0; }
 .kasse-summe span:first-child { color: var(--text); }
-.kasse-ja { display: flex; gap: 10px; align-items: flex-start; margin: 16px 0 8px; padding: 12px 14px; border-radius: var(--r-ctrl); background: var(--gray); font-size: 14px; line-height: 1.4; cursor: pointer; }
-.kasse-ja input { width: 20px; height: 20px; margin: 0; flex: none; accent-color: var(--red); }
+.kasse-ja { display: flex; gap: 10px; align-items: flex-start; margin: 12px 0 0; padding: 12px 14px; border-radius: var(--r-ctrl); background: var(--gray); font-size: 14px; line-height: 1.4; }
+.kasse-ja + .kasse-ja { margin-top: 8px; }
+.kasse-ja input { width: 20px; height: 20px; margin: 0; flex: none; accent-color: var(--red); cursor: pointer; }
+.kasse-ja label { cursor: pointer; }
+.kasse-ja a, .kasse-link { color: inherit; text-decoration: underline; }
+.kasse-link { display: block; margin-top: 4px; padding: 0; border: 0; background: none; font: inherit; font-size: 13px; color: var(--muted, #6b6b6b); cursor: pointer; }
+#ksFehler { margin-top: 8px; }
 .kasse-leiste { position: sticky; bottom: 0; display: flex; align-items: center; justify-content: space-between; gap: 12px; margin-top: 8px; padding: 12px 0;
   background: var(--bg); border-top: 1px solid var(--gray-hover); }
 .kasse-leiste-summe { display: flex; flex-direction: column; }
