@@ -90,3 +90,24 @@ language sql stable security definer set search_path = public as $$
 $$;
 revoke all on function public.kauf_moeglich(uuid) from public, anon;
 grant execute on function public.kauf_moeglich(uuid) to authenticated;
+
+-- Die Funktion „versand“ nimmt nur Aufrufe an, die das Kennwort des Zeitplans mitschicken. Die Datenbank würfelt es
+-- selbst aus; es steht in keiner Datei und niemand muss es abtippen. Lesen können es nur die Datenbank und die Funktion.
+create table if not exists public.zeitplan_geheim (
+  name text primary key,
+  wert text not null default replace(gen_random_uuid()::text || gen_random_uuid()::text, '-', '')
+);
+alter table public.zeitplan_geheim enable row level security; -- ohne Regel: kein Zugriff für App-Nutzer
+revoke all on public.zeitplan_geheim from anon, authenticated;
+grant select on public.zeitplan_geheim to service_role;
+insert into public.zeitplan_geheim (name) values ('versand') on conflict (name) do nothing;
+
+select cron.unschedule('jawnz-versand') where exists (select 1 from cron.job where jobname = 'jawnz-versand');
+select cron.schedule('jawnz-versand', '7,22,37,52 * * * *', $job$
+  select net.http_post(
+    url := 'https://elffmxtoxvygziiztjhd.supabase.co/functions/v1/versand',
+    headers := jsonb_build_object('Content-Type', 'application/json',
+      'x-zeitplan', (select wert from public.zeitplan_geheim where name = 'versand')),
+    body := '{}'::jsonb
+  ) where exists (select 1 from public.kauf where status = 'versendet')
+$job$);

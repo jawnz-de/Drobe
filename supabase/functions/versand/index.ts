@@ -2,8 +2,9 @@
 // Ist eine zugestellt, wird der Kauf „zugestellt“, der JAWNZ Bot meldet es im Chat, und 2 Tage später gibt die Datenbank
 // das Geld frei.
 //
-// Der Zeitplan der Datenbank ruft die Funktion alle 15 Minuten auf (Verify JWT aus). Ein Aufruf von außen schadet nicht:
-// die Antwort enthält nur Anzahlen, und jede Sendung wird höchstens alle 3 Stunden geprüft (DHL: 250 Abfragen am Tag).
+// Nur der Zeitplan der Datenbank darf sie aufrufen (alle 15 Minuten): Er schickt im Kopf „x-zeitplan“ ein Kennwort mit,
+// das die Datenbank selbst ausgewürfelt hat (Tabelle zeitplan_geheim, Migration 0088). Alles andere wird abgewiesen.
+// „Verify JWT“ ist dafür ausgeschaltet. Jede Sendung wird höchstens alle 3 Stunden geprüft (DHL: 250 Abfragen am Tag).
 //
 // Geheimnis: DHL_API_KEY (developer.dhl.com, „Shipment Tracking - Unified“).
 import { createClient } from 'jsr:@supabase/supabase-js@2';
@@ -14,9 +15,12 @@ const JE_LAUF = 8, PAUSE = 5200;  // DHL: am Anfang höchstens eine Abfrage alle
 
 Deno.serve(async (req) => {
   if (req.method !== 'POST') return json({ error: 'Nur POST' }, 405);
+  const db = createClient(Deno.env.get('SUPABASE_URL')!, Deno.env.get('SUPABASE_SERVICE_ROLE_KEY')!);
+  // Ohne das Kennwort des Zeitplans passiert nichts (auch nicht, wenn es die Tabelle noch nicht gibt)
+  const { data: geheim } = await db.from('zeitplan_geheim').select('wert').eq('name', 'versand').maybeSingle();
+  if (!geheim || !geheim.wert || req.headers.get('x-zeitplan') !== geheim.wert) return json({ error: 'Kein Zugriff' }, 401);
   const key = Deno.env.get('DHL_API_KEY') || '';
   if (!key) return json({ error: 'DHL_API_KEY fehlt' }, 500);
-  const db = createClient(Deno.env.get('SUPABASE_URL')!, Deno.env.get('SUPABASE_SERVICE_ROLE_KEY')!);
 
   const alt = new Date(Date.now() - ABSTAND).toISOString();
   const faellig = `versand_geprueft_at.is.null,versand_geprueft_at.lt.${alt}`;
