@@ -1495,6 +1495,11 @@ button.hist-row:hover b { text-decoration: underline; }
 .payout-stripe:empty { display: none; }
 .payout-head { font-size: 16px; font-weight: 600; margin: 24px 0 8px; }
 .payout-stripe > .payout-head:first-of-type { margin-top: 16px; }
+/* Am Computer: Auszahlungen als breites Fenster in der Mitte statt schmaler Klappe, damit Stripes Schritte übersichtlich bleiben */
+@media (min-width: 701px) {
+  #settingsDialog[data-panel="payout"] { left: 0; right: 0; margin: 0 auto; width: min(560px, calc(100vw - 2 * var(--pad-page))); transform-origin: top center; }
+  #settingsDialog[data-panel="payout"] .push-state { padding: 14px 16px; }
+}
 .push-state p:last-child { margin-bottom: 0; }
 .set-toggle { display: flex; align-items: center; justify-content: space-between; gap: 16px; min-height: var(--h-ctrl); padding: 10px 0; border-bottom: 1px solid var(--gray); cursor: pointer; }
 .set-toggle span { display: flex; flex-direction: column; gap: 2px; min-width: 0; }

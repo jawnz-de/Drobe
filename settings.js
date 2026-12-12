@@ -65,6 +65,7 @@ function showSetPanel(name) {
   const panel = document.querySelector(`.set-panel[data-panel="${name}"]`);
   $('setTitle').textContent = name === 'main' ? 'Einstellungen' : panel.dataset.title;
   $('setBack').hidden = name === 'main';
+  settingsDlg.dataset.panel = name; // für Fenster, die mehr Platz brauchen (Auszahlungen am Computer)
 }
 document.querySelectorAll('[data-open]').forEach((b) => { b.onclick = () => showSetPanel(b.dataset.open); });
 $('setBack').onclick = () => showSetPanel('main');
@@ -452,6 +453,8 @@ const Payout = (() => {
       box.replaceChildren();
       if (want === 'einrichten') {
         const el = c.create('account-onboarding');
+        // Wie bei Vinted nur fragen, was jetzt nötig ist; Weiteres (z. B. Ausweis) erst, wenn Stripe es wirklich braucht
+        el.setCollectionOptions({ fields: 'currently_due', futureRequirements: 'omit' });
         el.setOnExit(() => refresh());
         box.append(el);
       } else {
