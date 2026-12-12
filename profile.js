@@ -1353,9 +1353,17 @@ const Profile = (() => {
         if (TRACK_URL[k.carrier]) p.append(a);
         box.append(p);
       }
-      if (k.status === 'zugestellt') box.append(el('p', 'muted small offer-note', o.seller ? 'Zugestellt. Das Geld wird freigegeben, wenn der Käufer bestätigt, spätestens 2 Tage nach der Zustellung.'
+      const offen = ['bezahlt', 'versendet', 'zugestellt'].includes(k.status);
+      if (k.problem_at && offen) box.append(el('p', 'muted small offer-note', 'Problem gemeldet. Das Geld bleibt festgehalten, das JAWNZ-Team schaut sich das an.'));
+      else if (k.status === 'zugestellt') box.append(el('p', 'muted small offer-note', o.seller ? 'Zugestellt. Das Geld wird freigegeben, wenn der Käufer bestätigt, spätestens 2 Tage nach der Zustellung.'
         : 'Zugestellt. Du hast 2 Tage zum Prüfen, danach wird das Geld freigegeben.'));
       else if (k.status === 'freigegeben') box.append(el('p', 'muted small offer-note', o.seller ? 'Das Geld ist freigegeben. Du kannst es unter „Auszahlungen“ auszahlen.' : 'Das Geld ist für den Verkäufer freigegeben.'));
+      // Problem melden: nur der Käufer, nur mit Käuferschutz, solange das Geld nicht freigegeben ist (Migration 0088)
+      if (o.buyer && k.schutz && offen && !k.problem_at) {
+        const b = el('button', 'btn', 'Problem melden'); b.type = 'button';
+        b.onclick = () => askProblem(o.id);
+        const row = el('div', 'offer-actions'); row.append(b); box.append(row);
+      }
       if (o.seller && (k.status === 'bezahlt' || k.status === 'versendet')) {
         const b = el('button', k.status === 'bezahlt' ? 'btn primary' : 'btn', k.status === 'bezahlt' ? 'Sendungsnummer eintragen' : 'Nummer ändern');
         b.type = 'button';
@@ -1397,6 +1405,33 @@ const Profile = (() => {
       $('shipError').textContent = (e && e.message) || 'Das hat nicht geklappt.';
     }
     $('shipSend').disabled = false;
+  }
+  let problemOffer = null;
+  function askProblem(offerId) {
+    problemOffer = offerId;
+    $('probReason').value = '';
+    $('probText').value = '';
+    $('probError').textContent = '';
+    $('probSend').disabled = false;
+    $('problemDialog').showModal();
+  }
+  async function sendProblem() {
+    const sb = Cloud.client();
+    if (!problemOffer || !sb || $('probSend').disabled) return;
+    const grund = $('probReason').value;
+    if (!grund) { $('probError').textContent = 'Bitte wähle, was nicht passt.'; return; }
+    $('probSend').disabled = true;
+    try {
+      const { error } = await sb.rpc('kauf_problem_melden', { p_offer: problemOffer, p_grund: grund, p_text: $('probText').value });
+      if (error) throw error;
+      $('problemDialog').close();
+      toast('Problem gemeldet');
+      refreshThread(true);
+    } catch (e) {
+      console.error(e);
+      $('probError').textContent = (e && e.message) || 'Das hat nicht geklappt.';
+    }
+    $('probSend').disabled = false;
   }
   /* Gegenangebot: der Verkäufer nennt im Chat seinen Preis */
   let cntCtx = null;
@@ -1832,6 +1867,8 @@ const Profile = (() => {
     $('cntSend').onclick = sendCounter;
     $('shipCancel').onclick = () => $('shipDialog').close();
     $('shipSend').onclick = sendShipping;
+    $('probCancel').onclick = () => $('problemDialog').close();
+    $('probSend').onclick = sendProblem;
     $('cntAmt').onkeydown = (e) => { if (e.key === 'Enter' && !e.isComposing) { e.preventDefault(); sendCounter(); } };
     $('repCancel').onclick = () => $('reportDialog').close();
     $('repSend').onclick = sendReport;

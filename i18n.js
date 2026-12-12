@@ -185,6 +185,15 @@ const I18N = {
     'Offene Meldungen. „Teil verstecken“ macht den Eintrag privat (der Besitzer kann ihn nicht wieder freigeben), „Konto sperren“ meldet die Person ab und versteckt alles von ihr. Wer gemeldet hat, bekommt beim nächsten Start eine Rückmeldung.':
       'Open reports. “Hide item” makes the entry private (the owner cannot release it again), “Block account” logs the person out and hides everything from them. Whoever reported gets feedback on their next start.',
     // Auszahlungen (Stripe)
+    'Problem melden': 'Report a problem',
+    'Problem gemeldet': 'Problem reported',
+    'Was passt nicht?': 'What is wrong?',
+    'Paket nicht angekommen': 'Parcel did not arrive',
+    'Nicht wie beschrieben': 'Not as described',
+    'Beschädigt angekommen': 'Arrived damaged',
+    'Das Geld bleibt festgehalten, bis das JAWNZ-Team entschieden hat.': 'The money stays on hold until the JAWNZ team has decided.',
+    'Bitte wähle, was nicht passt.': 'Please choose what is wrong.',
+    'Problem gemeldet. Das Geld bleibt festgehalten, das JAWNZ-Team schaut sich das an.': 'Problem reported. The money stays on hold while the JAWNZ team looks into it.',
     'Zugestellt. Das Geld wird freigegeben, wenn der Käufer bestätigt, spätestens 2 Tage nach der Zustellung.': 'Delivered. The money is released when the buyer confirms, at the latest 2 days after delivery.',
     'Zugestellt. Du hast 2 Tage zum Prüfen, danach wird das Geld freigegeben.': 'Delivered. You have 2 days to check, then the money is released.',
     'Das Geld ist freigegeben. Du kannst es unter „Auszahlungen“ auszahlen.': 'The money has been released. You can pay it out under “Payouts”.',
