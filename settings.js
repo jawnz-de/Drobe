@@ -404,8 +404,24 @@ const Payout = (() => {
       borderRadius: '12px', buttonBorderRadius: '999px',
     } };
   }
+  // Stripe legt eigene Fenster (z. B. Ausweis prüfen) als Vollbild-Ebene ans Ende der Seite. Das Einstellungsfenster ist ein
+  // modaler <dialog> in der obersten Ebene des Browsers und würde sie verdecken. Deshalb heben wir Stripes Ebene per popover
+  // ebenfalls in die oberste Ebene, ohne sie zu verschieben (ein verschobenes iframe würde neu laden).
+  let watching = false;
+  function liftOverlays() {
+    if (watching || typeof MutationObserver === 'undefined') return;
+    watching = true;
+    const lift = (el) => {
+      if (el.tagName !== 'IFRAME' || !/^https:\/\/connect-js\.stripe\.com\/accessory_layer/.test(el.src || '')) return;
+      if (!('showPopover' in el)) return;
+      try { el.popover = 'manual'; el.showPopover(); } catch (e) { /* schon oben oder nicht mehr da */ }
+    };
+    [...document.body.children].forEach(lift);
+    new MutationObserver((list) => list.forEach((m) => m.addedNodes.forEach(lift))).observe(document.body, { childList: true });
+  }
   async function instance() {
     if (connect) return connect;
+    liftOverlays();
     await loadScript();
     const first = await call('session');
     let fresh = first;
