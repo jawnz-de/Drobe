@@ -194,7 +194,7 @@ Deno.serve(async (req) => {
       const pi = await stripe('payment_intents', {
         amount: gesamt, currency: 'eur', application_fee_amount: gebuehr,
         // Schritt 1: Karte (dazu gehören Apple Pay und Google Pay). PayPal & Co. kommen später; der Checkout fragt dasselbe ab.
-        payment_method_types: ['card'],
+        allowed_payment_method_types: ['card'], // Stripe lehnt das alte payment_method_types seit API 2026-08-26 ab
         description: 'JAWNZ: ' + String(it.name || 'Teil').slice(0, 200),
         shipping: versandAn,
         metadata: meta,
