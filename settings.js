@@ -370,12 +370,13 @@ const Push = (() => {
 })();
 
 /* ---------- Auszahlungen (Bezahlen mit Stripe, Etappe 1) ----------
-   Verkäufer richten bei Stripe ein Express-Konto ein. Die Edge Function stripe-connect legt es an und liefert die Links,
-   Stripe führt durch die Angaben und schickt danach zurück auf jawnz.de (?auszahlung=zurueck, abgelaufener Link: ?auszahlung=neu).
+   Alles bleibt in der App: Stripes eingebettete Bausteine (Connect embedded components) erscheinen direkt in diesem Fenster.
+   Noch nicht fertig eingerichtet → Einrichtung (Name, Geburtsdatum, Adresse, IBAN). Fertig → Hinweise, Guthaben und Auszahlungen,
+   Kontoangaben (z. B. IBAN ändern). Die Edge Function stripe-connect legt das Konto an und liefert die Sitzung dafür.
    Solange Bezahlen getestet wird, sieht den Bereich nur, wem die Datenbank ihn freigibt (stripe_konto_status → sichtbar). */
 const Payout = (() => {
-  const PARAM = 'auszahlung';
-  const panelOpen = () => settingsDlg.open && !document.querySelector('.set-panel[data-panel=payout]').hidden;
+  const SRC = 'https://connect-js.stripe.com/v1.0/connect.js';
+  let connect = null, mounted = '', loading = null;
   async function call(action) {
     const sb = Cloud.client();
     if (!sb || !Cloud.user()) throw new Error('offline');
@@ -384,32 +385,77 @@ const Payout = (() => {
     if (data && data.error) throw new Error(data.error);
     return data;
   }
-  function paint(s) {
-    const text = $('payoutText'), go = $('payoutGo'), dash = $('payoutDash');
-    go.hidden = false; dash.hidden = true;
-    if (!s || !s.konto) { text.textContent = 'Noch nicht eingerichtet. Richte einmal deine Auszahlungen ein, damit Käufer bei dir sicher bezahlen können.'; go.textContent = 'Auszahlungen einrichten'; }
-    else if (s.charges_enabled && s.payouts_enabled) { text.textContent = 'Fertig eingerichtet. Käufer können bei dir sicher bezahlen.'; go.hidden = true; dash.hidden = false; }
-    else if (!s.details_submitted) { text.textContent = 'Angefangen, aber noch nicht fertig. Mach die Einrichtung bei Stripe zu Ende.'; go.textContent = 'Einrichtung fortsetzen'; }
-    else if (s.faellig > 0) { text.textContent = 'Stripe braucht noch Angaben von dir.'; go.textContent = 'Angaben ergänzen'; }
-    else { text.textContent = 'Stripe prüft deine Angaben. Das dauert meist nur ein paar Minuten.'; go.hidden = true; }
+  function loadScript() {
+    if (window.StripeConnect && window.StripeConnect.init) return Promise.resolve();
+    return loading || (loading = new Promise((ok, fail) => {
+      const el = document.createElement('script');
+      el.src = SRC; el.async = true;
+      el.onload = () => (window.StripeConnect && window.StripeConnect.init ? ok() : fail(new Error('connect.js')));
+      el.onerror = () => { loading = null; el.remove(); fail(new Error('connect.js')); };
+      document.head.appendChild(el);
+    }));
+  }
+  // Farben und Schrift wie JAWNZ, damit die Bausteine nicht wie eine fremde Seite wirken
+  function appearance() {
+    const css = getComputedStyle(document.documentElement), v = (n, d) => (css.getPropertyValue(n) || '').trim() || d;
+    return { overlays: 'dialog', variables: {
+      fontFamily: getComputedStyle(document.body).fontFamily,
+      colorPrimary: v('--red', '#e60023'), colorText: v('--text', '#111111'), colorBackground: v('--bg', '#ffffff'),
+      borderRadius: '12px', buttonBorderRadius: '999px',
+    } };
+  }
+  async function instance() {
+    if (connect) return connect;
+    await loadScript();
+    const first = await call('session');
+    let fresh = first;
+    connect = window.StripeConnect.init({
+      publishableKey: first.publishable_key,
+      // Stripe fragt bei Bedarf eine neue Sitzung an; die erste ist schon da
+      fetchClientSecret: async () => { const s = fresh || (await call('session')); fresh = null; return s.client_secret; },
+      appearance: appearance(),
+      locale: (document.documentElement.lang || 'de') === 'en' ? 'en' : 'de-DE',
+    });
+    return connect;
+  }
+  function text(s) {
+    if (!s || !s.konto || !s.details_submitted) return 'Gib einmal deine Angaben und dein Bankkonto ein, damit Käufer bei dir sicher bezahlen können. Du brauchst deinen Namen, dein Geburtsdatum, deine Adresse und deine IBAN.';
+    if (s.charges_enabled && s.payouts_enabled) return 'Fertig eingerichtet. Käufer können bei dir sicher bezahlen.';
+    if (s.faellig > 0) return 'Stripe braucht noch Angaben von dir.';
+    return 'Stripe prüft deine Angaben. Das dauert meist nur ein paar Minuten.';
+  }
+  // Je nach Stand die passenden Bausteine einsetzen (nur neu aufbauen, wenn sich die Art ändert)
+  async function show(s) {
+    $('payoutText').textContent = text(s);
+    const want = s && s.konto && s.details_submitted ? 'fertig' : 'einrichten';
+    if (mounted === want) return;
+    const box = $('payoutStripe');
+    $('payoutMsg').textContent = '';
+    try {
+      const c = await instance();
+      box.replaceChildren();
+      if (want === 'einrichten') {
+        const el = c.create('account-onboarding');
+        el.setOnExit(() => refresh());
+        box.append(el);
+      } else {
+        const banner = c.create('notification-banner');
+        const head = (t) => { const h = document.createElement('h3'); h.className = 'payout-head'; h.textContent = t; return h; };
+        box.append(banner, head('Guthaben und Auszahlungen'), c.create('payouts'), head('Deine Angaben'), c.create('account-management'));
+      }
+      mounted = want;
+    } catch (e) {
+      $('payoutMsg').textContent = 'Das hat nicht geklappt. Versuch es gleich nochmal.';
+    }
   }
   async function refresh() {
-    $('payoutMsg').textContent = '';
-    try { paint(await call('status')); } catch (e) { $('payoutMsg').textContent = 'Der Stand konnte nicht geladen werden.'; }
+    if (connect) connect.update({ appearance: appearance() }); // hell/dunkel kann sich geändert haben
+    let s = null;
+    try { s = await call('status'); } catch (e) { $('payoutMsg').textContent = 'Der Stand konnte nicht geladen werden.'; return; }
+    await show(s);
   }
-  // Weiter zu Stripe: im Browser im selben Fenster, in der iPhone-App öffnet sich Safari
-  async function go(action, btn) {
-    btn.disabled = true;
-    $('payoutMsg').textContent = 'Weiter zu Stripe …';
-    try { location.href = (await call(action)).url; } catch (e) { $('payoutMsg').textContent = 'Das hat nicht geklappt. Versuch es gleich nochmal.'; }
-    finally { btn.disabled = false; }
-  }
-  $('payoutGo').onclick = () => go('link', $('payoutGo'));
-  $('payoutDash').onclick = () => go('dashboard', $('payoutDash'));
-  // Zurück aus Safari in die App: Stand neu holen
-  document.addEventListener('visibilitychange', () => { if (!document.hidden && panelOpen()) refresh(); });
   return {
-    // Nach dem Start: Bereich zeigen, wenn freigegeben; nach der Rückkehr von Stripe gleich das Fenster öffnen
+    // Nach dem Start: Bereich nur zeigen, wenn freigegeben
     async start() {
       $('payoutRow').hidden = true;
       const sb = Cloud.client();
@@ -418,14 +464,7 @@ const Payout = (() => {
       try { const { data, error } = await sb.rpc('stripe_konto_status'); if (!error) st = data; } catch (e) { /* offline oder noch ohne Migration 0082 */ }
       if (!st || !st.sichtbar) return;
       $('payoutRow').hidden = false;
-      paint(st);
-      const q = new URLSearchParams(location.search), back = q.get(PARAM);
-      if (!back) return;
-      q.delete(PARAM);
-      try { history.replaceState(null, '', location.pathname + (q.toString() ? '?' + q : '') + location.hash); } catch (e) { /* egal */ }
-      showSetPanel('payout');
-      if (!settingsDlg.open) settingsDlg.showModal();
-      if (back === 'neu') go('link', $('payoutGo')); else refresh();
+      $('payoutText').textContent = text(st);
     },
     openPanel() { refresh(); },
   };

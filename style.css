@@ -1489,6 +1489,12 @@ button.hist-row:hover b { text-decoration: underline; }
 .push-state { background: var(--gray); border-radius: var(--r-card); padding: 16px; margin-bottom: 16px; }
 .push-state p { margin: 0 0 12px; }
 .push-state .btn { margin-bottom: 0; }
+/* Auszahlungen: Stripes eingebettete Bausteine direkt im Fenster */
+.push-state p:last-child { margin-bottom: 0; }
+.payout-stripe { margin-bottom: 16px; }
+.payout-stripe:empty { display: none; }
+.payout-head { font-size: 16px; font-weight: 600; margin: 24px 0 8px; }
+.payout-stripe > .payout-head:first-of-type { margin-top: 16px; }
 .push-state p:last-child { margin-bottom: 0; }
 .set-toggle { display: flex; align-items: center; justify-content: space-between; gap: 16px; min-height: var(--h-ctrl); padding: 10px 0; border-bottom: 1px solid var(--gray); cursor: pointer; }
 .set-toggle span { display: flex; flex-direction: column; gap: 2px; min-width: 0; }

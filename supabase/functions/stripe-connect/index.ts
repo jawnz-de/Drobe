@@ -1,15 +1,16 @@
-// Bezahlen mit Stripe, Etappe 1 (Migration 0082): Verkäufer richten ihre Auszahlungen ein.
+// Bezahlen mit Stripe, Etappe 1 (Migration 0082): Verkäufer richten ihre Auszahlungen ein, komplett in der App.
 // Die App ruft die Funktion mit dem Anmelde-Token des Nutzers auf und schickt { action }. Verify JWT ist aus, die Funktion prüft das Token selbst:
-//   status    : Stand des Stripe-Kontos frisch von Stripe holen und in stripe_konto speichern
-//   link      : Konto anlegen, falls es noch keins gibt, und den Link zur Einrichtung bei Stripe liefern
-//   dashboard : Link zur Stripe-Übersicht (Express) für fertig eingerichtete Konten
+//   status  : Stand des Stripe-Kontos frisch von Stripe holen und in stripe_konto speichern
+//   session : Konto anlegen, falls es noch keins gibt, und eine Account Session für die eingebetteten Stripe-Bausteine liefern
+//             (Einrichtung, Auszahlungen, Kontoangaben, Hinweise). Niemand wird zu Stripe weitergeleitet.
 //
 // Aufbau, so wie mit Finn entschieden (Gedächtnis „Bezahlen mit Stripe“):
-//   Express-Konto, Stripe nimmt seine Gebühr pro Verkauf beim Verkäufer (fees payer = account, keine Monatsgebühr für JAWNZ),
-//   Stripe trägt Verluste (losses = stripe), Auszahlungen stehen auf „manuell“: JAWNZ gibt das Geld erst nach Zustellung + 2 Tagen frei.
+//   Express-Konto über Accounts v2, Stripe nimmt seine Gebühr pro Verkauf beim Verkäufer (fees_collector = stripe, keine Monatsgebühr),
+//   Stripe trägt Verluste (losses_collector = stripe), Auszahlungen stehen auf „manuell“: JAWNZ gibt das Geld erst nach Zustellung + 2 Tagen frei.
+//   Deshalb darf der Verkäufer in den Bausteinen weder selbst auszahlen noch den Auszahlungsrhythmus ändern.
 //
-// Geheimnis (Edge Functions → Secrets): STRIPE_SECRET_KEY. Ein Live-Schlüssel (sk_live_…) wird nur benutzt,
-// wenn zusätzlich STRIPE_LIVE=ja gesetzt ist. So kann niemand aus Versehen mit echtem Geld starten.
+// Geheimnisse (Edge Functions → Secrets): STRIPE_SECRET_KEY und STRIPE_PUBLISHABLE_KEY (pk_…, gehört zum selben Modus).
+// Ein Live-Schlüssel (sk_live_…) wird nur benutzt, wenn zusätzlich STRIPE_LIVE=ja gesetzt ist. So kann niemand aus Versehen mit echtem Geld starten.
 import { createClient } from 'jsr:@supabase/supabase-js@2';
 
 const CORS = {
@@ -53,12 +54,6 @@ async function stripeV2(path: string, body?: Record<string, unknown>, idem?: str
   return data;
 }
 const INCLUDE = ['configuration.merchant', 'requirements', 'defaults'];
-
-// Zurück in die App: auf jawnz.de, beim Testen am Computer auf die lokale Vorschau
-function baseUrl(req: Request) {
-  const o = req.headers.get('origin') || '';
-  return /^http:\/\/localhost(:\d+)?$/.test(o) || o === 'https://jawnz.de' ? o + '/' : 'https://jawnz.de/';
-}
 
 // Kurzer Stand für die App, gleichzeitig das, was in stripe_konto gespeichert wird (Account v2)
 const stand = (a: any) => {
@@ -109,7 +104,9 @@ Deno.serve(async (req) => {
       return json({ konto: true, ...(await save(await stripeV2('core/accounts/' + accountId + '?' + INCLUDE.map((i) => 'include=' + i).join('&')))) });
     }
 
-    if (action === 'link') {
+    if (action === 'session') {
+      const pk = Deno.env.get('STRIPE_PUBLISHABLE_KEY') || '';
+      if (!new RegExp('^pk_' + (livemode ? 'live' : 'test') + '_').test(pk)) return json({ error: 'STRIPE_PUBLISHABLE_KEY fehlt' }, 500);
       if (!accountId) {
         const { data: prof } = await db.from('profiles').select('username').eq('user_id', user.id).maybeSingle();
         const a = await stripeV2('core/accounts', {
@@ -134,37 +131,20 @@ Deno.serve(async (req) => {
         accountId = a.id;
       }
       // Auszahlungen auf „manuell“: JAWNZ gibt das Geld erst nach Zustellung + 2 Tagen frei.
-      // Bei jedem Einrichtungs-Link nochmal gesetzt, damit es auch nach einem abgebrochenen ersten Versuch sicher stimmt.
+      // Bei jeder Sitzung nochmal gesetzt, damit es auch nach einem abgebrochenen ersten Versuch sicher stimmt.
       await stripe('balance_settings', { payments: { payouts: { schedule: { interval: 'manual' } } } }, undefined, accountId!);
-      const base = baseUrl(req);
-      const l = await stripeV2('core/account_links', {
+      const iban = { external_account_collection: true };
+      const s = await stripe('account_sessions', {
         account: accountId,
-        use_case: {
-          type: 'account_onboarding',
-          account_onboarding: {
-            refresh_url: base + '?auszahlung=neu',
-            return_url: base + '?auszahlung=zurueck',
-          },
+        components: {
+          account_onboarding: { enabled: true, features: iban },
+          account_management: { enabled: true, features: iban },
+          notification_banner: { enabled: true, features: iban },
+          // Guthaben und Auszahlungen ansehen, Bankkonto ändern; selbst auszahlen oder den Rhythmus ändern geht nicht
+          payouts: { enabled: true, features: { ...iban, standard_payouts: false, instant_payouts: false, edit_payout_schedule: false } },
         },
       });
-      return json({ url: l.url });
-    }
-
-    if (action === 'dashboard') {
-      if (!accountId) return json({ error: 'Kein Konto' }, 400);
-      // Accounts v2: Dashboard-Link über account_links. Klappt das nicht, der alte Weg über login_links.
-      const base = baseUrl(req);
-      let url = '';
-      try {
-        url = (await stripeV2('core/account_links', {
-          account: accountId,
-          use_case: { type: 'account_dashboard', account_dashboard: { refresh_url: base + '?auszahlung=uebersicht' } },
-        })).url;
-      } catch (e) {
-        console.log('stripe-connect dashboard v2', (e as Error).message);
-        url = (await stripe('accounts/' + accountId + '/login_links', {})).url;
-      }
-      return json({ url });
+      return json({ client_secret: s.client_secret, publishable_key: pk });
     }
 
     return json({ error: 'Unbekannte Aktion' }, 400);

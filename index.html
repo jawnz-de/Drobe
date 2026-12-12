@@ -805,11 +805,10 @@ try { var t = localStorage.getItem('jawnz-theme'); if (t === 'light' || t === 'd
     <div class="set-panel" data-panel="payout" data-title="Auszahlungen" hidden>
       <div class="push-state">
         <p id="payoutText">Wird geladen …</p>
-        <button class="btn primary full" type="button" id="payoutGo" hidden>Auszahlungen einrichten</button>
-        <button class="btn full" type="button" id="payoutDash" hidden>Stripe-Übersicht öffnen</button>
       </div>
-      <p class="muted small">Wenn du etwas verkaufst, bezahlt der Käufer sicher über Stripe. Dein Geld kommt auf dein Bankkonto, sobald das Paket zugestellt ist und der Käufer 2 Tage Zeit zum Prüfen hatte. Verkaufen kostet dich nichts.</p>
-      <p class="muted small">Für die Einrichtung bei Stripe brauchst du deinen Namen, dein Geburtsdatum, deine Adresse und deine IBAN.</p>
+      <!-- Stripe-Bausteine (Connect embedded components) werden hier eingesetzt, alles bleibt in der App -->
+      <div class="payout-stripe" id="payoutStripe"></div>
+      <p class="muted small" id="payoutInfo">Wenn du etwas verkaufst, bezahlt der Käufer sicher über Stripe. Dein Geld kommt auf dein Bankkonto, sobald das Paket zugestellt ist und der Käufer 2 Tage Zeit zum Prüfen hatte. Verkaufen kostet dich nichts.</p>
       <p class="pw-msg" id="payoutMsg" role="status"></p>
     </div>
 
