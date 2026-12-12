@@ -594,7 +594,7 @@ $('payoutRow').addEventListener('click', () => { settingsDlg.close(); showView('
 // Kasse: Checkout wie bei Vinted (Etappe 2). Bezahlt wird mit Stripes Zahlungsfeld direkt in der App, als Direct Charge
 // auf dem Stripe-Konto des Verkäufers (Funktion „kauf“). Das Geld bleibt dort, bis es freigegeben wird.
 const Kasse = (() => {
-  let ctx = null, stripe = null, elements = null, loading = null;
+  let ctx = null, stripe = null, elements = null, adressFeld = null, loading = null;
   const euro = (cent) => (Number(cent) / 100).toLocaleString('de-DE', { style: 'currency', currency: 'EUR' });
   async function call(action, extra) {
     const sb = Cloud.client();
@@ -660,7 +660,8 @@ const Kasse = (() => {
     $('ksZahlen').disabled = true;
     $('ksSchutzJa').checked = false; // Käuferschutz ist freiwillig und nie vorangehakt
     $('ksAgb').checked = false;
-    elements = null;
+    elements = null; adressFeld = null;
+    $('ksAdresse').replaceChildren();
     $('ksName').textContent = 'Wird geladen …'; $('ksInfo').textContent = ''; $('ksTeilPreis').textContent = ''; $('ksBild').hidden = true;
     $('ksZahlung').replaceChildren();
     let d;
@@ -672,21 +673,22 @@ const Kasse = (() => {
     $('ksTeilPreis').textContent = euro(d.preis);
     if (d.teil.bild) { $('ksBild').src = d.teil.bild; $('ksBild').hidden = false; $('ksBild').onerror = () => { $('ksBild').hidden = true; }; }
     preise();
-    const a = d.adresse || {};
-    $('ksAdrName').value = a.name || ''; $('ksAdrStrasse').value = a.strasse || ''; $('ksAdrPlz').value = a.plz || ''; $('ksAdrOrt').value = a.ort || '';
     try {
       await loadStripe();
       stripe = window.Stripe(d.publishable_key, { stripeAccount: d.konto, locale: (document.documentElement.lang || 'de') === 'en' ? 'en' : 'de' });
       elements = stripe.elements({ mode: 'payment', amount: variante().gesamt, currency: 'eur', paymentMethodTypes: ['card'], appearance: appearance() });
+      // Adressfeld mit Vorschlägen beim Tippen (Google, mit dem Schlüssel von Stripe: nur zusammen mit dem Zahlungsfeld).
+      // Modus „billing“: Die Lieferadresse an der Zahlung setzt schon die Funktion „kauf“, das Feld darf sie nicht nochmal schicken.
+      const a = d.adresse;
+      adressFeld = elements.create('address', { mode: 'billing', allowedCountries: ['DE'],
+        defaultValues: a ? { name: a.name, address: { line1: a.strasse, postal_code: a.plz, city: a.ort, country: 'DE' } } : { address: { country: 'DE' } } });
+      adressFeld.mount('#ksAdresse');
       elements.create('payment', { layout: 'tabs', fields: { billingDetails: { address: 'auto' } } }).mount('#ksZahlung');
       $('ksZahlen').disabled = false;
     } catch (e) { fehler('Das Zahlungsfeld konnte nicht geladen werden. Prüf deine Verbindung.'); }
   }
   async function zahlen() {
-    if (!ctx || !ctx.daten || !elements) return;
-    const adresse = { name: $('ksAdrName').value.trim(), strasse: $('ksAdrStrasse').value.trim(), plz: $('ksAdrPlz').value.trim(), ort: $('ksAdrOrt').value.trim() };
-    if (!adresse.name) { fehler(FEHLER['Name fehlt']); $('ksAdrName').focus(); return; }
-    if (!adresse.strasse || !/^\d{5}$/.test(adresse.plz) || !adresse.ort) { fehler(FEHLER['Adresse unvollständig']); return; }
+    if (!ctx || !ctx.daten || !elements || !adressFeld) return;
     // Pflicht: AGB und Widerrufsbelehrung. Der Käuferschutz ist freiwillig (ohne Haken: kein Schutz, kein Geld-zurück-Verfahren)
     if (!$('ksAgb').checked) { fehler(FEHLER['AGB fehlen']); return; }
     const schutz = $('ksSchutzJa').checked;
@@ -696,6 +698,10 @@ const Kasse = (() => {
     try {
       const { error: feld } = await elements.submit();
       if (feld) { fehler(feld.message); return; }
+      const { complete, value } = await adressFeld.getValue();
+      const ad = value.address || {};
+      const adresse = { name: (value.name || '').trim(), strasse: [ad.line1, ad.line2].filter(Boolean).join(', '), plz: (ad.postal_code || '').trim(), ort: (ad.city || '').trim() };
+      if (!complete) { fehler(FEHLER['Adresse unvollständig']); return; }
       const z = await call('zahlen', { adresse, schutz, agb: true });
       if (z.gesamt !== variante().gesamt) { fehler('Der Preis hat sich geändert. Bitte prüf die Übersicht und tipp nochmal auf Zahlen.'); return; }
       const { error } = await stripe.confirmPayment({ elements, clientSecret: z.client_secret, redirect: 'if_required',

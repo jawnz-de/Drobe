@@ -349,12 +349,7 @@ try { var t = localStorage.getItem('jawnz-theme'); if (t === 'light' || t === 'd
       <b id="ksTeilPreis"></b>
     </div>
     <h3 class="payout-head">Lieferadresse</h3>
-    <label class="field">Vor- und Nachname<input type="text" id="ksAdrName" autocomplete="name" maxlength="100"></label>
-    <label class="field">Straße und Hausnummer<input type="text" id="ksAdrStrasse" autocomplete="address-line1" maxlength="200"></label>
-    <div class="row2 payout-plz">
-      <label class="field">PLZ<input type="text" id="ksAdrPlz" autocomplete="postal-code" inputmode="numeric" maxlength="5"></label>
-      <label class="field">Ort<input type="text" id="ksAdrOrt" autocomplete="address-level2" maxlength="100"></label>
-    </div>
+    <div class="kasse-adresse" id="ksAdresse"></div>
     <p class="muted small">Der Verkäufer sieht deine Adresse erst, wenn du bezahlt hast.</p>
     <h3 class="payout-head">Zahlung</h3>
     <div class="kasse-zahlung" id="ksZahlung"></div>

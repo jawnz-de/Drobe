@@ -1499,6 +1499,7 @@ button.hist-row:hover b { text-decoration: underline; }
 .kasse-teil-text { display: flex; flex-direction: column; gap: 2px; min-width: 0; flex: 1; }
 .kasse-teil-text b { overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
 .kasse-zahlung { min-height: 60px; }
+.kasse-adresse { min-height: 60px; margin-bottom: 8px; }
 .kasse-info-l { display: inline-flex; align-items: center; gap: 4px; }
 .kasse-summe { font-weight: 700; border-bottom: 0; }
 .kasse-summe span:first-child { color: var(--text); }
