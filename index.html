@@ -291,6 +291,23 @@ try { var t = localStorage.getItem('jawnz-theme'); if (t === 'light' || t === 'd
     <div class="member-results people" id="followingList"></div>
   </section>
 
+  <!-- BESTELLVERLAUF: eigene Seite mit meinen Käufen und Verkäufen, filterbar -->
+  <section id="view-orders" class="view orders-page">
+    <button class="btn builder-back back-btn" type="button" id="ordersBack">Zurück</button>
+    <h2 class="payout-titel">Bestellverlauf</h2>
+    <div class="chips" id="ordersSide">
+      <button class="chip active" type="button" data-side="">Alle</button>
+      <button class="chip" type="button" data-side="buy">Käufe</button>
+      <button class="chip" type="button" data-side="sell">Verkäufe</button>
+    </div>
+    <div class="chips" id="ordersState">
+      <button class="chip active" type="button" data-state="">Alle</button>
+      <button class="chip" type="button" data-state="open">Offen</button>
+      <button class="chip" type="button" data-state="done">Abgeschlossen</button>
+    </div>
+    <div id="ordersList" class="rev-list"></div>
+  </section>
+
   <!-- AUSZAHLUNGEN: eigene Seite wie Vinteds Guthaben (Stripe-Bausteine werden eingesetzt, alles bleibt in der App) -->
   <section id="view-payout" class="view payout-page">
     <button class="btn builder-back back-btn" type="button" data-back-me>Zurück</button>
@@ -735,17 +752,6 @@ try { var t = localStorage.getItem('jawnz-theme'); if (t === 'light' || t === 'd
     <div class="row">
       <span class="spacer"></span>
       <button class="btn x-close" type="button" id="oldItemClose">Schließen</button>
-    </div>
-  </form>
-</dialog>
-
-<dialog id="ordersDialog" class="sheet">
-  <form method="dialog" onsubmit="return false">
-    <h2>Bestellverlauf</h2>
-    <div id="ordersList" class="rev-list"></div>
-    <div class="row">
-      <span class="spacer"></span>
-      <button class="btn x-close" type="button" id="ordersClose">Schließen</button>
     </div>
   </form>
 </dialog>

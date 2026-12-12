@@ -923,28 +923,40 @@ const Profile = (() => {
 
   // Bestellverlauf: meine Käufe und Verkäufe (angenommene Angebote)
   const ORDER_STATE = { reserved: 'reserviert', sold: 'verkauft, wartet auf Erhalt', done: 'abgeschlossen' };
-  async function openOrders() {
-    const d = $('ordersDialog'), box = $('ordersList'), sb = Cloud.client();
-    if (!d.open) d.showModal();
+  let orders = null; // zuletzt geladene Bestellungen; die Filter darüber wirken ohne neu zu laden
+  const orderFilter = { side: '', state: '' };
+  async function loadOrders() {
+    const box = $('ordersList'), sb = Cloud.client();
+    orders = null;
+    box.replaceChildren(); // keine alte Liste stehen lassen, ihre Filter wirken erst wieder mit den neuen Daten
     if (!sb || !navigator.onLine) return message(box, 'Dafür brauchst du eine Internetverbindung.');
     message(box, 'Lade …', { loading: true });
     try {
       const { data, error } = await sb.rpc('my_orders');
       if (error) throw error;
-      box.replaceChildren();
-      if (!data || !data.length) return message(box, 'Noch keine Bestellungen.');
-      for (const o of data) {
-        const b = el('button', 'member order');
-        b.type = 'button';
-        const t = el('span', 'order-text');
-        t.append(el('b', null, brandName(o)),
-          el('span', 'muted small', (o.buyer ? 'Gekauft von @' : 'Verkauft an @') + o.other + ' · ' + new Date(o.at).toLocaleDateString('de-DE')),
-          el('span', 'muted small', ORDER_STATE[o.state] || o.state));
-        b.append(t, el('b', 'order-price', money(o.amount)));
-        b.onclick = () => { d.close(); openOrderChat(o); };
-        box.append(b);
-      }
-    } catch (e) { console.error(e); message(box, 'Der Bestellverlauf konnte nicht geladen werden.', { retry: openOrders }); }
+      orders = data || [];
+      renderOrders();
+    } catch (e) { console.error(e); message(box, 'Der Bestellverlauf konnte nicht geladen werden.', { retry: loadOrders }); }
+  }
+  function renderOrders() {
+    if (!orders) return;
+    const box = $('ordersList');
+    box.replaceChildren();
+    if (!orders.length) return message(box, 'Noch keine Bestellungen.');
+    const list = orders.filter((o) => (!orderFilter.side || (orderFilter.side === 'buy') === !!o.buyer)
+      && (!orderFilter.state || (orderFilter.state === 'done') === (o.state === 'done')));
+    if (!list.length) return message(box, 'Hier ist gerade nichts.');
+    for (const o of list) {
+      const b = el('button', 'member order');
+      b.type = 'button';
+      const t = el('span', 'order-text');
+      t.append(el('b', null, brandName(o)),
+        el('span', 'muted small', (o.buyer ? 'Gekauft von @' : 'Verkauft an @') + o.other + ' · ' + new Date(o.at).toLocaleDateString('de-DE')),
+        el('span', 'muted small', ORDER_STATE[o.state] || o.state));
+      b.append(t, el('b', 'order-price', money(o.amount)));
+      b.onclick = () => openOrderChat(o);
+      box.append(b);
+    }
   }
 
   // Die Unterhaltung, in der die Bestellung vereinbart wurde: gleiche Person, gleiche Seite, gleiches Teil.
@@ -1878,8 +1890,17 @@ const Profile = (() => {
     $('profTextSave').onclick = saveOwnText;
     $('revClose').onclick = () => $('reviewsDialog').close();
     $('oldItemClose').onclick = () => $('oldItemDialog').close();
-    $('ordersClose').onclick = () => $('ordersDialog').close();
-    $('msgOrders').onclick = openOrders;
+    $('msgOrders').onclick = () => showView('orders');
+    $('ordersBack').onclick = () => showView('messages');
+    for (const [id, key] of [['ordersSide', 'side'], ['ordersState', 'state']]) {
+      $(id).onclick = (e) => {
+        const chip = e.target.closest('.chip');
+        if (!chip) return;
+        orderFilter[key] = chip.dataset[key];
+        for (const c of $(id).children) c.classList.toggle('active', c === chip);
+        renderOrders();
+      };
+    }
     $('peopleClose').onclick = () => $('peopleDialog').close();
     document.querySelectorAll('#msgTabs .msg-tab[data-tab]').forEach((t) => { t.onclick = () => { inboxTab = t.dataset.tab; renderInbox(); }; });
     $('intCancel').onclick = () => $('interestDialog').close();
@@ -2157,5 +2178,5 @@ const Profile = (() => {
     return list.map((r) => urls[r.path]).filter(Boolean);
   }
 
-  return { thumbUrls, welcomePics, historyParts, legitBox, showOwnItem, refreshOwnItem, avatarFor, reportComment: (user, comment) => askReport(user, null, comment), paintOwnAvatars, getOwnBio: () => ownBio, loadPeople, openPeople, openUserChat, openBrand, leave, start, search, fetchItems, showItems, feed, feedStage, showFeed, loadInbox, leaveThread, openThread };
+  return { thumbUrls, welcomePics, historyParts, legitBox, showOwnItem, refreshOwnItem, avatarFor, reportComment: (user, comment) => askReport(user, null, comment), paintOwnAvatars, getOwnBio: () => ownBio, loadPeople, loadOrders, openPeople, openUserChat, openBrand, leave, start, search, fetchItems, showItems, feed, feedStage, showFeed, loadInbox, leaveThread, openThread };
 })();

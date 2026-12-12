@@ -3,7 +3,7 @@
 $('addBack').onclick = () => showView(state.addFrom && state.addFrom !== 'add' ? state.addFrom : 'closet');
 // Obere Reiter: Feed, Suche, Hinzufügen, Nachrichten, Profil. Schrank, Outfits und Gemerkt sind Unterseiten von „Profil“.
 const ME_VIEWS = ['closet', 'outfits', 'saved', 'followers', 'following'];
-const topTab = (name) => (name === 'kasse' ? 'messages' : name === 'builder' || name === 'payout' || ME_VIEWS.includes(name) ? 'me' : name);
+const topTab = (name) => (name === 'kasse' || name === 'orders' ? 'messages' : name === 'builder' || name === 'payout' || ME_VIEWS.includes(name) ? 'me' : name);
 // Ohne Konto sind nur Feed und Suche offen; alles andere verlangt die Anmeldung
 const isGuest = () => document.body.classList.contains('guest');
 async function loginGate(what) {
@@ -164,6 +164,7 @@ function showView(name) {
   const keepFeed = name === 'feed' && prev !== 'feed' && !!feed.loadedAt && Date.now() - feed.loadedAt < 10 * 60 * 1000 && $('feedGrid').children.length > 0 && !feed.loading;
   if (name === 'feed' && !keepFeed) loadFeed(true);
   if (name === 'saved') renderSaved();
+  if (name === 'orders') Profile.loadOrders();
   if (name === 'messages') Profile.leaveThread(), Profile.loadInbox(true);
   else if (document.body.classList.contains('in-thread')) Profile.leaveThread(); // sonst bliebe die Menüleiste weg
   if (name === 'search') {

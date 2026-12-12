@@ -1990,14 +1990,16 @@ body:not(.guest) .web-lang { display: none; }
 .item-stats .stat-ic.heart { color: var(--red); }
 .item-stats .stat-ic.eye { color: var(--muted, #666); }
 .item-stats p[hidden] { display: none; }
-#ordersList { display: flex; flex-direction: column; gap: 12px; } /* mehr Platz zwischen den Bestellungen */
-dialog.sheet #ordersList .member.order { padding: 14px 16px; }
+#ordersList { display: flex; flex-direction: column; gap: 12px; margin-top: 16px; } /* mehr Platz zwischen den Bestellungen */
+#ordersList .member.order { padding: 14px 16px; }
+#ordersState { margin-top: 8px; }
+.orders-page { max-width: 640px; margin-inline: auto; }
 
 /* Anzeige zum Chat und Bestellverlauf am Handy: kein ✕ (Fenster nach unten ziehen), die Überschrift rückt direkt unter den Griff */
 @media (max-width: 700px) {
-  #oldItemDialog .dlg-x, #ordersDialog .dlg-x { display: none; }
-  #oldItemTitle, #ordersDialog h2 { margin-top: 0; }
-  #oldItemDialog:focus, #ordersDialog:focus { outline: none; } /* ohne ✕ bekommt das Fenster selbst den Fokus: kein blauer Rahmen */
+  #oldItemDialog .dlg-x { display: none; }
+  #oldItemTitle { margin-top: 0; }
+  #oldItemDialog:focus { outline: none; } /* ohne ✕ bekommt das Fenster selbst den Fokus: kein blauer Rahmen */
 }
 
 /* Schrift eine Stufe größer, am Handy und am Computer */

@@ -1400,6 +1400,7 @@ test('Nachricht öffnet immer denselben Direktchat, nie eine Kauf-Unterhaltung',
 
 test('Bestellverlauf: Klick auf eine Bestellung öffnet den Chat zu diesem Teil, sonst den Chat mit der Person', async () => {
   const w = frame.contentWindow, d = w.document, C = W('Cloud'), client = C.client, user = C.user, view = W('state.view');
+  const guest = d.body.classList.contains('guest');
   const orders = [
     { id: 'o1', buyer: false, other: 'mara', brand: 'Supreme', name: 'Tee', amount: 90, state: 'done', at: new Date().toISOString() },
     { id: 'o2', buyer: false, other: 'tom', brand: 'Levi', name: 'Levi Hose', amount: 20, state: 'done', at: new Date().toISOString() },
@@ -1422,13 +1423,20 @@ test('Bestellverlauf: Klick auf eine Bestellung öffnet den Chat zu diesem Teil,
   };
   const click = async (n) => {
     d.getElementById('msgOrders').click();
+    ok(d.getElementById('view-orders').classList.contains('active'), 'Seite nicht offen');
     ok(await until(() => d.querySelectorAll('#ordersList .order').length === 2), 'Bestellungen fehlen');
     d.querySelectorAll('#ordersList .order')[n].click();
   };
   try {
     C.client = () => sb;
     C.user = () => ({ id: 'me', name: 'ich' });
+    d.body.classList.remove('guest'); // die Seite gibt es nur mit Konto
     await click(0);
+    W('showView')('orders');
+    ok(await until(() => d.querySelectorAll('#ordersList .order').length === 2), 'Bestellungen fehlen');
+    const filter = (id, sel) => { d.querySelector('#' + id + ' ' + sel).click(); return d.querySelectorAll('#ordersList .order').length; };
+    eq([filter('ordersSide', '[data-side=buy]'), filter('ordersSide', '[data-side=sell]'), filter('ordersState', '[data-state=open]'), filter('ordersState', '[data-state=done]')], [0, 2, 0, 2]);
+    eq([filter('ordersSide', '[data-side=""]'), filter('ordersState', '[data-state=""]')], [2, 2]);
     eq([...d.querySelectorAll('#ordersList .order-text b')].map((b) => b.textContent), ['Supreme Tee', 'Levi Hose']); // Marke nie doppelt
     ok(await until(() => opened.includes('richtig')), 'Chat zum Teil nicht geöffnet: ' + opened);
     ok(d.getElementById('threadWho').textContent.includes('mara'), 'Chatpartner fehlt');
@@ -1437,9 +1445,9 @@ test('Bestellverlauf: Klick auf eine Bestellung öffnet den Chat zu diesem Teil,
     ok(await until(() => opened.includes('direkt-tom')), 'Chat mit der Person nicht geöffnet: ' + opened);
   } finally {
     W('Profile').leaveThread();
-    if (d.getElementById('ordersDialog').open) w.HTMLDialogElement.prototype.close.call(d.getElementById('ordersDialog'));
     d.getElementById('ordersList').replaceChildren();
     d.querySelector('#msgTabs .msg-tab[data-tab="buy"]').click(); // die Liste wieder wie vorher
+    d.body.classList.toggle('guest', guest);
     C.client = client;
     C.user = user;
     W('showView')(view);
@@ -1618,7 +1626,7 @@ test('Handy: Fenster kommen von unten ohne ✕, Zurück ist ein Pfeil', () => {
   const w = frame.contentWindow, d = w.document;
   const css = (n) => w.getComputedStyle(n);
   eq([...d.querySelectorAll('dialog')].filter((n) => n.id !== 'uploadDialog' && !n.classList.contains('bsheet')).map((n) => n.id), []);
-  for (const id of ['ordersDialog', 'peopleDialog', 'reviewsDialog', 'settingsDialog', 'colorsDialog', 'legalDialog', 'backupDialog', 'itemDialog', 'oldItemDialog']) {
+  for (const id of ['peopleDialog', 'reviewsDialog', 'settingsDialog', 'colorsDialog', 'legalDialog', 'backupDialog', 'itemDialog', 'oldItemDialog']) {
     const n = d.getElementById(id);
     eq([id, n.querySelectorAll('.dlg-x').length, css(n.querySelector('.x-close')).display], [id, 1, 'none']);
   }
