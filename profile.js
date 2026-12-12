@@ -1768,7 +1768,7 @@ const Profile = (() => {
   // Wird vom Konto-Code nach dem Start (Gast oder angemeldet) aufgerufen
   async function start() {
     if (!started) { started = true; wire(); wireThread(); }
-    if (Cloud.user()) { if (typeof Push !== 'undefined') Push.start(); loadInbox(false); loadSocial(); loadOwnText(); loadOwnRating(); checkReportUpdates(); }
+    if (Cloud.user()) { if (typeof Push !== 'undefined') Push.start(); if (typeof Payout !== 'undefined') Payout.start(); loadInbox(false); loadSocial(); loadOwnText(); loadOwnRating(); checkReportUpdates(); }
     await route();
   }
 

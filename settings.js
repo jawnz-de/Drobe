@@ -368,3 +368,66 @@ const Push = (() => {
     setBadge(n) { post('badge', { count: n }); },
   };
 })();
+
+/* ---------- Auszahlungen (Bezahlen mit Stripe, Etappe 1) ----------
+   Verkäufer richten bei Stripe ein Express-Konto ein. Die Edge Function stripe-connect legt es an und liefert die Links,
+   Stripe führt durch die Angaben und schickt danach zurück auf jawnz.de (?auszahlung=zurueck, abgelaufener Link: ?auszahlung=neu).
+   Solange Bezahlen getestet wird, sieht den Bereich nur, wem die Datenbank ihn freigibt (stripe_konto_status → sichtbar). */
+const Payout = (() => {
+  const PARAM = 'auszahlung';
+  const panelOpen = () => settingsDlg.open && !document.querySelector('.set-panel[data-panel=payout]').hidden;
+  async function call(action) {
+    const sb = Cloud.client();
+    if (!sb || !Cloud.user()) throw new Error('offline');
+    const { data, error } = await sb.functions.invoke('stripe-connect', { body: { action } });
+    if (error) throw error;
+    if (data && data.error) throw new Error(data.error);
+    return data;
+  }
+  function paint(s) {
+    const text = $('payoutText'), go = $('payoutGo'), dash = $('payoutDash');
+    go.hidden = false; dash.hidden = true;
+    if (!s || !s.konto) { text.textContent = 'Noch nicht eingerichtet. Richte einmal deine Auszahlungen ein, damit Käufer bei dir sicher bezahlen können.'; go.textContent = 'Auszahlungen einrichten'; }
+    else if (s.charges_enabled && s.payouts_enabled) { text.textContent = 'Fertig eingerichtet. Käufer können bei dir sicher bezahlen.'; go.hidden = true; dash.hidden = false; }
+    else if (!s.details_submitted) { text.textContent = 'Angefangen, aber noch nicht fertig. Mach die Einrichtung bei Stripe zu Ende.'; go.textContent = 'Einrichtung fortsetzen'; }
+    else if (s.faellig > 0) { text.textContent = 'Stripe braucht noch Angaben von dir.'; go.textContent = 'Angaben ergänzen'; }
+    else { text.textContent = 'Stripe prüft deine Angaben. Das dauert meist nur ein paar Minuten.'; go.hidden = true; }
+  }
+  async function refresh() {
+    $('payoutMsg').textContent = '';
+    try { paint(await call('status')); } catch (e) { $('payoutMsg').textContent = 'Der Stand konnte nicht geladen werden.'; }
+  }
+  // Weiter zu Stripe: im Browser im selben Fenster, in der iPhone-App öffnet sich Safari
+  async function go(action, btn) {
+    btn.disabled = true;
+    $('payoutMsg').textContent = 'Weiter zu Stripe …';
+    try { location.href = (await call(action)).url; } catch (e) { $('payoutMsg').textContent = 'Das hat nicht geklappt. Versuch es gleich nochmal.'; }
+    finally { btn.disabled = false; }
+  }
+  $('payoutGo').onclick = () => go('link', $('payoutGo'));
+  $('payoutDash').onclick = () => go('dashboard', $('payoutDash'));
+  // Zurück aus Safari in die App: Stand neu holen
+  document.addEventListener('visibilitychange', () => { if (!document.hidden && panelOpen()) refresh(); });
+  return {
+    // Nach dem Start: Bereich zeigen, wenn freigegeben; nach der Rückkehr von Stripe gleich das Fenster öffnen
+    async start() {
+      $('payoutRow').hidden = true;
+      const sb = Cloud.client();
+      if (!sb || !Cloud.user()) return;
+      let st = null;
+      try { const { data, error } = await sb.rpc('stripe_konto_status'); if (!error) st = data; } catch (e) { /* offline oder noch ohne Migration 0082 */ }
+      if (!st || !st.sichtbar) return;
+      $('payoutRow').hidden = false;
+      paint(st);
+      const q = new URLSearchParams(location.search), back = q.get(PARAM);
+      if (!back) return;
+      q.delete(PARAM);
+      try { history.replaceState(null, '', location.pathname + (q.toString() ? '?' + q : '') + location.hash); } catch (e) { /* egal */ }
+      showSetPanel('payout');
+      if (!settingsDlg.open) settingsDlg.showModal();
+      if (back === 'neu') go('link', $('payoutGo')); else refresh();
+    },
+    openPanel() { refresh(); },
+  };
+})();
+document.querySelector('[data-open=payout]').addEventListener('click', () => Payout.openPanel());
