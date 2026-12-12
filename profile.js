@@ -1423,7 +1423,7 @@ const Profile = (() => {
     if (atEnd) box.scrollTop = box.scrollHeight;
   }
   function openThread(m, subject) {
-    thread = { id: m.id, other: m.other, kind: m.kind };
+    thread = { id: m.id, other: m.other, kind: m.kind, row: m }; // row: die ganze Zeile, um den Chat so wieder zu öffnen (Kasse → Zurück)
     $('inboxList').hidden = true;
     $('msgTabs').hidden = true;
     $('inboxEmpty').classList.remove('show');

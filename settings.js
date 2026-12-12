@@ -651,7 +651,7 @@ const Kasse = (() => {
   function zurueck() {
     const t = ctx && ctx.thread;
     showView('messages');
-    if (t && t.id) Profile.openThread(t);
+    if (t && t.id) Profile.openThread(t.row || t);
   }
   async function open(offer, thread) {
     ctx = { offer, thread, daten: null };

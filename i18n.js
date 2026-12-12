@@ -144,7 +144,7 @@ const I18N = {
     'Als verkauft markieren? Das Teil wird privat gestellt. Es wechselt in den Kleiderschrank des Käufers, sobald er den Erhalt bestätigt.': 'Mark as sold? The item is set to private. It moves to the buyer\'s closet once they confirm receipt.', 'Erhalt bestätigen, alles passt': 'Confirm receipt, all good', 'Alles passt': 'All good', 'Bestätigt, das Teil kommt in deinen Kleiderschrank': 'Confirmed, the item is coming to your closet', 'Gekauftes Teil ist jetzt in deinem Kleiderschrank': 'The item you bought is now in your closet', 'Verlauf': 'History',
     'Als verkauft markiert': 'Marked as sold',
     'Wieder im Angebot': 'Back on offer',
-    'Angebot angenommen. Die Bezahlung läuft direkt zwischen euch.': 'Offer accepted. Payment is arranged directly between you two.',
+    'Angebot angenommen. Die Bezahlung läuft direkt zwischen euch.': 'Offer accepted. Payment is arranged directly between you two.', 'Angebot angenommen. Jetzt kann sicher in der App bezahlt werden.': 'Offer accepted. You can now pay securely in the app.', 'Gegenangebot angenommen. Jetzt kann sicher in der App bezahlt werden.': 'Counter-offer accepted. You can now pay securely in the app.',
     'Angebot abgelehnt.': 'Offer declined.',
     'Angebot zurückgezogen.': 'Offer withdrawn.',
     'Angebot machen': 'Make an offer', 'Verhandeln': 'Negotiate', 'Du kannst dem Käufer einen Preis vorschlagen.': 'You can suggest a price to the buyer.',
