@@ -352,7 +352,7 @@ document.querySelectorAll('dialog').forEach((d) => {
   }
 
   // 4) Fenster von unten (nur Handy): Griff oben, nach unten wegziehbar oder Tipp daneben schließt es (kein ✕, wie bei Pinterest)
-  ['oldItemDialog', 'ordersDialog', 'peopleDialog', 'reviewsDialog', 'reviewDialog', 'reportDialog', 'interestDialog', 'counterDialog', 'backupDialog',
+  ['oldItemDialog', 'ordersDialog', 'peopleDialog', 'reviewsDialog', 'reviewDialog', 'reportDialog', 'interestDialog', 'counterDialog', 'shipDialog', 'backupDialog',
     'itemDialog', 'profileDialog', 'settingsDialog', 'colorsDialog', 'legalDialog', 'resetDialog', 'welcomeDialog', 'commentMenu', 'feedFilterDialog', 'pipDialog',
     'boardDialog', 'boardNameDialog', 'chatMenu', 'auszahlenDialog', 'festDialog'].forEach((id) => {
     const d = $(id);

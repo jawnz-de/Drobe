@@ -544,6 +544,11 @@ dialog.tooling .up-preview { position: sticky; top: 0; z-index: 3; box-shadow: 0
 .offer-card { display: flex; flex-wrap: wrap; align-items: center; gap: 8px 12px; margin: 8px 0; padding: 12px; border-radius: var(--r-card); background: var(--gray); }
 .offer-card .offer-status { font-size: 13px; padding: 2px 8px; border-radius: 99px; background: var(--bg, #fff); }
 .offer-card .offer-note { flex-basis: 100%; margin: 0; }
+.offer-card .offer-ship { flex-basis: 100%; display: flex; flex-direction: column; gap: 8px; }
+.offer-card .offer-ship:empty { display: none; }
+.offer-track { display: flex; flex-wrap: wrap; gap: 4px 12px; }
+.offer-track span { user-select: text; -webkit-user-select: text; overflow-wrap: anywhere; font-weight: 600; }
+.offer-track a { color: var(--text); text-decoration: underline; }
 .offer-card .offer-actions { flex-basis: 100%; display: flex; flex-wrap: wrap; gap: 8px; }
 .offer-card .offer-actions .btn:not(.primary) { background: var(--bg); box-shadow: inset 0 0 0 1px var(--field); } /* auf der grauen Karte als Knopf erkennbar */
 .bubble { align-self: flex-start; max-width: 80%; background: var(--gray); border-radius: 16px; padding: 8px 12px; display: flex; flex-direction: column; gap: 4px; overflow-wrap: anywhere; }

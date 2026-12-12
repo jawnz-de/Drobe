@@ -662,6 +662,30 @@ try { var t = localStorage.getItem('jawnz-theme'); if (t === 'light' || t === 'd
   </form>
 </dialog>
 
+<dialog id="shipDialog">
+  <form method="dialog" onsubmit="return false">
+    <h2>Sendungsnummer eintragen</h2>
+    <label class="field">Versandunternehmen
+      <select id="shipCarrier">
+        <option value="">Bitte wählen</option>
+        <option value="DHL">DHL</option>
+        <option value="Hermes">Hermes</option>
+        <option value="DPD">DPD</option>
+        <option value="GLS">GLS</option>
+      </select>
+    </label>
+    <label class="field">Sendungsnummer
+      <input type="text" id="shipNr" autocomplete="off" autocapitalize="characters" spellcheck="false" maxlength="50" enterkeyhint="send">
+    </label>
+    <p class="auth-error" id="shipError" role="alert"></p>
+    <div class="row">
+      <span class="spacer"></span>
+      <button class="btn" type="button" id="shipCancel">Abbrechen</button>
+      <button class="btn primary" type="button" id="shipSend">Speichern</button>
+    </div>
+  </form>
+</dialog>
+
 <dialog id="counterDialog">
   <form method="dialog" onsubmit="return false">
     <h2 id="cntTitle">Gegenangebot</h2>

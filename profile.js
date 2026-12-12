@@ -1273,6 +1273,8 @@ const Profile = (() => {
     } else if (o.listing === 'sold') {
       box.append(el('p', 'muted small offer-note', 'Dieses Teil ist verkauft.'));
       if (o.status === 'accepted') {
+        // Über die App bezahlt: Sendungsnummer eintragen (Verkäufer) bzw. ansehen
+        const ship = el('div', 'offer-ship'); box.append(ship); showShipping(ship, o);
         if (!o.confirmed) {
           if (o.buyer) {
             box.append(el('p', 'muted small offer-note', 'Hast du das Teil bekommen und passt alles? Dann bestätige den Erhalt: Es landet in deinem Kleiderschrank, danach könnt ihr euch bewerten.'));
@@ -1327,6 +1329,71 @@ const Profile = (() => {
       }
     }
     if (actions.children.length) box.append(actions);
+  }
+  /* Versand eines in der App bezahlten Teils (Migration 0086). Der Stand wird gemerkt, damit die Karte beim
+     Nachladen alle 10 Sekunden nicht flackert. */
+  const TRACK_URL = {
+    DHL: 'https://www.dhl.de/de/privatkunden/pakete-empfangen/verfolgen.html?piececode=',
+    Hermes: 'https://www.myhermes.de/empfangen/sendungsverfolgung/sendungsinformation#',
+    DPD: 'https://tracking.dpd.de/status/de_DE/parcel/',
+    GLS: 'https://gls-group.com/DE/de/paketverfolgung?match=',
+  };
+  const kaufSeen = {};
+  function showShipping(box, o) {
+    const draw = (k) => {
+      box.replaceChildren();
+      if (!k) return;
+      if (k.status === 'bezahlt') {
+        box.append(el('p', 'muted small offer-note', o.seller ? 'Bezahlt. Verschick das Teil innerhalb von 5 Tagen und trag dann die Sendungsnummer ein.'
+          : 'Bezahlt. Der Verkäufer hat 5 Tage Zeit zum Verschicken.'));
+      } else if (k.carrier && k.tracking) {
+        const p = el('p', 'small offer-note offer-track');
+        const a = el('a', null, 'Sendung verfolgen'); a.href = (TRACK_URL[k.carrier] || '') + encodeURIComponent(k.tracking); a.target = '_blank'; a.rel = 'noopener';
+        p.append(raw(el('span', null, k.carrier + ' · ' + k.tracking)));
+        if (TRACK_URL[k.carrier]) p.append(a);
+        box.append(p);
+      }
+      if (o.seller && (k.status === 'bezahlt' || k.status === 'versendet')) {
+        const b = el('button', k.status === 'bezahlt' ? 'btn primary' : 'btn', k.status === 'bezahlt' ? 'Sendungsnummer eintragen' : 'Nummer ändern');
+        b.type = 'button';
+        b.onclick = () => askShipping(o.id, k);
+        const row = el('div', 'offer-actions'); row.append(b); box.append(row);
+      }
+    };
+    draw(kaufSeen[o.id]);
+    Cloud.client().rpc('kauf_moeglich', { p_offer: o.id }).then(({ data }) => {
+      if (!data) return;
+      kaufSeen[o.id] = data.kauf;
+      draw(data.kauf);
+    }).catch(() => { /* ohne Migration 0083: nichts anzeigen */ });
+  }
+  let shipOffer = null;
+  function askShipping(offerId, k) {
+    shipOffer = offerId;
+    $('shipCarrier').value = k.carrier || '';
+    $('shipNr').value = k.tracking || '';
+    $('shipError').textContent = '';
+    $('shipSend').disabled = false;
+    $('shipDialog').showModal();
+  }
+  async function sendShipping() {
+    const sb = Cloud.client();
+    if (!shipOffer || !sb || $('shipSend').disabled) return;
+    const carrier = $('shipCarrier').value, nr = $('shipNr').value.replace(/[\s-]/g, '').toUpperCase();
+    if (!carrier) { $('shipError').textContent = 'Bitte wähle das Versandunternehmen.'; return; }
+    if (!/^[A-Z0-9]{8,35}$/.test(nr)) { $('shipError').textContent = 'Die Sendungsnummer sieht nicht richtig aus.'; return; }
+    $('shipSend').disabled = true;
+    try {
+      const { error } = await sb.rpc('kauf_versenden', { p_offer: shipOffer, p_carrier: carrier, p_tracking: nr });
+      if (error) throw error;
+      $('shipDialog').close();
+      toast('Sendungsnummer gespeichert');
+      refreshThread(true);
+    } catch (e) {
+      console.error(e);
+      $('shipError').textContent = (e && e.message) || 'Das hat nicht geklappt.';
+    }
+    $('shipSend').disabled = false;
   }
   /* Gegenangebot: der Verkäufer nennt im Chat seinen Preis */
   let cntCtx = null;
@@ -1760,6 +1827,8 @@ const Profile = (() => {
     $('intCancel').onclick = () => $('interestDialog').close();
     $('cntCancel').onclick = () => $('counterDialog').close();
     $('cntSend').onclick = sendCounter;
+    $('shipCancel').onclick = () => $('shipDialog').close();
+    $('shipSend').onclick = sendShipping;
     $('cntAmt').onkeydown = (e) => { if (e.key === 'Enter' && !e.isComposing) { e.preventDefault(); sendCounter(); } };
     $('repCancel').onclick = () => $('reportDialog').close();
     $('repSend').onclick = sendReport;
