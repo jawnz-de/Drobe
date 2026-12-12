@@ -366,6 +366,8 @@ try { var t = localStorage.getItem('jawnz-theme'); if (t === 'light' || t === 'd
   <section id="view-kasse" class="view kasse-page">
     <button class="btn builder-back back-btn" type="button" id="ksZurueck">Zurück</button>
     <h2 class="payout-titel">Kasse</h2>
+    <div class="zwei-spalten">
+    <div>
     <div class="kasse-teil">
       <img id="ksBild" alt="" hidden>
       <div class="kasse-teil-text"><b id="ksName"></b><span class="muted small" id="ksInfo"></span></div>
@@ -376,6 +378,8 @@ try { var t = localStorage.getItem('jawnz-theme'); if (t === 'light' || t === 'd
     <p class="muted small">Der Verkäufer sieht deine Adresse erst, wenn du bezahlt hast.</p>
     <h3 class="payout-head">Zahlung</h3>
     <div class="kasse-zahlung" id="ksZahlung"></div>
+    </div>
+    <div>
     <h3 class="payout-head">Preisübersicht</h3>
     <div class="payout-zeile"><span class="muted">Artikelpreis</span><span id="ksArtikel"></span></div>
     <div class="payout-zeile"><span class="muted">Versand</span><span id="ksVersand"></span></div>
@@ -399,6 +403,8 @@ try { var t = localStorage.getItem('jawnz-theme'); if (t === 'light' || t === 'd
       <button class="btn primary" type="button" id="ksZahlen">Zahlen</button>
     </div>
     <p class="muted small kasse-sicher">Deine Zahlungsdaten sind verschlüsselt und sicher. Bezahlt wird über unseren Zahlungspartner Stripe.</p>
+    </div>
+    </div>
   </section>
 
   <!-- HINZUFÜGEN -->
@@ -407,6 +413,8 @@ try { var t = localStorage.getItem('jawnz-theme'); if (t === 'light' || t === 'd
       <button class="add-close" type="button" id="addBack" aria-label="Schließen"><svg viewBox="0 0 24 24" width="24" height="24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" aria-hidden="true"><path d="M5 5l14 14M19 5L5 19"/></svg></button>
       <h2>Teil hinzufügen</h2>
     </div>
+    <div class="zwei-spalten">
+    <div>
     <h3 class="add-h">Fotos</h3>
     <div class="add-drop" id="dropzone">
       <label class="add-up-btn">
@@ -447,6 +455,8 @@ try { var t = localStorage.getItem('jawnz-theme'); if (t === 'light' || t === 'd
     <button class="btn full" type="button" id="upRemove">Hintergrund entfernen</button>
   </form>
 </dialog>
+    </div>
+    <div>
     <h3 class="add-h">Artikeldetails</h3>
     <label class="field">Name des Teils
       <input type="text" id="upName" maxlength="60" autocomplete="off">
@@ -489,6 +499,8 @@ try { var t = localStorage.getItem('jawnz-theme'); if (t === 'light' || t === 'd
       <span class="spacer"></span>
       <button class="btn" type="button" id="upSkip">Verwerfen</button>
       <button class="btn primary" type="button" id="upAdd">Hinzufügen</button>
+    </div>
+    </div>
     </div>
     </div>
   </section>

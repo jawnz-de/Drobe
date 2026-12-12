@@ -2177,3 +2177,12 @@ body:not(.guest) .web-lang { display: none; }
   .builder .panel #outfitDelete { grid-column: 1 / -1; }
   .builder .panel > .hint { margin: 8px 0 0; }
 }
+
+/* Computer: Profilkopf über die ganze Breite wie die Teile darunter; Kasse und „Teil hinzufügen“ in zwei Spalten */
+@media (min-width: 900px) {
+  .me-bar, #view-closet .filter-row { max-width: none; }
+  #view-add, .kasse-page { max-width: 960px; margin-left: auto; margin-right: auto; }
+  .zwei-spalten { display: grid; grid-template-columns: 1fr 1fr; gap: 48px; align-items: start; }
+  .zwei-spalten > div { min-width: 0; }
+  .zwei-spalten > div > :is(.add-h, .payout-head):first-child { margin-top: 0; }
+}
