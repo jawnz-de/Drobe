@@ -23,7 +23,7 @@ revoke all on function public.message_bezahlen_hinweis() from public, anon, auth
 drop trigger if exists message_bezahlen_hinweis on public.message;
 create trigger message_bezahlen_hinweis before insert on public.message for each row execute function public.message_bezahlen_hinweis();
 
--- Schon geschriebene Nachrichten zu angenommenen, noch nicht bezahlten Angeboten ebenfalls anpassen
+-- Schon geschriebene Nachrichten nur beim Testkonto anpassen (noch nicht bezahlte Angebote). Andere Chats bleiben, wie sie sind.
 update public.message m
    set body = replace(m.body, 'Die Bezahlung läuft direkt zwischen euch.', 'Jetzt kann sicher in der App bezahlt werden.')
  where m.body in ('Angebot angenommen. Die Bezahlung läuft direkt zwischen euch.', 'Gegenangebot angenommen. Die Bezahlung läuft direkt zwischen euch.')
@@ -31,4 +31,5 @@ update public.message m
                  join public.stripe_konto k on k.user_id = o.to_user and k.charges_enabled
                  join public.user_role r on r.user_id = o.from_user and r.role = 'admin'
                 where o.thread_id = m.thread_id and o.status = 'accepted'
+                  and o.from_user in (select user_id from public.profiles where username = 'test')
                   and not exists (select 1 from public.kauf x where x.offer_id = o.id and x.status <> 'offen'));
