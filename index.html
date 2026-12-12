@@ -803,6 +803,12 @@ try { var t = localStorage.getItem('jawnz-theme'); if (t === 'light' || t === 'd
     </div>
 
     <div class="set-panel" data-panel="payout" data-title="Auszahlungen" hidden>
+      <div class="payout-saldo">
+        <span class="muted small">Verfügbares Guthaben</span>
+        <strong class="payout-betrag" id="poVerfuegbar">0,00 €</strong>
+        <div class="payout-offen"><span>Noch auszuzahlen</span><span id="poAusstehend">0,00 €</span></div>
+        <p class="muted small">Noch auszuzahlen ist Geld aus Verkäufen, deren Paket noch unterwegs ist oder die der Käufer noch prüft.</p>
+      </div>
       <div class="push-state">
         <p id="payoutText">Wird geladen …</p>
       </div>

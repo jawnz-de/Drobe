@@ -448,8 +448,16 @@ const Payout = (() => {
     return 'Stripe prüft deine Angaben. Das dauert meist nur ein paar Minuten.';
   }
   // Je nach Stand die passenden Bausteine einsetzen (nur neu aufbauen, wenn sich die Art ändert)
+  // Beträge kommen in Cent; ohne Konto oder ohne Verkäufe stehen dort 0,00 €
+  const euro = (cent) => (Number(cent) / 100).toLocaleString('de-DE', { style: 'currency', currency: 'EUR' });
+  function guthaben(g) {
+    if (!g) return;
+    $('poVerfuegbar').textContent = euro(g.verfuegbar || 0);
+    $('poAusstehend').textContent = euro(g.ausstehend || 0);
+  }
   async function show(s, angaben) {
     $('payoutText').textContent = text(s);
+    if (s) guthaben(s.guthaben);
     // Noch kein Konto: zuerst das eigene JAWNZ-Formular (wie bei Vinted), Stripe kommt erst danach für den Rest
     const want = !angaben && !(s && s.konto) ? 'formular' : s && s.konto && s.details_submitted ? 'fertig' : 'einrichten';
     $('payoutForm').hidden = want !== 'formular';

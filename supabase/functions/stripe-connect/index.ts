@@ -1,6 +1,7 @@
 // Bezahlen mit Stripe, Etappe 1 (Migration 0082): Verkäufer richten ihre Auszahlungen ein, komplett in der App.
 // Die App ruft die Funktion mit dem Anmelde-Token des Nutzers auf und schickt { action }. Verify JWT ist aus, die Funktion prüft das Token selbst:
-//   status  : Stand des Stripe-Kontos frisch von Stripe holen und in stripe_konto speichern
+//   status  : Stand des Stripe-Kontos frisch von Stripe holen und in stripe_konto speichern, dazu das Guthaben in Cent
+//             (verfuegbar / ausstehend, ohne Konto beides 0)
 //   session : Konto anlegen, falls es noch keins gibt, und eine Account Session für die eingebetteten Stripe-Bausteine liefern
 //             (Einrichtung, Kontoangaben samt IBAN ändern, Hinweise). Niemand wird zu Stripe weitergeleitet.
 //             Beim ersten Mal schickt die App { angaben } aus dem eigenen JAWNZ-Formular (Name, Geburtsdatum, Adresse, Handynummer).
@@ -125,8 +126,15 @@ Deno.serve(async (req) => {
 
   try {
     if (action === 'status') {
-      if (!accountId) return json({ konto: false });
-      return json({ konto: true, ...(await save(await stripeV2('core/accounts/' + accountId + '?' + INCLUDE.map((i) => 'include=' + i).join('&')))) });
+      if (!accountId) return json({ konto: false, guthaben: { verfuegbar: 0, ausstehend: 0 } });
+      const [a, bal] = await Promise.all([
+        stripeV2('core/accounts/' + accountId + '?' + INCLUDE.map((i) => 'include=' + i).join('&')),
+        stripe('balance', undefined, undefined, accountId),
+      ]);
+      // Vorerst Stripes Guthaben des Verkäufers in Euro. Etappe 2: „verfügbar“ ist nur, was JAWNZ nach Zustellung + 2 Tagen
+      // freigegeben hat, der Rest zählt als ausstehend.
+      const eur = (l: any[]) => (l || []).filter((b) => b.currency === 'eur').reduce((n, b) => n + (b.amount || 0), 0);
+      return json({ konto: true, ...(await save(a)), guthaben: { verfuegbar: eur(bal.available), ausstehend: eur(bal.pending) } });
     }
 
     if (action === 'session') {
