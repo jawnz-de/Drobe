@@ -142,7 +142,6 @@ Deno.serve(async (req) => {
         use_case: {
           type: 'account_onboarding',
           account_onboarding: {
-            configurations: ['merchant'],
             refresh_url: base + '?auszahlung=neu',
             return_url: base + '?auszahlung=zurueck',
           },
@@ -153,8 +152,19 @@ Deno.serve(async (req) => {
 
     if (action === 'dashboard') {
       if (!accountId) return json({ error: 'Kein Konto' }, 400);
-      const l = await stripe('accounts/' + accountId + '/login_links', {});
-      return json({ url: l.url });
+      // Accounts v2: Dashboard-Link über account_links. Klappt das nicht, der alte Weg über login_links.
+      const base = baseUrl(req);
+      let url = '';
+      try {
+        url = (await stripeV2('core/account_links', {
+          account: accountId,
+          use_case: { type: 'account_dashboard', account_dashboard: { refresh_url: base + '?auszahlung=uebersicht' } },
+        })).url;
+      } catch (e) {
+        console.log('stripe-connect dashboard v2', (e as Error).message);
+        url = (await stripe('accounts/' + accountId + '/login_links', {})).url;
+      }
+      return json({ url });
     }
 
     return json({ error: 'Unbekannte Aktion' }, 400);
