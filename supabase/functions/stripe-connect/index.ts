@@ -120,6 +120,16 @@ Deno.serve(async (req) => {
   // Ein Testkonto passt nicht zu einem Live-Schlüssel (und umgekehrt): dann wird es wie „kein Konto“ behandelt
   let accountId: string | null = row && row.livemode === livemode ? row.account_id : null;
 
+  // Was noch zu nicht freigegebenen Käufen gehört (Preis + Versand), darf der Verkäufer nicht auszahlen (Migration 0087).
+  // Frei wird es, wenn der Käufer den Erhalt bestätigt oder 2 Tage nach der Zustellung.
+  const gesperrt = async () => {
+    const { data, error } = await db.from('kauf').select('price_cents, shipping_cents')
+      .eq('seller', user.id).eq('livemode', livemode).in('status', ['bezahlt', 'versendet', 'zugestellt']);
+    if (error) throw new Error(error.message); // lieber nichts auszahlen als zu viel
+    return (data || []).reduce((n, k) => n + k.price_cents + k.shipping_cents, 0);
+  };
+  const eur = (l: any[]) => (l || []).filter((b) => b.currency === 'eur').reduce((n, b) => n + (b.amount || 0), 0);
+
   const save = async (a: any) => {
     const s = stand(a);
     await db.from('stripe_konto').upsert({ user_id: user.id, account_id: a.id, livemode, ...s, updated_at: new Date().toISOString() });
@@ -141,10 +151,9 @@ Deno.serve(async (req) => {
         name: [ind.given_name, ind.surname].filter(Boolean).join(' ') || null,
         bank: b && b.last4 ? { name: b.bank_name || null, last4: b.last4 } : null,
       };
-      // Vorerst Stripes Guthaben des Verkäufers in Euro. Etappe 2: „verfügbar“ ist nur, was JAWNZ nach Zustellung + 2 Tagen
-      // freigegeben hat, der Rest zählt als ausstehend.
-      const eur = (l: any[]) => (l || []).filter((b) => b.currency === 'eur').reduce((n, b) => n + (b.amount || 0), 0);
-      return json({ konto: true, ...(await save(a)), guthaben: { verfuegbar: eur(bal.available), ausstehend: eur(bal.pending) }, angaben });
+      // „Verfügbar“ ist Stripes Guthaben ohne die noch nicht freigegebenen Käufe, der Rest zählt als ausstehend
+      const verfuegbar = Math.max(0, eur(bal.available) - (await gesperrt()));
+      return json({ konto: true, ...(await save(a)), guthaben: { verfuegbar, ausstehend: Math.max(0, eur(bal.available) + eur(bal.pending) - verfuegbar) }, angaben });
     }
 
     if (action === 'auszahlen') {
@@ -153,9 +162,9 @@ Deno.serve(async (req) => {
       const schluessel = String(body.schluessel || '');
       if (!Number.isInteger(betrag) || betrag < 100) return json({ error: 'Mindestens 1 €' }, 400);
       if (!/^[a-zA-Z0-9-]{16,64}$/.test(schluessel)) return json({ error: 'Schlüssel fehlt' }, 400);
-      // Etappe 2: zusätzlich höchstens, was JAWNZ nach Zustellung + 2 Tagen freigegeben hat
+      // Höchstens Stripes verfügbares Guthaben ohne die noch nicht freigegebenen Käufe
       const bal = await stripe('balance', undefined, undefined, accountId);
-      const frei = ((bal.available || []) as any[]).filter((b) => b.currency === 'eur').reduce((n, b) => n + (b.amount || 0), 0);
+      const frei = Math.max(0, eur(bal.available) - (await gesperrt()));
       if (betrag > frei) return json({ error: 'Mehr als verfügbar' }, 400);
       const p = await stripe('payouts', { amount: betrag, currency: 'eur', description: 'JAWNZ Auszahlung', metadata: { jawnz_user: user.id } },
         `jawnz-auszahlung-${user.id}-${schluessel}`, accountId);

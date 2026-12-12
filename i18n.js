@@ -185,6 +185,10 @@ const I18N = {
     'Offene Meldungen. „Teil verstecken“ macht den Eintrag privat (der Besitzer kann ihn nicht wieder freigeben), „Konto sperren“ meldet die Person ab und versteckt alles von ihr. Wer gemeldet hat, bekommt beim nächsten Start eine Rückmeldung.':
       'Open reports. “Hide item” makes the entry private (the owner cannot release it again), “Block account” logs the person out and hides everything from them. Whoever reported gets feedback on their next start.',
     // Auszahlungen (Stripe)
+    'Zugestellt. Das Geld wird freigegeben, wenn der Käufer bestätigt, spätestens 2 Tage nach der Zustellung.': 'Delivered. The money is released when the buyer confirms, at the latest 2 days after delivery.',
+    'Zugestellt. Du hast 2 Tage zum Prüfen, danach wird das Geld freigegeben.': 'Delivered. You have 2 days to check, then the money is released.',
+    'Das Geld ist freigegeben. Du kannst es unter „Auszahlungen“ auszahlen.': 'The money has been released. You can pay it out under “Payouts”.',
+    'Das Geld ist für den Verkäufer freigegeben.': 'The money has been released to the seller.',
     'Hermes und DPD kommen bald.': 'Hermes and DPD are coming soon.',
     'Sendungsnummer eintragen': 'Enter tracking number',
     'Versandunternehmen': 'Carrier',

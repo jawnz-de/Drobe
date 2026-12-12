@@ -1353,6 +1353,9 @@ const Profile = (() => {
         if (TRACK_URL[k.carrier]) p.append(a);
         box.append(p);
       }
+      if (k.status === 'zugestellt') box.append(el('p', 'muted small offer-note', o.seller ? 'Zugestellt. Das Geld wird freigegeben, wenn der Käufer bestätigt, spätestens 2 Tage nach der Zustellung.'
+        : 'Zugestellt. Du hast 2 Tage zum Prüfen, danach wird das Geld freigegeben.'));
+      else if (k.status === 'freigegeben') box.append(el('p', 'muted small offer-note', o.seller ? 'Das Geld ist freigegeben. Du kannst es unter „Auszahlungen“ auszahlen.' : 'Das Geld ist für den Verkäufer freigegeben.'));
       if (o.seller && (k.status === 'bezahlt' || k.status === 'versendet')) {
         const b = el('button', k.status === 'bezahlt' ? 'btn primary' : 'btn', k.status === 'bezahlt' ? 'Sendungsnummer eintragen' : 'Nummer ändern');
         b.type = 'button';
