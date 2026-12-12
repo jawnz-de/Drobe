@@ -667,13 +667,10 @@ try { var t = localStorage.getItem('jawnz-theme'); if (t === 'light' || t === 'd
     <h2>Sendungsnummer eintragen</h2>
     <label class="field">Versandunternehmen
       <select id="shipCarrier">
-        <option value="">Bitte wählen</option>
         <option value="DHL">DHL</option>
-        <option value="Hermes">Hermes</option>
-        <option value="DPD">DPD</option>
-        <option value="GLS">GLS</option>
       </select>
     </label>
+    <p class="muted small">Hermes und DPD kommen bald.</p>
     <label class="field">Sendungsnummer
       <input type="text" id="shipNr" autocomplete="off" autocapitalize="characters" spellcheck="false" maxlength="50" enterkeyhint="send">
     </label>

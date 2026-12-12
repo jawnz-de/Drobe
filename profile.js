@@ -1370,7 +1370,7 @@ const Profile = (() => {
   let shipOffer = null;
   function askShipping(offerId, k) {
     shipOffer = offerId;
-    $('shipCarrier').value = k.carrier || '';
+    $('shipCarrier').value = 'DHL'; // zunächst nur DHL, Hermes und DPD kommen noch
     $('shipNr').value = k.tracking || '';
     $('shipError').textContent = '';
     $('shipSend').disabled = false;

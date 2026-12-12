@@ -185,6 +185,7 @@ const I18N = {
     'Offene Meldungen. „Teil verstecken“ macht den Eintrag privat (der Besitzer kann ihn nicht wieder freigeben), „Konto sperren“ meldet die Person ab und versteckt alles von ihr. Wer gemeldet hat, bekommt beim nächsten Start eine Rückmeldung.':
       'Open reports. “Hide item” makes the entry private (the owner cannot release it again), “Block account” logs the person out and hides everything from them. Whoever reported gets feedback on their next start.',
     // Auszahlungen (Stripe)
+    'Hermes und DPD kommen bald.': 'Hermes and DPD are coming soon.',
     'Sendungsnummer eintragen': 'Enter tracking number',
     'Versandunternehmen': 'Carrier',
     'Bitte wählen': 'Please choose',
