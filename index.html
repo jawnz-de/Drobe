@@ -300,6 +300,7 @@ try { var t = localStorage.getItem('jawnz-theme'); if (t === 'light' || t === 'd
       <strong class="payout-betrag" id="poVerfuegbar">0,00 €</strong>
       <div class="payout-offen"><span>Noch auszuzahlen</span><span id="poAusstehend">0,00 €</span></div>
       <p class="muted small">Noch auszuzahlen ist Geld aus Verkäufen, deren Paket noch unterwegs ist oder die der Käufer noch prüft.</p>
+      <button class="btn primary full payout-knopf" type="button" id="poAuszahlen" disabled>Auszahlen</button>
     </div>
     <div class="push-state">
       <p id="payoutText">Wird geladen …</p>
@@ -1119,6 +1120,19 @@ try { var t = localStorage.getItem('jawnz-theme'); if (t === 'light' || t === 'd
     <h3 id="chatMenuWho" data-no-i18n></h3>
     <button class="btn full danger" type="button" id="chatMenuDelete">Chat löschen</button>
     <button class="btn full" type="button" id="chatMenuCancel">Abbrechen</button>
+  </form>
+</dialog>
+
+<dialog id="auszahlenDialog" aria-labelledby="azTitel">
+  <form method="dialog" onsubmit="return false">
+    <h2 id="azTitel">Auszahlen</h2>
+    <div class="payout-zeile"><span class="muted">Auf dein Konto</span><span id="azBank"></span></div>
+    <label class="field az-feld">Betrag (€)
+      <input type="text" id="azBetrag" inputmode="decimal" autocomplete="off" enterkeyhint="done">
+    </label>
+    <p class="muted small" id="azHinweis"></p>
+    <p class="auth-error" id="azFehler" role="alert"></p>
+    <button class="btn primary full" type="button" id="azSenden">Auszahlung</button>
   </form>
 </dialog>
 

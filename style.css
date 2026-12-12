@@ -1510,6 +1510,11 @@ button.hist-row:hover b { text-decoration: underline; }
 .payout-offen { display: flex; justify-content: space-between; gap: 12px; margin-top: 10px; padding: 12px 16px; border-radius: var(--r-ctrl); background: var(--gray); font-size: 15px; }
 .payout-offen span:last-child { font-weight: 600; font-variant-numeric: tabular-nums; }
 .payout-saldo p { margin: 4px 0 0; }
+.payout-saldo .payout-knopf { margin-top: 16px; }
+#auszahlenDialog h2 { margin: 0 0 8px; }
+#auszahlenDialog .az-feld { margin-top: 16px; }
+#auszahlenDialog .az-feld input { font-size: 20px; font-weight: 600; }
+#auszahlenDialog .btn { margin-top: 8px; }
 .payout-form { margin-bottom: 16px; }
 .payout-form[hidden] { display: none; }
 .payout-form > .payout-head:first-child { margin-top: 8px; }

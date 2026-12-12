@@ -433,11 +433,50 @@ const Payout = (() => {
   // Je nach Stand die passenden Bausteine einsetzen (nur neu aufbauen, wenn sich die Art ändert)
   // Beträge kommen in Cent; ohne Konto oder ohne Verkäufe stehen dort 0,00 €
   const euro = (cent) => (Number(cent) / 100).toLocaleString('de-DE', { style: 'currency', currency: 'EUR' });
-  function guthaben(g) {
+  let stand = null; // letzter Stand von Stripe, für das Auszahlen-Fenster
+  function guthaben(s) {
+    const g = s && s.guthaben;
     if (!g) return;
     $('poVerfuegbar').textContent = euro(g.verfuegbar || 0);
     $('poAusstehend').textContent = euro(g.ausstehend || 0);
+    // Wie bei Vinted immer sichtbar; tippbar erst ab 1 € und wenn Stripe Auszahlungen erlaubt
+    $('poAuszahlen').disabled = !(s.konto && s.payouts_enabled && (g.verfuegbar || 0) >= 100);
   }
+  // Auszahlen: Fenster mit Bankkonto und Betrag (vorausgefüllt mit allem Verfügbaren)
+  let schluessel = '';
+  const centAus = (t) => { const m = /^(\d{1,7})(?:[.,](\d{1,2}))?$/.exec(String(t).trim().replace(/\s|€/g, '')); return m ? +m[1] * 100 + +(m[2] || '0').padEnd(2, '0') : NaN; };
+  function auszahlenOeffnen() {
+    const frei = (stand && stand.guthaben && stand.guthaben.verfuegbar) || 0;
+    const bank = stand && stand.angaben && stand.angaben.bank;
+    $('azBank').textContent = bank ? [bank.name, '•••• ' + bank.last4].filter(Boolean).join(' ') : 'Dein Bankkonto';
+    $('azBetrag').value = (frei / 100).toFixed(2).replace('.', ',');
+    $('azHinweis').textContent = 'Verfügbar: ' + euro(frei) + '. Das Geld ist meist in 1 bis 3 Werktagen auf deinem Konto.';
+    $('azFehler').textContent = '';
+    schluessel = crypto.randomUUID ? crypto.randomUUID() : String(Date.now()) + Math.random().toString(36).slice(2, 12);
+    $('auszahlenDialog').showModal();
+  }
+  async function auszahlenSenden() {
+    const frei = (stand && stand.guthaben && stand.guthaben.verfuegbar) || 0;
+    const betrag = centAus($('azBetrag').value), err = $('azFehler'), btn = $('azSenden');
+    if (!(betrag >= 100)) { err.textContent = 'Bitte gib mindestens 1 € ein.'; return; }
+    if (betrag > frei) { err.textContent = 'Du kannst höchstens ' + euro(frei) + ' auszahlen.'; return; }
+    err.textContent = '';
+    btn.disabled = true; btn.textContent = 'Wird ausgezahlt …';
+    try {
+      const r = await call('auszahlen', { betrag, schluessel });
+      $('auszahlenDialog').close();
+      $('payoutMsg').textContent = euro(r.betrag) + ' sind unterwegs auf dein Bankkonto.';
+      refresh();
+    } catch (e) {
+      const m = e && e.message;
+      err.textContent = m === 'Mehr als verfügbar' ? 'Du kannst höchstens ' + euro(frei) + ' auszahlen.' : m === 'Mindestens 1 €' ? 'Bitte gib mindestens 1 € ein.' : 'Das hat nicht geklappt. Versuch es gleich nochmal.';
+    } finally {
+      btn.disabled = false; btn.textContent = 'Auszahlung';
+    }
+  }
+  $('poAuszahlen').addEventListener('click', auszahlenOeffnen);
+  $('azSenden').addEventListener('click', auszahlenSenden);
+  $('azBetrag').addEventListener('keydown', (e) => { if (e.key === 'Enter') { e.preventDefault(); auszahlenSenden(); } });
   // Kurze JAWNZ-Übersicht statt Stripes Abschnitten (Name, Bank mit den letzten 4 Ziffern)
   function uebersicht(s) {
     const fertig = !!(s && s.konto && s.details_submitted);
@@ -462,7 +501,8 @@ const Payout = (() => {
   $('poVerwalten').addEventListener('click', verwalten);
   async function show(s, angaben) {
     $('payoutText').textContent = text(s);
-    if (s) guthaben(s.guthaben);
+    if (s && !angaben) stand = s;
+    if (s) guthaben(s);
     uebersicht(s);
     // Noch kein Konto: zuerst das eigene JAWNZ-Formular (wie bei Vinted), Stripe kommt erst danach für den Rest
     const want = !angaben && !(s && s.konto) ? 'formular' : s && s.konto && s.details_submitted ? 'fertig' : 'einrichten';

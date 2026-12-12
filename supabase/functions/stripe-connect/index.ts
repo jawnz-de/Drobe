@@ -6,6 +6,8 @@
 //             (Einrichtung, Kontoangaben samt IBAN ändern, Hinweise). Niemand wird zu Stripe weitergeleitet.
 //             Beim ersten Mal schickt die App { angaben } aus dem eigenen JAWNZ-Formular (Name, Geburtsdatum, Adresse, Handynummer).
 //             Damit wird das Konto vorausgefüllt, und Stripe fragt danach nur noch, was fehlt (IBAN, Zustimmung, falls nötig Ausweis).
+//   auszahlen: { betrag (Cent), schluessel } überweist vom verfügbaren Guthaben auf das Bankkonto des Verkäufers (Stripe Payout).
+//             Nie mehr als verfügbar; der schluessel verhindert, dass ein doppelter Tipp zweimal auszahlt.
 //
 // Aufbau, so wie mit Finn entschieden (Gedächtnis „Bezahlen mit Stripe“):
 //   Express-Konto über Accounts v2, Stripe nimmt seine Gebühr pro Verkauf beim Verkäufer (fees_collector = stripe, keine Monatsgebühr),
@@ -143,6 +145,21 @@ Deno.serve(async (req) => {
       // freigegeben hat, der Rest zählt als ausstehend.
       const eur = (l: any[]) => (l || []).filter((b) => b.currency === 'eur').reduce((n, b) => n + (b.amount || 0), 0);
       return json({ konto: true, ...(await save(a)), guthaben: { verfuegbar: eur(bal.available), ausstehend: eur(bal.pending) }, angaben });
+    }
+
+    if (action === 'auszahlen') {
+      if (!accountId) return json({ error: 'Kein Konto' }, 400);
+      const betrag = Number(body.betrag);
+      const schluessel = String(body.schluessel || '');
+      if (!Number.isInteger(betrag) || betrag < 100) return json({ error: 'Mindestens 1 €' }, 400);
+      if (!/^[a-zA-Z0-9-]{16,64}$/.test(schluessel)) return json({ error: 'Schlüssel fehlt' }, 400);
+      // Etappe 2: zusätzlich höchstens, was JAWNZ nach Zustellung + 2 Tagen freigegeben hat
+      const bal = await stripe('balance', undefined, undefined, accountId);
+      const frei = ((bal.available || []) as any[]).filter((b) => b.currency === 'eur').reduce((n, b) => n + (b.amount || 0), 0);
+      if (betrag > frei) return json({ error: 'Mehr als verfügbar' }, 400);
+      const p = await stripe('payouts', { amount: betrag, currency: 'eur', description: 'JAWNZ Auszahlung', metadata: { jawnz_user: user.id } },
+        `jawnz-auszahlung-${user.id}-${schluessel}`, accountId);
+      return json({ ok: true, betrag: p.amount, ankunft: p.arrival_date || null });
     }
 
     if (action === 'session') {
