@@ -1491,6 +1491,16 @@ button.hist-row:hover b { text-decoration: underline; }
 .push-state .btn { margin-bottom: 0; }
 /* Auszahlungen: Stripes eingebettete Bausteine direkt im Fenster */
 .push-state p:last-child { margin-bottom: 0; }
+/* Auszahlungen als eigene Seite, am Computer schmal in der Mitte wie ein Formular */
+.payout-page { max-width: 560px; margin-left: auto; margin-right: auto; }
+.payout-titel { font-size: 24px; font-weight: 700; margin: 8px 0 16px; }
+.payout-page .field input { width: 100%; min-width: 0; box-sizing: border-box; }
+.payout-karte { margin-bottom: 16px; }
+.payout-karte[hidden], .payout-zeile[hidden] { display: none; }
+.payout-zeile { display: flex; justify-content: space-between; gap: 12px; padding: 12px 0; border-bottom: 1px solid var(--gray-hover); font-size: 15px; }
+.payout-zeile span:last-child { font-weight: 600; text-align: right; overflow-wrap: anywhere; }
+.payout-karte > .btn { margin-top: 16px; }
+.payout-karte > .payout-stripe { margin-top: 16px; }
 .payout-stripe { margin-bottom: 16px; }
 .payout-stripe:empty { display: none; }
 .payout-head { font-size: 16px; font-weight: 600; margin: 24px 0 8px; }
@@ -1511,11 +1521,6 @@ button.hist-row:hover b { text-decoration: underline; }
 .payout-form input[type=date]:focus, .payout-form input[type=tel]:focus { outline: 0; box-shadow: 0 0 0 2px #0074e8; }
 .payout-form .pw-msg:empty { display: none; }
 .payout-stripe > .payout-head:first-of-type { margin-top: 16px; }
-/* Am Computer: Auszahlungen als breites Fenster in der Mitte statt schmaler Klappe, damit Stripes Schritte übersichtlich bleiben */
-@media (min-width: 701px) {
-  #settingsDialog[data-panel="payout"] { left: 0; right: 0; margin: 0 auto; width: min(560px, calc(100vw - 2 * var(--pad-page))); transform-origin: top center; }
-  #settingsDialog[data-panel="payout"] .push-state { padding: 14px 16px; }
-}
 .push-state p:last-child { margin-bottom: 0; }
 .set-toggle { display: flex; align-items: center; justify-content: space-between; gap: 16px; min-height: var(--h-ctrl); padding: 10px 0; border-bottom: 1px solid var(--gray); cursor: pointer; }
 .set-toggle span { display: flex; flex-direction: column; gap: 2px; min-width: 0; }

@@ -127,14 +127,22 @@ Deno.serve(async (req) => {
   try {
     if (action === 'status') {
       if (!accountId) return json({ konto: false, guthaben: { verfuegbar: 0, ausstehend: 0 } });
-      const [a, bal] = await Promise.all([
-        stripeV2('core/accounts/' + accountId + '?' + INCLUDE.map((i) => 'include=' + i).join('&')),
+      const [a, bal, bank] = await Promise.all([
+        stripeV2('core/accounts/' + accountId + '?' + [...INCLUDE, 'identity'].map((i) => 'include=' + i).join('&')),
         stripe('balance', undefined, undefined, accountId),
+        // Für die kurze Übersicht in der App: nur Bankname und letzte 4 Ziffern. Klappt das nicht, fehlt die Zeile einfach.
+        stripe('accounts/' + accountId + '/external_accounts?object=bank_account&limit=1').catch(() => null),
       ]);
+      const ind = (a.identity && a.identity.individual) || {};
+      const b = bank && bank.data && bank.data[0];
+      const angaben = {
+        name: [ind.given_name, ind.surname].filter(Boolean).join(' ') || null,
+        bank: b && b.last4 ? { name: b.bank_name || null, last4: b.last4 } : null,
+      };
       // Vorerst Stripes Guthaben des Verkäufers in Euro. Etappe 2: „verfügbar“ ist nur, was JAWNZ nach Zustellung + 2 Tagen
       // freigegeben hat, der Rest zählt als ausstehend.
       const eur = (l: any[]) => (l || []).filter((b) => b.currency === 'eur').reduce((n, b) => n + (b.amount || 0), 0);
-      return json({ konto: true, ...(await save(a)), guthaben: { verfuegbar: eur(bal.available), ausstehend: eur(bal.pending) } });
+      return json({ konto: true, ...(await save(a)), guthaben: { verfuegbar: eur(bal.available), ausstehend: eur(bal.pending) }, angaben });
     }
 
     if (action === 'session') {

@@ -65,7 +65,6 @@ function showSetPanel(name) {
   const panel = document.querySelector(`.set-panel[data-panel="${name}"]`);
   $('setTitle').textContent = name === 'main' ? 'Einstellungen' : panel.dataset.title;
   $('setBack').hidden = name === 'main';
-  settingsDlg.dataset.panel = name; // für Fenster, die mehr Platz brauchen (Auszahlungen am Computer)
 }
 document.querySelectorAll('[data-open]').forEach((b) => { b.onclick = () => showSetPanel(b.dataset.open); });
 $('setBack').onclick = () => showSetPanel('main');
@@ -410,24 +409,8 @@ const Payout = (() => {
       borderRadius: '12px', buttonBorderRadius: '999px',
     } };
   }
-  // Stripe legt eigene Fenster (z. B. Ausweis prüfen) als Vollbild-Ebene ans Ende der Seite. Das Einstellungsfenster ist ein
-  // modaler <dialog> in der obersten Ebene des Browsers und würde sie verdecken. Deshalb heben wir Stripes Ebene per popover
-  // ebenfalls in die oberste Ebene, ohne sie zu verschieben (ein verschobenes iframe würde neu laden).
-  let watching = false;
-  function liftOverlays() {
-    if (watching || typeof MutationObserver === 'undefined') return;
-    watching = true;
-    const lift = (el) => {
-      if (el.tagName !== 'IFRAME' || !/^https:\/\/connect-js\.stripe\.com\/accessory_layer/.test(el.src || '')) return;
-      if (!('showPopover' in el)) return;
-      try { el.popover = 'manual'; el.showPopover(); } catch (e) { /* schon oben oder nicht mehr da */ }
-    };
-    [...document.body.children].forEach(lift);
-    new MutationObserver((list) => list.forEach((m) => m.addedNodes.forEach(lift))).observe(document.body, { childList: true });
-  }
   async function instance(angaben) {
     if (connect) return connect;
-    liftOverlays();
     await loadScript();
     const first = await call('session', angaben ? { angaben } : undefined);
     let fresh = first;
@@ -455,9 +438,32 @@ const Payout = (() => {
     $('poVerfuegbar').textContent = euro(g.verfuegbar || 0);
     $('poAusstehend').textContent = euro(g.ausstehend || 0);
   }
+  // Kurze JAWNZ-Übersicht statt Stripes Abschnitten (Name, Bank mit den letzten 4 Ziffern)
+  function uebersicht(s) {
+    const fertig = !!(s && s.konto && s.details_submitted);
+    $('poKarte').hidden = !fertig;
+    if (!fertig) { $('payoutVerwalten').hidden = true; $('payoutVerwalten').replaceChildren(); return; }
+    const a = s.angaben || {};
+    $('poName').textContent = a.name || '';
+    $('poNameZeile').hidden = !a.name;
+    $('poBank').textContent = a.bank ? [a.bank.name, '•••• ' + a.bank.last4].filter(Boolean).join(' ') : '';
+    $('poBankZeile').hidden = !a.bank;
+  }
+  async function verwalten() {
+    const box = $('payoutVerwalten'), btn = $('poVerwalten');
+    const auf = box.hidden;
+    box.hidden = !auf;
+    btn.setAttribute('aria-expanded', String(auf));
+    btn.textContent = auf ? 'Schließen' : 'Angaben oder Bankkonto ändern';
+    if (!auf || box.childElementCount) return;
+    try { box.append((await instance()).create('account-management')); }
+    catch (e) { box.hidden = true; btn.textContent = 'Angaben oder Bankkonto ändern'; $('payoutMsg').textContent = 'Das hat nicht geklappt. Versuch es gleich nochmal.'; }
+  }
+  $('poVerwalten').addEventListener('click', verwalten);
   async function show(s, angaben) {
     $('payoutText').textContent = text(s);
     if (s) guthaben(s.guthaben);
+    uebersicht(s);
     // Noch kein Konto: zuerst das eigene JAWNZ-Formular (wie bei Vinted), Stripe kommt erst danach für den Rest
     const want = !angaben && !(s && s.konto) ? 'formular' : s && s.konto && s.details_submitted ? 'fertig' : 'einrichten';
     $('payoutForm').hidden = want !== 'formular';
@@ -475,10 +481,9 @@ const Payout = (() => {
         el.setOnExit(() => refresh());
         box.append(el);
       } else {
-        const banner = c.create('notification-banner');
-        const head = (t) => { const h = document.createElement('h3'); h.className = 'payout-head'; h.textContent = t; return h; };
-        // Guthaben und Auszahlen kommen als eigene JAWNZ-Seite (Etappe 2); hier nur Hinweise und Angaben samt IBAN
-        box.append(banner, head('Deine Angaben und Bankkonto'), c.create('account-management'));
+        // Stripes Hinweise (nur sichtbar, wenn Stripe etwas braucht). Die Verwaltung mit allen Stripe-Abschnitten bleibt
+        // eingeklappt hinter „Angaben oder Bankkonto ändern“; Stripe verlangt, dass sie erreichbar ist.
+        box.append(c.create('notification-banner'));
       }
       mounted = want;
     } catch (e) {
@@ -540,4 +545,6 @@ const Payout = (() => {
     openPanel() { refresh(); },
   };
 })();
-document.querySelector('[data-open=payout]').addEventListener('click', () => Payout.openPanel());
+// Auszahlungen sind eine eigene Seite (wie Vinteds Guthaben), kein Fenster: Stripes eigene Fenster (Bearbeiten, Ausweis)
+// liegen sonst hinter dem Einstellungsfenster bzw. lassen sich nicht schließen
+$('payoutRow').addEventListener('click', () => { settingsDlg.close(); showView('payout'); Payout.openPanel(); });

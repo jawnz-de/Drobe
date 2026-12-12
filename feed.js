@@ -3,7 +3,7 @@
 $('addBack').onclick = () => showView(state.addFrom && state.addFrom !== 'add' ? state.addFrom : 'closet');
 // Obere Reiter: Feed, Suche, Hinzufügen, Nachrichten, Profil. Schrank, Outfits und Gemerkt sind Unterseiten von „Profil“.
 const ME_VIEWS = ['closet', 'outfits', 'saved', 'followers', 'following'];
-const topTab = (name) => (name === 'builder' || ME_VIEWS.includes(name) ? 'me' : name);
+const topTab = (name) => (name === 'builder' || name === 'payout' || ME_VIEWS.includes(name) ? 'me' : name);
 // Ohne Konto sind nur Feed und Suche offen; alles andere verlangt die Anmeldung
 const isGuest = () => document.body.classList.contains('guest');
 async function loginGate(what) {
