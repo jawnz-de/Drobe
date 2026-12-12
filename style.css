@@ -1535,6 +1535,11 @@ button.hist-row:hover b { text-decoration: underline; }
 .payout-stripe { margin-bottom: 16px; }
 .payout-stripe:empty { display: none; }
 .payout-head { font-size: 16px; font-weight: 600; margin: 24px 0 8px; }
+@media (min-width: 900px) { /* Computer: Guthaben links, Angaben rechts */
+  .payout-spalten { display: grid; grid-template-columns: 1fr 1fr; gap: 48px; align-items: start; }
+  .payout-rechts { min-width: 0; }
+  .payout-rechts .payout-head:first-child { margin-top: 0; }
+}
 /* Guthaben oben wie bei Vinted: großer verfügbarer Betrag, darunter, was noch aussteht */
 .payout-saldo { display: flex; flex-direction: column; gap: 4px; margin-bottom: 16px; }
 .payout-betrag { font-size: 34px; font-weight: 700; line-height: 1.15; letter-spacing: -.01em; font-variant-numeric: tabular-nums; }
@@ -1996,6 +2001,7 @@ body:not(.guest) .web-lang { display: none; }
 .orders-page { max-width: 640px; margin-inline: auto; }
 .orders-group { display: none; }
 @media (min-width: 701px) {
+  .orders-page, .payout-page { max-width: 960px; }
   /* Käufe/Verkäufe als Reiter mit Strich, darunter kleiner der Stand; die Liste nach Offen und Abgeschlossen gruppiert */
   #ordersSide { gap: 24px; border-bottom: 1px solid rgba(128, 128, 128, .25); }
   #ordersSide .chip { background: none; color: var(--muted); border: 0; border-bottom: 3px solid transparent; border-radius: 0; padding: 0 2px; }

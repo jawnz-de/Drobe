@@ -312,6 +312,8 @@ try { var t = localStorage.getItem('jawnz-theme'); if (t === 'light' || t === 'd
   <section id="view-payout" class="view payout-page">
     <button class="btn builder-back back-btn" type="button" data-back-me>Zurück</button>
     <h2 class="payout-titel">Auszahlungen</h2>
+    <div class="payout-spalten">
+    <div class="payout-links">
     <div class="payout-saldo">
       <span class="muted small">Verfügbares Guthaben</span>
       <strong class="payout-betrag" id="poVerfuegbar">0,00 €</strong>
@@ -326,6 +328,8 @@ try { var t = localStorage.getItem('jawnz-theme'); if (t === 'light' || t === 'd
     <div class="push-state">
       <p id="payoutText">Wird geladen …</p>
     </div>
+    </div>
+    <div class="payout-rechts">
     <!-- Stripe-Bausteine (Connect embedded components) werden hier eingesetzt, alles bleibt in der App -->
     <div class="payout-form" id="payoutForm" hidden>
       <h3 class="payout-head">Deine Angaben</h3>
@@ -351,6 +355,8 @@ try { var t = localStorage.getItem('jawnz-theme'); if (t === 'light' || t === 'd
       <div class="payout-zeile" id="poBankZeile"><span class="muted">Bankkonto</span><span id="poBank"></span></div>
       <button class="btn full" type="button" id="poVerwalten" aria-expanded="false">Angaben oder Bankkonto ändern</button>
       <div class="payout-stripe" id="payoutVerwalten" hidden></div>
+    </div>
+    </div>
     </div>
     <p class="muted small" id="payoutInfo">Wenn du etwas verkaufst, bezahlt der Käufer sicher über Stripe. Dein Geld kommt auf dein Bankkonto, sobald das Paket zugestellt ist und der Käufer 2 Tage Zeit zum Prüfen hatte. Verkaufen kostet dich nichts.</p>
     <p class="pw-msg" id="payoutMsg" role="status"></p>
