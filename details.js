@@ -44,6 +44,7 @@ const VIS = {
 };
 const visOf = (rec) => rec.vis || 'private';
 const PRICE_MAX = 100000;
+const SHIPPING_MAX = 100; // Versandpreis, den der Käufer beim Bezahlen in der App mitzahlt (geht an den Verkäufer)
 
 // Prüft und kürzt die Detailfelder eines Eintrags (für Backup-Import und Speichern): unbekannte oder ungültige Werte entfallen
 function cleanDetails(src, kind) {
@@ -60,10 +61,11 @@ function cleanDetails(src, kind) {
   }
   if (src.vis && src.vis !== 'private' && VIS[kind][src.vis]) out.vis = src.vis;
   if (kind === 'items' && num(src.price) && src.price >= 0 && src.price <= PRICE_MAX) out.price = src.price;
+  if (kind === 'items' && num(src.shipping) && src.shipping >= 0 && src.shipping <= SHIPPING_MAX) out.shipping = src.shipping;
   return out;
 }
 
-const DETAIL_KEYS = [...Object.keys(DETAIL_TEXT), 'cond', 'rarity', 'color', 'hex', 'pick', 'vis', 'price'];
+const DETAIL_KEYS = [...Object.keys(DETAIL_TEXT), 'cond', 'rarity', 'color', 'hex', 'pick', 'vis', 'price', 'shipping'];
 const setDetails = (rec, clean) => { for (const k of DETAIL_KEYS) delete rec[k]; Object.assign(rec, clean); };
 
 // Baut die Detailfelder in einen Dialog (p = Präfix der Feld-IDs): Angaben in box, Sichtbarkeit und Preis in visBox
@@ -77,7 +79,8 @@ function buildDetails(box, visBox, p, kind) {
       + sel('rarity', 'Seltenheit', '<option value="">–</option>' + RARITIES.map((c) => `<option>${c}</option>`).join(''))
     : '';
   const sale = kind === 'items'
-    ? `<label class="field" id="${p}priceRow">Preis (€, optional)<input type="text" id="${p}price" inputmode="decimal" maxlength="9"></label>`
+    ? `<div class="row2" id="${p}priceRow"><label class="field">Preis (€, optional)<input type="text" id="${p}price" inputmode="decimal" maxlength="9"></label>`
+      + `<label class="field">Versand (€)<input type="text" id="${p}shipping" inputmode="decimal" maxlength="6" placeholder="z. B. 4,99"></label></div>`
     : '';
   box.innerHTML = `<div class="more-grid">${text('brand')}${text('size')}${extra}${text('sku', ' it-wide')}</div>`; // selten gebraucht: Artikelnummer zuletzt
   visBox.innerHTML = `${sel('vis', 'Sichtbarkeit', visOpts)}${sale}
@@ -88,6 +91,7 @@ function fillDetails(p, rec) {
   if ($(p + 'cond')) { $(p + 'cond').value = rec.cond || ''; $(p + 'rarity').value = rec.rarity || ''; $(p + 'color').value = rec.color || ''; setShade($(p + 'color'), rec.hex || '', true, !rec.pick); }
   $(p + 'vis').value = visOf(rec);
   if ($(p + 'price')) $(p + 'price').value = rec.price != null ? String(rec.price).replace('.', ',') : '';
+  if ($(p + 'shipping')) $(p + 'shipping').value = rec.shipping != null ? rec.shipping.toFixed(2).replace('.', ',') : '';
 }
 // Liest die Felder zurück in den Eintrag; false, wenn der Preis nicht stimmt
 function readDetails(p, kind, rec) {
@@ -100,6 +104,12 @@ function readDetails(p, kind, rec) {
       const n = Number(raw);
       if (!Number.isFinite(n) || n < 0 || n > PRICE_MAX) { toast('Der Preis sieht nicht richtig aus'); return false; }
       src.price = Math.round(n * 100) / 100;
+    }
+    const ship = $(p + 'shipping').value.trim().replace(',', '.');
+    if (ship) {
+      const n = Number(ship);
+      if (!Number.isFinite(n) || n < 0 || n > SHIPPING_MAX) { toast('Der Versandpreis sieht nicht richtig aus (höchstens 100 €)'); return false; }
+      src.shipping = Math.round(n * 100) / 100;
     }
   }
   setDetails(rec, cleanDetails(src, kind));

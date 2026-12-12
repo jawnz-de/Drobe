@@ -590,3 +590,116 @@ const Payout = (() => {
 // Auszahlungen sind eine eigene Seite (wie Vinteds Guthaben), kein Fenster: Stripes eigene Fenster (Bearbeiten, Ausweis)
 // liegen sonst hinter dem Einstellungsfenster bzw. lassen sich nicht schließen
 $('payoutRow').addEventListener('click', () => { settingsDlg.close(); showView('payout'); Payout.openPanel(); });
+
+// Kasse: Checkout wie bei Vinted (Etappe 2). Bezahlt wird mit Stripes Zahlungsfeld direkt in der App, als Direct Charge
+// auf dem Stripe-Konto des Verkäufers (Funktion „kauf“). Das Geld bleibt dort, bis es freigegeben wird.
+const Kasse = (() => {
+  let ctx = null, stripe = null, elements = null, loading = null;
+  const euro = (cent) => (Number(cent) / 100).toLocaleString('de-DE', { style: 'currency', currency: 'EUR' });
+  async function call(action, extra) {
+    const sb = Cloud.client();
+    if (!sb || !Cloud.user()) throw new Error('offline');
+    const { data, error } = await sb.functions.invoke('kauf', { body: { action, offer: ctx.offer, ...extra } });
+    if (error) {
+      let grund = null;
+      try { grund = (await error.context.json()).error; } catch (e) { /* kein JSON */ }
+      throw grund ? new Error(grund) : error;
+    }
+    if (data && data.error) throw new Error(data.error);
+    return data;
+  }
+  function loadStripe() {
+    if (window.Stripe) return Promise.resolve();
+    return loading || (loading = new Promise((ok, fail) => {
+      const s = document.createElement('script');
+      s.src = 'https://js.stripe.com/v3/'; s.async = true;
+      s.onload = () => (window.Stripe ? ok() : fail(new Error('stripe.js')));
+      s.onerror = () => { loading = null; s.remove(); fail(new Error('stripe.js')); };
+      document.head.appendChild(s);
+    }));
+  }
+  function appearance() {
+    const css = getComputedStyle(document.documentElement), v = (n, d) => (css.getPropertyValue(n) || '').trim() || d;
+    return { theme: 'stripe', variables: { fontFamily: getComputedStyle(document.body).fontFamily, colorPrimary: v('--red', '#e60023'),
+      colorText: v('--text', '#111111'), colorBackground: v('--bg', '#ffffff'), borderRadius: '12px' } };
+  }
+  const FEHLER = {
+    'Name fehlt': 'Bitte gib deinen Vor- und Nachnamen ein.',
+    'Adresse unvollständig': 'Bitte gib deine vollständige Adresse ein.',
+    'Schon bezahlt': 'Dieses Teil ist schon bezahlt.',
+    'Das Teil ist nicht mehr verfügbar': 'Das Teil ist leider nicht mehr verfügbar.',
+    'Der Verkäufer kann noch keine Zahlungen annehmen': 'Der Verkäufer kann gerade noch keine Zahlungen annehmen.',
+    'Das Angebot ist nicht angenommen': 'Das Angebot ist nicht mehr angenommen.',
+  };
+  const fehler = (t) => { $('ksFehler').textContent = t || ''; if (t) $('ksFehler').scrollIntoView({ block: 'center', behavior: 'smooth' }); };
+  function zurueck() {
+    const t = ctx && ctx.thread;
+    showView('messages');
+    if (t && t.id) Profile.openThread(t);
+  }
+  async function open(offer, thread) {
+    ctx = { offer, thread, daten: null };
+    showView('kasse');
+    fehler('');
+    $('ksZahlen').disabled = true;
+    $('ksSchutzJa').checked = false;
+    $('ksName').textContent = 'Wird geladen …'; $('ksInfo').textContent = ''; $('ksTeilPreis').textContent = ''; $('ksBild').hidden = true;
+    $('ksZahlung').replaceChildren();
+    let d;
+    try { d = await call('vorschau'); } catch (e) { fehler(FEHLER[e.message] || 'Der Checkout konnte nicht geladen werden.'); $('ksName').textContent = ''; return; }
+    if (!ctx || ctx.offer !== offer) return;
+    ctx.daten = d;
+    $('ksName').textContent = d.teil.name;
+    $('ksInfo').textContent = [d.teil.brand, d.teil.size, d.verkaeufer ? 'von ' + d.verkaeufer : ''].filter(Boolean).join(' · ');
+    $('ksTeilPreis').textContent = euro(d.preis);
+    if (d.teil.bild) { $('ksBild').src = d.teil.bild; $('ksBild').hidden = false; $('ksBild').onerror = () => { $('ksBild').hidden = true; }; }
+    $('ksArtikel').textContent = euro(d.preis);
+    $('ksVersand').textContent = d.versand > 0 ? euro(d.versand) : 'Kostenlos';
+    $('ksSchutz').textContent = euro(d.schutz);
+    $('ksSumme').textContent = euro(d.gesamt);
+    $('ksGesamt').textContent = euro(d.gesamt);
+    const a = d.adresse || {};
+    $('ksAdrName').value = a.name || ''; $('ksAdrStrasse').value = a.strasse || ''; $('ksAdrPlz').value = a.plz || ''; $('ksAdrOrt').value = a.ort || '';
+    try {
+      await loadStripe();
+      stripe = window.Stripe(d.publishable_key, { stripeAccount: d.konto, locale: (document.documentElement.lang || 'de') === 'en' ? 'en' : 'de' });
+      elements = stripe.elements({ mode: 'payment', amount: d.gesamt, currency: 'eur', paymentMethodTypes: ['card'], appearance: appearance() });
+      elements.create('payment', { layout: 'tabs', fields: { billingDetails: { address: 'auto' } } }).mount('#ksZahlung');
+      $('ksZahlen').disabled = false;
+    } catch (e) { fehler('Das Zahlungsfeld konnte nicht geladen werden. Prüf deine Verbindung.'); }
+  }
+  async function zahlen() {
+    if (!ctx || !ctx.daten || !elements) return;
+    const adresse = { name: $('ksAdrName').value.trim(), strasse: $('ksAdrStrasse').value.trim(), plz: $('ksAdrPlz').value.trim(), ort: $('ksAdrOrt').value.trim() };
+    if (!adresse.name) { fehler(FEHLER['Name fehlt']); $('ksAdrName').focus(); return; }
+    if (!adresse.strasse || !/^\d{5}$/.test(adresse.plz) || !adresse.ort) { fehler(FEHLER['Adresse unvollständig']); return; }
+    // Käuferschutz nur mit aktiver Zustimmung (nicht vorangehakt, Urteil KG Berlin)
+    if (!$('ksSchutzJa').checked) { fehler('Bitte bestätige den Käuferschutz, um in der App zu bezahlen.'); return; }
+    fehler('');
+    const btn = $('ksZahlen');
+    btn.disabled = true; btn.textContent = 'Wird bezahlt …';
+    try {
+      const { error: feld } = await elements.submit();
+      if (feld) { fehler(feld.message); return; }
+      const z = await call('zahlen', { adresse });
+      const { error } = await stripe.confirmPayment({ elements, clientSecret: z.client_secret, redirect: 'if_required',
+        confirmParams: { return_url: location.origin + location.pathname } });
+      if (error) { fehler(error.message || 'Die Zahlung hat nicht geklappt.'); return; }
+      // Stripe meldet „bezahlt“ manchmal einen Moment später: kurz nachfragen
+      let r = null;
+      for (let i = 0; i < 5; i++) { r = await call('bestaetigen'); if (r.status !== 'offen') break; await new Promise((ok) => setTimeout(ok, 1500)); }
+      if (r && r.status === 'bezahlt') { toast('Bezahlt. Der Verkäufer verschickt jetzt dein Teil.'); zurueck(); }
+      else fehler('Die Zahlung wird noch geprüft. Du siehst den Stand gleich im Chat.');
+    } catch (e) {
+      fehler(FEHLER[e && e.message] || 'Das hat nicht geklappt. Versuch es gleich nochmal.');
+    } finally {
+      btn.disabled = false; btn.textContent = 'Zahlen';
+    }
+  }
+  $('ksZahlen').addEventListener('click', zahlen);
+  $('ksZurueck').addEventListener('click', zurueck);
+  $('ksSchutzInfo').addEventListener('click', () => askConfirm('Mit dem Käuferschutz bekommst du dein Geld zurück, wenn das Teil nicht ankommt oder nicht der Beschreibung entspricht. '
+    + 'Das Geld geht erst an den Verkäufer, wenn du bestätigst, dass alles passt, oder 2 Tage nach der Zustellung. '
+    + 'Er kostet 2,8 % vom Preis + 0,72 €, mindestens 1 €.', 'Verstanden', true));
+  return { open };
+})();

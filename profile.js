@@ -524,6 +524,7 @@ const Profile = (() => {
       sub.firstChild.replaceChildren(b);
     }
     if (it.vis === 'sale' && it.price != null) info.append(el('p', 'item-price', money(it.price)));
+    if (it.vis === 'sale' && it.price != null && it.shipping != null) info.append(el('p', 'muted small item-shipping', it.shipping > 0 ? '+ ' + money(it.shipping) + ' Versand' : 'Kostenloser Versand'));
     const stats = itemStatsBox(data.username, id, own && it.vis !== 'private'); // Likes für alle, Aufrufe nur für den Besitzer
     info.append(stats);
     let goBtn = null;
@@ -1296,7 +1297,20 @@ const Profile = (() => {
     } else if (o.status !== 'accepted') { // abgelehnt oder zurückgezogen: der Verkäufer kann trotzdem einen Preis nennen
       if (canCounter) act('Gegenangebot senden', 'btn', () => askCounter(o));
     } else {
-      box.append(el('p', 'muted small offer-note', 'Die Bezahlung läuft direkt zwischen euch. Empfohlen: PayPal „Waren und Dienstleistungen“, sonst gibt es bei Betrug kein Geld zurück.'));
+      const note = el('p', 'muted small offer-note', 'Die Bezahlung läuft direkt zwischen euch. Empfohlen: PayPal „Waren und Dienstleistungen“, sonst gibt es bei Betrug kein Geld zurück.');
+      box.append(note);
+      // Bezahlen in der App (Stripe, Etappe 2): solange getestet wird, nur wenn kauf_moeglich es erlaubt (Admins, Verkäufer mit Stripe-Konto)
+      if (o.buyer && typeof Kasse !== 'undefined') {
+        const ctx = { ...thread };
+        Cloud.client().rpc('kauf_moeglich', { p_offer: o.id }).then(({ data }) => {
+          if (!data || !data.bezahlbar || !thread || thread.id !== ctx.id) return;
+          note.textContent = 'Bezahle sicher in der App. Mit Käuferschutz bekommst du dein Geld zurück, wenn das Teil nicht ankommt oder nicht der Beschreibung entspricht.';
+          const b = el('button', 'btn primary', 'Jetzt bezahlen'); b.type = 'button';
+          b.onclick = () => Kasse.open(o.id, ctx);
+          actions.prepend(b);
+          if (!actions.parentNode) box.append(actions);
+        }).catch(() => { /* ohne Migration 0083: alter Ablauf */ });
+      }
       if (o.seller) {
         act('Als verkauft markieren', 'btn primary', async () => {
           if (!(await askConfirm('Als verkauft markieren? Das Teil wird privat gestellt. Es wechselt in den Kleiderschrank des Käufers, sobald er den Erhalt bestätigt.', 'Verkauft'))) return;
@@ -2014,5 +2028,5 @@ const Profile = (() => {
     return list.map((r) => urls[r.path]).filter(Boolean);
   }
 
-  return { thumbUrls, welcomePics, historyParts, legitBox, showOwnItem, refreshOwnItem, avatarFor, reportComment: (user, comment) => askReport(user, null, comment), paintOwnAvatars, getOwnBio: () => ownBio, loadPeople, openPeople, openUserChat, openBrand, leave, start, search, fetchItems, showItems, feed, feedStage, showFeed, loadInbox, leaveThread };
+  return { thumbUrls, welcomePics, historyParts, legitBox, showOwnItem, refreshOwnItem, avatarFor, reportComment: (user, comment) => askReport(user, null, comment), paintOwnAvatars, getOwnBio: () => ownBio, loadPeople, openPeople, openUserChat, openBrand, leave, start, search, fetchItems, showItems, feed, feedStage, showFeed, loadInbox, leaveThread, openThread };
 })();

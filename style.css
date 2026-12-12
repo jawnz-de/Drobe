@@ -1491,6 +1491,26 @@ button.hist-row:hover b { text-decoration: underline; }
 .push-state .btn { margin-bottom: 0; }
 /* Auszahlungen: Stripes eingebettete Bausteine direkt im Fenster */
 .push-state p:last-child { margin-bottom: 0; }
+/* Kasse (Checkout wie bei Vinted) */
+.kasse-page { max-width: 560px; margin-left: auto; margin-right: auto; padding-bottom: 120px; }
+.kasse-page .field input { width: 100%; min-width: 0; box-sizing: border-box; }
+.kasse-teil { display: flex; align-items: center; gap: 12px; padding: 12px; border-radius: var(--r-card); background: var(--gray); }
+.kasse-teil img { width: 64px; height: 64px; border-radius: 10px; object-fit: cover; background: var(--bg); flex: none; }
+.kasse-teil-text { display: flex; flex-direction: column; gap: 2px; min-width: 0; flex: 1; }
+.kasse-teil-text b { overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
+.kasse-zahlung { min-height: 60px; }
+.kasse-info-l { display: inline-flex; align-items: center; gap: 4px; }
+.kasse-summe { font-weight: 700; border-bottom: 0; }
+.kasse-summe span:first-child { color: var(--text); }
+.kasse-ja { display: flex; gap: 10px; align-items: flex-start; margin: 16px 0 8px; padding: 12px 14px; border-radius: var(--r-ctrl); background: var(--gray); font-size: 14px; line-height: 1.4; cursor: pointer; }
+.kasse-ja input { width: 20px; height: 20px; margin: 0; flex: none; accent-color: var(--red); }
+.kasse-leiste { position: sticky; bottom: 0; display: flex; align-items: center; justify-content: space-between; gap: 12px; margin-top: 8px; padding: 12px 0;
+  background: var(--bg); border-top: 1px solid var(--gray-hover); }
+.kasse-leiste-summe { display: flex; flex-direction: column; }
+.kasse-leiste-summe b { font-size: 20px; }
+.kasse-leiste .btn { min-width: 160px; }
+.kasse-sicher { text-align: center; }
+@media (max-width: 700px) { .kasse-leiste { bottom: var(--tabs-h, 64px); } }
 /* Auszahlungen als eigene Seite, am Computer schmal in der Mitte wie ein Formular */
 .payout-page { max-width: 560px; margin-left: auto; margin-right: auto; }
 .payout-titel { font-size: 24px; font-weight: 700; margin: 8px 0 16px; }
