@@ -30,15 +30,29 @@ function form(obj: Record<string, unknown>, prefix = '', out = new URLSearchPara
   return out;
 }
 
-async function stripe(path: string, body?: Record<string, unknown>, idem?: string) {
+async function stripe(path: string, body?: Record<string, unknown>, idem?: string, account?: string) {
   const headers: Record<string, string> = { authorization: 'Bearer ' + Deno.env.get('STRIPE_SECRET_KEY') };
   if (body) headers['content-type'] = 'application/x-www-form-urlencoded';
   if (idem) headers['idempotency-key'] = idem;
+  if (account) headers['stripe-account'] = account;
   const res = await fetch('https://api.stripe.com/v1/' + path, { method: body ? 'POST' : 'GET', headers, body: body ? form(body) : undefined });
   const data = await res.json();
   if (!res.ok) throw new Error((data && data.error && data.error.message) || 'Stripe ' + res.status);
   return data;
 }
+
+// Konten und Einrichtungs-Links laufen über Accounts v2 (JSON). Stripe nimmt neue Plattformen über v1 nicht mehr an.
+const V2_VERSION = '2026-11-18.endive';
+async function stripeV2(path: string, body?: Record<string, unknown>, idem?: string) {
+  const headers: Record<string, string> = { authorization: 'Bearer ' + Deno.env.get('STRIPE_SECRET_KEY'), 'stripe-version': V2_VERSION };
+  if (body) headers['content-type'] = 'application/json';
+  if (idem) headers['idempotency-key'] = idem;
+  const res = await fetch('https://api.stripe.com/v2/' + path, { method: body ? 'POST' : 'GET', headers, body: body ? JSON.stringify(body) : undefined });
+  const data = await res.json();
+  if (!res.ok) throw new Error((data && data.error && data.error.message) || 'Stripe ' + res.status);
+  return data;
+}
+const INCLUDE = ['configuration.merchant', 'requirements', 'defaults'];
 
 // Zurück in die App: auf jawnz.de, beim Testen am Computer auf die lokale Vorschau
 function baseUrl(req: Request) {
@@ -46,13 +60,17 @@ function baseUrl(req: Request) {
   return /^http:\/\/localhost(:\d+)?$/.test(o) || o === 'https://jawnz.de' ? o + '/' : 'https://jawnz.de/';
 }
 
-// Kurzer Stand für die App, gleichzeitig das, was in stripe_konto gespeichert wird
-const stand = (a: any) => ({
-  details_submitted: !!a.details_submitted,
-  charges_enabled: !!a.charges_enabled,
-  payouts_enabled: !!a.payouts_enabled,
-  faellig: ((a.requirements && a.requirements.currently_due) || []).length,
-});
+// Kurzer Stand für die App, gleichzeitig das, was in stripe_konto gespeichert wird (Account v2)
+const stand = (a: any) => {
+  const caps = (a.configuration && a.configuration.merchant && a.configuration.merchant.capabilities) || {};
+  const active = (c: any) => !!(c && c.status === 'active');
+  const offen = ((a.requirements && a.requirements.entries) || [])
+    .filter((e: any) => e.minimum_deadline && ['currently_due', 'past_due'].includes(e.minimum_deadline.status)
+      && (e.awaiting_action_from || 'user') === 'user').length;
+  const charges = active(caps.card_payments);
+  const payouts = caps.stripe_balance && caps.stripe_balance.payouts ? active(caps.stripe_balance.payouts) : charges;
+  return { details_submitted: offen === 0, charges_enabled: charges, payouts_enabled: payouts, faellig: offen };
+};
 
 Deno.serve(async (req) => {
   if (req.method === 'OPTIONS') return new Response('ok', { headers: CORS });
@@ -88,40 +106,47 @@ Deno.serve(async (req) => {
   try {
     if (action === 'status') {
       if (!accountId) return json({ konto: false });
-      return json({ konto: true, ...(await save(await stripe('accounts/' + accountId))) });
+      return json({ konto: true, ...(await save(await stripeV2('core/accounts/' + accountId + '?' + INCLUDE.map((i) => 'include=' + i).join('&')))) });
     }
 
     if (action === 'link') {
       if (!accountId) {
         const { data: prof } = await db.from('profiles').select('username').eq('user_id', user.id).maybeSingle();
-        const a = await stripe('accounts', {
-          country: 'DE',
-          email: user.email,
-          business_type: 'individual',
-          controller: {
-            fees: { payer: 'account' },
-            losses: { payments: 'stripe' },
-            requirement_collection: 'stripe',
-            stripe_dashboard: { type: 'express' },
+        const a = await stripeV2('core/accounts', {
+          contact_email: user.email,
+          display_name: prof && prof.username ? prof.username : undefined,
+          dashboard: 'express',
+          identity: { country: 'de', entity_type: 'individual' },
+          defaults: {
+            currency: 'eur',
+            locales: ['de-DE'],
+            responsibilities: { fees_collector: 'stripe', losses_collector: 'stripe' },
+            profile: {
+              business_url: prof && prof.username ? 'https://jawnz.de/#/u/' + encodeURIComponent(prof.username) : 'https://jawnz.de/',
+              product_description: 'Privatverkauf gebrauchter Kleidung über JAWNZ',
+            },
           },
-          capabilities: { card_payments: { requested: true }, transfers: { requested: true } },
-          business_profile: {
-            mcc: '5931', // Gebrauchtwaren
-            product_description: 'Privatverkauf gebrauchter Kleidung über JAWNZ',
-            url: prof && prof.username ? 'https://jawnz.de/#/u/' + encodeURIComponent(prof.username) : 'https://jawnz.de/',
-          },
-          settings: { payouts: { schedule: { interval: 'manual' } } },
+          configuration: { merchant: { mcc: '5931', capabilities: { card_payments: { requested: true } } } }, // 5931: Gebrauchtwaren
           metadata: { jawnz_user: user.id },
-        }, `jawnz-konto-${user.id}-${livemode ? 'live' : 'test'}`);
+          include: INCLUDE,
+        }, `jawnz-konto-v2-${user.id}-${livemode ? 'live' : 'test'}`);
         await save(a);
         accountId = a.id;
       }
+      // Auszahlungen auf „manuell“: JAWNZ gibt das Geld erst nach Zustellung + 2 Tagen frei.
+      // Bei jedem Einrichtungs-Link nochmal gesetzt, damit es auch nach einem abgebrochenen ersten Versuch sicher stimmt.
+      await stripe('balance_settings', { payments: { payouts: { schedule: { interval: 'manual' } } } }, undefined, accountId!);
       const base = baseUrl(req);
-      const l = await stripe('account_links', {
+      const l = await stripeV2('core/account_links', {
         account: accountId,
-        type: 'account_onboarding',
-        refresh_url: base + '?auszahlung=neu',
-        return_url: base + '?auszahlung=zurueck',
+        use_case: {
+          type: 'account_onboarding',
+          account_onboarding: {
+            configurations: ['merchant'],
+            refresh_url: base + '?auszahlung=neu',
+            return_url: base + '?auszahlung=zurueck',
+          },
+        },
       });
       return json({ url: l.url });
     }
