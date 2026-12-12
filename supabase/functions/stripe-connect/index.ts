@@ -58,7 +58,10 @@ async function stripeV2(path: string, body?: Record<string, unknown>, idem?: str
   if (!res.ok) throw new Error((data && data.error && data.error.message) || 'Stripe ' + res.status);
   return data;
 }
-const INCLUDE = ['configuration.merchant', 'requirements', 'defaults'];
+const INCLUDE = ['configuration.merchant', 'configuration.recipient', 'requirements', 'defaults'];
+// Damit die Zahlung des Käufers an den Verkäufer weitergeleitet werden kann (Destination Charge), braucht das Konto „transfers“
+const EMPFAENGER = { capabilities: { stripe_balance: { stripe_transfers: { requested: true } } } };
+const empfaengt = (a: any) => a?.configuration?.recipient?.capabilities?.stripe_balance?.stripe_transfers;
 
 // Angaben aus dem JAWNZ-Formular prüfen und in Stripes Form bringen. Unvollständiges wird abgelehnt statt halb übernommen.
 type Angaben = { vorname: string; nachname: string; geburtsdatum: string; strasse: string; plz: string; ort: string; telefon: string };
@@ -90,7 +93,8 @@ const stand = (a: any) => {
   const offen = ((a.requirements && a.requirements.entries) || [])
     .filter((e: any) => e.minimum_deadline && ['currently_due', 'past_due'].includes(e.minimum_deadline.status)
       && (e.awaiting_action_from || 'user') === 'user').length;
-  const charges = active(caps.card_payments);
+  // Bezahlen geht erst, wenn Karten angenommen UND Geld an das Konto weitergeleitet werden kann
+  const charges = active(caps.card_payments) && active(empfaengt(a));
   const payouts = caps.stripe_balance && caps.stripe_balance.payouts ? active(caps.stripe_balance.payouts) : charges;
   return { details_submitted: offen === 0, charges_enabled: charges, payouts_enabled: payouts, faellig: offen };
 };
@@ -136,6 +140,12 @@ Deno.serve(async (req) => {
     return s;
   };
 
+  // Konten, die vor der Weiterleitung angelegt wurden, bekommen sie nachträglich
+  const nachruesten = async (a: any) => {
+    if (empfaengt(a)) return a;
+    return await stripeV2('core/accounts/' + a.id, { configuration: { recipient: EMPFAENGER }, include: INCLUDE });
+  };
+
   try {
     if (action === 'status') {
       if (!accountId) return json({ konto: false, guthaben: { verfuegbar: 0, ausstehend: 0 } });
@@ -145,6 +155,8 @@ Deno.serve(async (req) => {
         // Für die kurze Übersicht in der App: nur Bankname und letzte 4 Ziffern. Klappt das nicht, fehlt die Zeile einfach.
         stripe('accounts/' + accountId + '/external_accounts?object=bank_account&limit=1').catch(() => null),
       ]);
+      // Klappt das Nachrüsten nicht, bleibt die Seite trotzdem benutzbar (Bezahlen dann gesperrt)
+      const konto = await nachruesten(a).catch((e) => { console.log('stripe-connect nachruesten', (e as Error).message); return a; });
       const ind = (a.identity && a.identity.individual) || {};
       const b = bank && bank.data && bank.data[0];
       const angaben = {
@@ -153,7 +165,7 @@ Deno.serve(async (req) => {
       };
       // „Verfügbar“ ist Stripes Guthaben ohne die noch nicht freigegebenen Käufe, der Rest zählt als ausstehend
       const verfuegbar = Math.max(0, eur(bal.available) - (await gesperrt()));
-      return json({ konto: true, ...(await save(a)), guthaben: { verfuegbar, ausstehend: Math.max(0, eur(bal.available) + eur(bal.pending) - verfuegbar) }, angaben });
+      return json({ konto: true, ...(await save(konto)), guthaben: { verfuegbar, ausstehend: Math.max(0, eur(bal.available) + eur(bal.pending) - verfuegbar) }, angaben });
     }
 
     if (action === 'auszahlen') {
@@ -205,7 +217,7 @@ Deno.serve(async (req) => {
               product_description: 'Privatverkauf gebrauchter Kleidung über JAWNZ',
             },
           },
-          configuration: { merchant: {
+          configuration: { recipient: EMPFAENGER, merchant: {
             mcc: '5931', // Gebrauchtwaren
             capabilities: { card_payments: { requested: true } },
             // Privatverkäufer haben keine Support-Hotline: die eigene Handynummer reicht, damit Stripe nicht extra danach fragt
