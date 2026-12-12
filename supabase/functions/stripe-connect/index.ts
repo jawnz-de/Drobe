@@ -2,12 +2,12 @@
 // Die App ruft die Funktion mit dem Anmelde-Token des Nutzers auf und schickt { action }. Verify JWT ist aus, die Funktion prüft das Token selbst:
 //   status  : Stand des Stripe-Kontos frisch von Stripe holen und in stripe_konto speichern
 //   session : Konto anlegen, falls es noch keins gibt, und eine Account Session für die eingebetteten Stripe-Bausteine liefern
-//             (Einrichtung, Auszahlungen, Kontoangaben, Hinweise). Niemand wird zu Stripe weitergeleitet.
+//             (Einrichtung, Kontoangaben samt IBAN ändern, Hinweise). Niemand wird zu Stripe weitergeleitet.
 //
 // Aufbau, so wie mit Finn entschieden (Gedächtnis „Bezahlen mit Stripe“):
 //   Express-Konto über Accounts v2, Stripe nimmt seine Gebühr pro Verkauf beim Verkäufer (fees_collector = stripe, keine Monatsgebühr),
 //   Stripe trägt Verluste (losses_collector = stripe), Auszahlungen stehen auf „manuell“: JAWNZ gibt das Geld erst nach Zustellung + 2 Tagen frei.
-//   Deshalb darf der Verkäufer in den Bausteinen weder selbst auszahlen noch den Auszahlungsrhythmus ändern.
+//   Guthaben und Auszahlen baut JAWNZ selbst (Etappe 2): ausgezahlt wird höchstens, was JAWNZ freigegeben hat.
 //
 // Geheimnisse (Edge Functions → Secrets): STRIPE_SECRET_KEY und STRIPE_PUBLISHABLE_KEY (pk_…, gehört zum selben Modus).
 // Ein Live-Schlüssel (sk_live_…) wird nur benutzt, wenn zusätzlich STRIPE_LIVE=ja gesetzt ist. So kann niemand aus Versehen mit echtem Geld starten.
@@ -140,8 +140,7 @@ Deno.serve(async (req) => {
           account_onboarding: { enabled: true, features: iban },
           account_management: { enabled: true, features: iban },
           notification_banner: { enabled: true, features: iban },
-          // Guthaben und Auszahlungen ansehen, Bankkonto ändern; selbst auszahlen oder den Rhythmus ändern geht nicht
-          payouts: { enabled: true, features: { ...iban, standard_payouts: false, instant_payouts: false, edit_payout_schedule: false } },
+          // Guthaben und Auszahlen zeigt JAWNZ selbst (wie Vinted, Etappe 2); Stripes payouts-Baustein bleibt deshalb aus
         },
       });
       return json({ client_secret: s.client_secret, publishable_key: pk });

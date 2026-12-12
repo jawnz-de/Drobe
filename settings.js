@@ -371,8 +371,8 @@ const Push = (() => {
 
 /* ---------- Auszahlungen (Bezahlen mit Stripe, Etappe 1) ----------
    Alles bleibt in der App: Stripes eingebettete Bausteine (Connect embedded components) erscheinen direkt in diesem Fenster.
-   Noch nicht fertig eingerichtet → Einrichtung (Name, Geburtsdatum, Adresse, IBAN). Fertig → Hinweise, Guthaben und Auszahlungen,
-   Kontoangaben (z. B. IBAN ändern). Die Edge Function stripe-connect legt das Konto an und liefert die Sitzung dafür.
+   Noch nicht fertig eingerichtet → Einrichtung (Name, Geburtsdatum, Adresse, IBAN). Fertig → Hinweise und Kontoangaben
+   (z. B. IBAN ändern). Guthaben und Auszahlen werden eine eigene JAWNZ-Seite wie bei Vinted (Etappe 2). Die Edge Function stripe-connect legt das Konto an und liefert die Sitzung dafür.
    Solange Bezahlen getestet wird, sieht den Bereich nur, wem die Datenbank ihn freigibt (stripe_konto_status → sichtbar). */
 const Payout = (() => {
   const SRC = 'https://connect-js.stripe.com/v1.0/connect.js';
@@ -441,7 +441,8 @@ const Payout = (() => {
       } else {
         const banner = c.create('notification-banner');
         const head = (t) => { const h = document.createElement('h3'); h.className = 'payout-head'; h.textContent = t; return h; };
-        box.append(banner, head('Guthaben und Auszahlungen'), c.create('payouts'), head('Deine Angaben'), c.create('account-management'));
+        // Guthaben und Auszahlen kommen als eigene JAWNZ-Seite (Etappe 2); hier nur Hinweise und Angaben samt IBAN
+        box.append(banner, head('Deine Angaben und Bankkonto'), c.create('account-management'));
       }
       mounted = want;
     } catch (e) {
