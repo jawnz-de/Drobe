@@ -1,5 +1,5 @@
 // Bezahlen mit Stripe, Etappe 1 (Migration 0082): Verkäufer richten ihre Auszahlungen ein.
-// Die App ruft die Funktion mit dem Anmelde-Token des Nutzers auf (Verify JWT bleibt an) und schickt { action }:
+// Die App ruft die Funktion mit dem Anmelde-Token des Nutzers auf und schickt { action }. Verify JWT ist aus, die Funktion prüft das Token selbst:
 //   status    : Stand des Stripe-Kontos frisch von Stripe holen und in stripe_konto speichern
 //   link      : Konto anlegen, falls es noch keins gibt, und den Link zur Einrichtung bei Stripe liefern
 //   dashboard : Link zur Stripe-Übersicht (Express) für fertig eingerichtete Konten
@@ -62,20 +62,19 @@ Deno.serve(async (req) => {
   const livemode = /^(sk|rk)_live_/.test(key);
   if (livemode && Deno.env.get('STRIPE_LIVE') !== 'ja') return json({ error: 'Echtgeld ist noch nicht freigegeben' }, 403);
 
-  // Wer ruft an? Mit dem Token des Nutzers fragen, so gelten dieselben Regeln wie in der App
-  const auth = req.headers.get('authorization') || '';
-  const asUser = createClient(Deno.env.get('SUPABASE_URL')!, Deno.env.get('SUPABASE_ANON_KEY')!, { global: { headers: { authorization: auth } } });
-  const { data: who } = await asUser.auth.getUser(auth.replace(/^Bearer\s+/i, ''));
+  // Wer ruft an? Das Anmelde-Token prüft der Auth-Dienst. Verify JWT ist abgeschaltet, die Prüfung passiert hier.
+  const db = createClient(Deno.env.get('SUPABASE_URL')!, Deno.env.get('SUPABASE_SERVICE_ROLE_KEY')!);
+  const token = (req.headers.get('authorization') || '').replace(/^Bearer\s+/i, '');
+  const { data: who } = token ? await db.auth.getUser(token) : { data: null };
   const user = who && who.user;
   if (!user) return json({ error: 'Nicht angemeldet' }, 401);
-  const { data: st, error: e0 } = await asUser.rpc('stripe_konto_status');
-  if (e0) return json({ error: e0.message }, 500);
-  if (!st || !st.sichtbar) return json({ error: 'Noch nicht freigeschaltet' }, 403);
+  // Wie stripe_konto_status → sichtbar (Migration 0082): solange Bezahlen getestet wird, nur Admins
+  const { data: admin } = await db.from('user_role').select('user_id').eq('user_id', user.id).eq('role', 'admin').maybeSingle();
+  if (!admin) return json({ error: 'Noch nicht freigeschaltet' }, 403);
 
   let action = 'status';
   try { action = String((await req.json()).action || 'status'); } catch (_e) { /* ohne Inhalt: Stand */ }
 
-  const db = createClient(Deno.env.get('SUPABASE_URL')!, Deno.env.get('SUPABASE_SERVICE_ROLE_KEY')!);
   const { data: row } = await db.from('stripe_konto').select('account_id, livemode').eq('user_id', user.id).maybeSingle();
   // Ein Testkonto passt nicht zu einem Live-Schlüssel (und umgekehrt): dann wird es wie „kein Konto“ behandelt
   let accountId: string | null = row && row.livemode === livemode ? row.account_id : null;
