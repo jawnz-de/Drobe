@@ -662,23 +662,30 @@
   // Archiv: entschiedene Käufe (mit Problem oder 14-Tage-Meldung) und erledigte Meldungen (Migration 0092)
   async function archiv(kaeufe, fotos, refresh) {
     const box = section('Archiv', 'Bearbeitete Fälle, die neuesten zuerst.');
-    const faelle = kaeufe.filter((k) => (k.problem_at || k.support_at) && (k.status === 'freigegeben' || (k.status === 'erstattet' && k.refunded_at)))
+    const handel = kaeufe.filter((k) => (k.problem_at || k.support_at) && (k.status === 'freigegeben' || (k.status === 'erstattet' && k.refunded_at)))
       .map((k) => ({ am: k.refunded_at || k.released_at, karte: () => kaufCard(k, refresh, fotos) }));
+    const gemeldet = [];
     const { data, error } = await sb.rpc('admin_reports_archiv');
     if (error) box.append(el('p', 'err', 'Die erledigten Meldungen konnten nicht geladen werden. Ist Migration 0092 ausgeführt?'));
-    // Meldungen zu einem Kauf stehen schon als Kauf oben, nicht doppelt
+    // Meldungen zu einem Kauf gehören zu „Käufe & Verkäufe“; steht der Kauf dort schon, nicht doppelt
     const da = new Set(kaeufe.map((k) => k.id));
     for (const r of data || []) {
       const kauf = (/\(Kauf ([0-9a-f-]{36})\)$/.exec(r.note || '') || [])[1];
-      if (!kauf || !da.has(kauf)) faelle.push({ am: r.resolved_at, karte: () => erledigtCard(r) });
+      if (!kauf) gemeldet.push({ am: r.resolved_at, karte: () => erledigtCard(r) });
+      else if (!da.has(kauf)) handel.push({ am: r.resolved_at, karte: () => erledigtCard(r) });
     }
-    if (!faelle.length) box.append(el('p', 'muted', 'Noch nichts erledigt.'));
-    for (const f of faelle.sort((a, b) => new Date(b.am) - new Date(a.am))) {
-      const c = f.karte();
-      c.prepend(el('div', 'muted small', 'Erledigt am ' + fmt(f.am)));
-      box.append(c);
-    }
-    return ['Archiv', box, faelle.length];
+    const liste = (faelle) => {
+      const teil = el('div');
+      if (!faelle.length) teil.append(el('p', 'muted', 'Noch nichts erledigt.'));
+      for (const f of faelle.sort((x, y) => new Date(y.am) - new Date(x.am))) {
+        const c = f.karte();
+        c.prepend(el('div', 'muted small', 'Erledigt am ' + fmt(f.am)));
+        teil.append(c);
+      }
+      return teil;
+    };
+    segmented(box, 'archiv', [['Meldungen', liste(gemeldet), gemeldet.length], ['Käufe & Verkäufe', liste(handel), handel.length]]);
+    return ['Archiv', box, gemeldet.length + handel.length];
   }
   function erledigtCard(r) {
     const card = el('div', 'card');
