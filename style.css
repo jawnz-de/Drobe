@@ -1511,6 +1511,14 @@ button.hist-row:hover b { text-decoration: underline; }
 .payout-offen span:last-child { font-weight: 600; font-variant-numeric: tabular-nums; }
 .payout-saldo p { margin: 4px 0 0; }
 .payout-saldo .payout-knopf { margin-top: 16px; }
+.payout-offen { align-items: center; }
+.payout-offen-l { display: inline-flex; align-items: center; gap: 4px; }
+.payout-info { display: inline-grid; place-items: center; width: 32px; height: 32px; margin: -6px 0; padding: 0; border: 0; border-radius: 50%; background: none; color: var(--muted); cursor: pointer; }
+.payout-info:hover { color: var(--text); }
+#festDialog h2 { margin: 0 0 8px; }
+#festDialog .fest-liste { padding-left: 20px; margin: 8px 0 12px; }
+#festDialog .fest-liste li { margin-bottom: 8px; line-height: 1.45; }
+#festDialog .btn { margin-top: 8px; }
 #auszahlenDialog h2 { margin: 0 0 8px; }
 #auszahlenDialog .az-feld { margin-top: 16px; }
 #auszahlenDialog .az-feld input { font-size: 20px; font-weight: 600; }

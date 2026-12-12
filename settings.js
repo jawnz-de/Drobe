@@ -475,6 +475,8 @@ const Payout = (() => {
     }
   }
   $('poAuszahlen').addEventListener('click', auszahlenOeffnen);
+  $('poInfo').addEventListener('click', () => $('festDialog').showModal());
+  $('festOk').addEventListener('click', () => $('festDialog').close());
   $('azSenden').addEventListener('click', auszahlenSenden);
   $('azBetrag').addEventListener('keydown', (e) => { if (e.key === 'Enter') { e.preventDefault(); auszahlenSenden(); } });
   // Kurze JAWNZ-Übersicht statt Stripes Abschnitten (Name, Bank mit den letzten 4 Ziffern)
