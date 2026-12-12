@@ -639,7 +639,7 @@
       const kaufId = (r) => (/\(Kauf ([0-9a-f-]{36})\)$/.exec(r.note || '') || [])[1];
       const inhalte = data.filter((r) => !kaufId(r)), konflikte = data.filter(kaufId);
       let kaeufe = [], fotos = {};
-      if (konflikte.length && role === 'admin') {
+      if (role === 'admin') {
         const k = await sb.rpc('admin_kaeufe');
         kaeufe = k.data || [];
         fotos = await problemFotos(kaeufe);
@@ -654,8 +654,39 @@
         const k = kaeufe.find((x) => x.id === kaufId(r));
         s2.append(k && ['bezahlt', 'versendet', 'zugestellt'].includes(k.status) ? kaufCard(k, refresh, fotos) : reportCard(r));
       }
-      segmented(box, 'reports', [['Gemeldet', s1, inhalte.length], ['Käufe & Verkäufe', s2, konflikte.length]]);
+      const teile = [['Gemeldet', s1, inhalte.length], ['Käufe & Verkäufe', s2, konflikte.length]];
+      if (role === 'admin') teile.push(await archiv(kaeufe, fotos, refresh));
+      segmented(box, 'reports', teile);
     } catch (e) { console.error(e); failed(box, 'Die Meldungen konnten nicht geladen werden.', loadReports); }
+  }
+  // Archiv: entschiedene Käufe (mit Problem oder 14-Tage-Meldung) und erledigte Meldungen (Migration 0092)
+  async function archiv(kaeufe, fotos, refresh) {
+    const box = section('Archiv', 'Bearbeitete Fälle, die neuesten zuerst.');
+    const faelle = kaeufe.filter((k) => (k.problem_at || k.support_at) && (k.status === 'freigegeben' || (k.status === 'erstattet' && k.refunded_at)))
+      .map((k) => ({ am: k.refunded_at || k.released_at, karte: () => kaufCard(k, refresh, fotos) }));
+    const { data, error } = await sb.rpc('admin_reports_archiv');
+    if (error) box.append(el('p', 'err', 'Die erledigten Meldungen konnten nicht geladen werden. Ist Migration 0092 ausgeführt?'));
+    // Meldungen zu einem Kauf stehen schon als Kauf oben, nicht doppelt
+    const da = new Set(kaeufe.map((k) => k.id));
+    for (const r of data || []) {
+      const kauf = (/\(Kauf ([0-9a-f-]{36})\)$/.exec(r.note || '') || [])[1];
+      if (!kauf || !da.has(kauf)) faelle.push({ am: r.resolved_at, karte: () => erledigtCard(r) });
+    }
+    if (!faelle.length) box.append(el('p', 'muted', 'Noch nichts erledigt.'));
+    for (const f of faelle.sort((a, b) => new Date(b.am) - new Date(a.am))) {
+      const c = f.karte();
+      c.prepend(el('div', 'muted small', 'Erledigt am ' + fmt(f.am)));
+      box.append(c);
+    }
+    return ['Archiv', box, faelle.length];
+  }
+  function erledigtCard(r) {
+    const card = el('div', 'card');
+    const head = el('div', 'rep-head');
+    head.append(el('span', 'reason', REASONS[r.reason] || r.reason), userBtn(r.target), el('span', 'tag', r.outcome === 'dismissed' ? 'abgelehnt' : 'erledigt'));
+    card.append(head, el('div', 'muted small', 'Gemeldet von ' + (r.reporter || '?') + ' am ' + fmt(r.created_at)));
+    if (r.note) card.append(el('div', 'note', r.note));
+    return card;
   }
   function reportCard(r) {
     const card = el('div', 'card');
