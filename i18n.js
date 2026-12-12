@@ -187,7 +187,8 @@ const I18N = {
     // Auszahlungen (Stripe)
     'Fotos (optional, bis zu 3)': 'Photos (optional, up to 3)',
     'Höchstens 3 Fotos.': '3 photos at most.',
-    'Problem gemeldet. Ein Foto fehlt, bitte schick es im Chat nach.': 'Problem reported. A photo is missing, please send it in the chat.',
+    'Problem gemeldet, aber ein Foto konnte nicht hochgeladen werden.': 'Problem reported, but a photo could not be uploaded.',
+    'Die Fotos sieht nur das JAWNZ-Team.': 'Only the JAWNZ team can see the photos.',
     'Das JAWNZ-Team hat dem Käufer das Geld zurückgegeben.': 'The JAWNZ team has refunded the buyer.',
     'Du bekommst dein Geld zurück. Je nach Bank dauert das ein paar Tage.': 'You are getting your money back. Depending on your bank this takes a few days.',
     'Problem melden': 'Report a problem',

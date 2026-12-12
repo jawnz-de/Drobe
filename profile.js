@@ -1365,7 +1365,7 @@ const Profile = (() => {
       // Problem melden: nur der Käufer, nur mit Käuferschutz, solange das Geld nicht freigegeben ist (Migration 0088)
       if (o.buyer && k.schutz && offen && !k.problem_at) {
         const b = el('button', 'btn', 'Problem melden'); b.type = 'button';
-        b.onclick = () => askProblem(o.id);
+        b.onclick = () => askProblem(o.id, k);
         const row = el('div', 'offer-actions'); row.append(b); box.append(row);
       }
       if (o.seller && (k.status === 'bezahlt' || k.status === 'versendet')) {
@@ -1410,10 +1410,10 @@ const Profile = (() => {
     }
     $('shipSend').disabled = false;
   }
-  let problemOffer = null, problemThread = null;
-  function askProblem(offerId) {
+  let problemOffer = null, problemKauf = null;
+  function askProblem(offerId, k) {
     problemOffer = offerId;
-    problemThread = thread && thread.id;
+    problemKauf = k.id;
     $('probPhotos').value = '';
     $('probReason').value = '';
     $('probText').value = '';
@@ -1432,20 +1432,20 @@ const Profile = (() => {
     try {
       const { error } = await sb.rpc('kauf_problem_melden', { p_offer: problemOffer, p_grund: grund, p_text: $('probText').value });
       if (error) throw error;
-      // Erst ist das Geld angehalten, dann kommen die Fotos als normale Nachrichten in den Chat
+      // Erst ist das Geld angehalten, dann die Fotos: eigener Speicher, den nur das JAWNZ-Team liest (nicht der Chat)
       let fehlt = false;
       for (const file of fotos) {
         try {
           const blob = await shrinkPhoto(file);
-          const path = problemThread + '/' + (crypto.randomUUID ? crypto.randomUUID() : Date.now() + '-' + Math.random().toString(36).slice(2)) + '.jpg';
-          const up = await sb.storage.from('chat').upload(path, blob, { contentType: 'image/jpeg' });
+          const path = problemKauf + '/' + (crypto.randomUUID ? crypto.randomUUID() : Date.now() + '-' + Math.random().toString(36).slice(2)) + '.jpg';
+          const up = await sb.storage.from('problem').upload(path, blob, { contentType: 'image/jpeg' });
           if (up.error) throw up.error;
-          const r = await sb.rpc('send_reply', { p_interest: problemThread, p_body: '', p_image: path });
+          const r = await sb.rpc('kauf_problem_foto', { p_offer: problemOffer, p_path: path });
           if (r.error) throw r.error;
         } catch (x) { console.error(x); fehlt = true; }
       }
       $('problemDialog').close();
-      toast(fehlt ? 'Problem gemeldet. Ein Foto fehlt, bitte schick es im Chat nach.' : 'Problem gemeldet');
+      toast(fehlt ? 'Problem gemeldet, aber ein Foto konnte nicht hochgeladen werden.' : 'Problem gemeldet');
       refreshThread(true);
     } catch (e) {
       console.error(e);

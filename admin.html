@@ -161,6 +161,8 @@
   .chat .msg.me { align-self: flex-end; }
   .chat .msg small { margin: 0; font-size: 12px; }
   .chat .msg.system { align-self: center; max-width: 88%; background: transparent; border: 1px dashed var(--line); color: var(--muted); text-align: center; align-items: center; }
+  .problemfotos { display: flex; flex-wrap: wrap; gap: 8px; margin: 10px 0; }
+  .problemfotos img { display: block; width: 96px; height: 96px; object-fit: cover; border-radius: 10px; }
   .chat .msg img { display: block; width: 100%; max-width: 240px; max-height: 280px; object-fit: cover; border-radius: 12px; }
   .chat .msg.system b { font-size: 11px; letter-spacing: .04em; text-transform: uppercase; opacity: .7; }
   .counter { text-align: right; font-size: 12px; color: var(--muted); margin-top: 2px; }
@@ -976,7 +978,7 @@
     toast('Das hat nicht geklappt: ' + text, true);
     return false;
   }
-  function kaufCard(k, refresh) {
+  function kaufCard(k, refresh, fotos) {
     const card = el('div', 'card');
     const offen = ['bezahlt', 'versendet', 'zugestellt'].includes(k.status);
     const haengt = k.status === 'erstattet' && !k.refunded_at;
@@ -987,6 +989,13 @@
     if (k.test) h.append(el('span', 'tag', 'Test'));
     card.append(h);
     if (k.problem_at) card.append(el('div', 'note', (PROBLEM[k.problem_grund] || k.problem_grund) + (k.problem_text ? ': ' + k.problem_text : '')));
+    // Fotos aus „Problem melden“: nur hier zu sehen, nicht im Chat
+    const bilder = (k.problem_fotos || []).filter((p) => fotos[p]);
+    if (bilder.length) {
+      const reihe = el('div', 'problemfotos');
+      for (const p of bilder) { const a = el('a'); a.href = fotos[p]; a.target = '_blank'; a.rel = 'noopener'; const im = el('img'); im.alt = 'Foto zum Problem'; im.src = fotos[p]; a.append(im); reihe.append(a); }
+      card.append(reihe);
+    }
     const facts = el('div', 'facts');
     facts.append(factUser('Käufer', k.buyer), factUser('Verkäufer', k.seller), fact('Verkäufer bekommt', money((k.price + k.shipping) / 100)),
       fact('Käuferschutz', k.schutz ? 'ja' : 'nein'), fact('Bezahlt', k.paid_at ? day(k.paid_at) : '–'), fact('Verschickt', k.shipped_at ? day(k.shipped_at) : '–'),
@@ -1015,12 +1024,17 @@
       const [orders, transfers, listings] = await Promise.all([sb.rpc('admin_orders'), sb.rpc('admin_open_transfers'), sb.rpc('admin_listings', { p_status: listingFilter || null })]);
       for (const r of [orders, transfers, listings]) if (r.error) throw r.error;
       const kaeufe = await sb.rpc('admin_kaeufe');
+      const pfade = (kaeufe.data || []).flatMap((k) => k.problem_fotos || []), fotos = {};
+      if (pfade.length) {
+        const r = await sb.storage.from('problem').createSignedUrls(pfade, 3600);
+        for (const x of r.data || []) if (x.signedUrl) fotos[x.path] = x.signedUrl;
+      }
       box.replaceChildren();
       const refresh = () => { loadSales(); loadOverview(); };
       const s0 = section('In der App bezahlt', 'Gemeldete und überfällige Käufe stehen oben.');
       if (kaeufe.error) s0.append(el('p', 'err', 'Die Käufe konnten nicht geladen werden. Ist Migration 0089 ausgeführt?'));
       else if (!kaeufe.data.length) s0.append(el('p', 'muted', 'Keine.'));
-      else for (const k of kaeufe.data) s0.append(kaufCard(k, refresh));
+      else for (const k of kaeufe.data) s0.append(kaufCard(k, refresh, fotos));
       const zuTun = (kaeufe.data || []).filter((k) => (k.problem_at || k.support_at) && ['bezahlt', 'versendet', 'zugestellt'].includes(k.status)).length;
       const stuck = orders.data.filter((o) => o.stuck_days != null && o.stuck_days >= 7);
       const s1 = section('Hängende Bestellungen', 'Verkauft, aber der Käufer hat den Erhalt seit mindestens 7 Tagen nicht bestätigt.');
