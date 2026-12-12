@@ -1494,6 +1494,16 @@ button.hist-row:hover b { text-decoration: underline; }
 .payout-stripe { margin-bottom: 16px; }
 .payout-stripe:empty { display: none; }
 .payout-head { font-size: 16px; font-weight: 600; margin: 24px 0 8px; }
+.payout-form { margin-bottom: 16px; }
+.payout-form[hidden] { display: none; }
+.payout-form > .payout-head:first-child { margin-top: 8px; }
+.payout-plz { grid-template-columns: 2fr 3fr; }
+.payout-form .btn { margin-top: 8px; }
+/* Datum und Telefon sehen aus wie die übrigen Felder */
+.payout-form input[type=date], .payout-form input[type=tel] { width: 100%; box-sizing: border-box; min-height: var(--h-ctrl); padding: 0 16px; border: 0; border-radius: var(--r-ctrl);
+  background-color: var(--gray); color: var(--text); font: inherit; font-size: 16px; -webkit-appearance: none; appearance: none; }
+.payout-form input[type=date]:focus, .payout-form input[type=tel]:focus { outline: 0; box-shadow: 0 0 0 2px #0074e8; }
+.payout-form .pw-msg:empty { display: none; }
 .payout-stripe > .payout-head:first-of-type { margin-top: 16px; }
 /* Am Computer: Auszahlungen als breites Fenster in der Mitte statt schmaler Klappe, damit Stripes Schritte übersichtlich bleiben */
 @media (min-width: 701px) {

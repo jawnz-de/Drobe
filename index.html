@@ -807,6 +807,23 @@ try { var t = localStorage.getItem('jawnz-theme'); if (t === 'light' || t === 'd
         <p id="payoutText">Wird geladen …</p>
       </div>
       <!-- Stripe-Bausteine (Connect embedded components) werden hier eingesetzt, alles bleibt in der App -->
+      <div class="payout-form" id="payoutForm" hidden>
+        <h3 class="payout-head">Deine Angaben</h3>
+        <div class="row2">
+          <label class="field">Vorname<input type="text" id="poVorname" autocomplete="given-name" maxlength="100"></label>
+          <label class="field">Nachname<input type="text" id="poNachname" autocomplete="family-name" maxlength="100"></label>
+        </div>
+        <label class="field">Geburtsdatum<input type="date" id="poGeburt" autocomplete="bday" min="1900-01-01"></label>
+        <label class="field">Straße und Hausnummer<input type="text" id="poStrasse" autocomplete="address-line1" maxlength="200"></label>
+        <div class="row2 payout-plz">
+          <label class="field">PLZ<input type="text" id="poPlz" autocomplete="postal-code" inputmode="numeric" maxlength="5" pattern="[0-9]{5}"></label>
+          <label class="field">Ort<input type="text" id="poOrt" autocomplete="address-level2" maxlength="100"></label>
+        </div>
+        <label class="field">Handynummer<input type="tel" id="poTelefon" autocomplete="tel" inputmode="tel" maxlength="30" placeholder="0151 23456789"></label>
+        <p class="muted small">Diese Angaben schreibt das Gesetz vor, damit du Geld bekommen kannst. Sie gehen verschlüsselt an unseren Zahlungspartner Stripe. Auf JAWNZ sieht sie niemand.</p>
+        <p class="pw-msg" id="poMsg" role="status"></p>
+        <button class="btn primary full" type="button" id="poWeiter">Weiter</button>
+      </div>
       <div class="payout-stripe" id="payoutStripe"></div>
       <p class="muted small" id="payoutInfo">Wenn du etwas verkaufst, bezahlt der Käufer sicher über Stripe. Dein Geld kommt auf dein Bankkonto, sobald das Paket zugestellt ist und der Käufer 2 Tage Zeit zum Prüfen hatte. Verkaufen kostet dich nichts.</p>
       <p class="pw-msg" id="payoutMsg" role="status"></p>

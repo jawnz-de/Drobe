@@ -3,6 +3,8 @@
 //   status  : Stand des Stripe-Kontos frisch von Stripe holen und in stripe_konto speichern
 //   session : Konto anlegen, falls es noch keins gibt, und eine Account Session für die eingebetteten Stripe-Bausteine liefern
 //             (Einrichtung, Kontoangaben samt IBAN ändern, Hinweise). Niemand wird zu Stripe weitergeleitet.
+//             Beim ersten Mal schickt die App { angaben } aus dem eigenen JAWNZ-Formular (Name, Geburtsdatum, Adresse, Handynummer).
+//             Damit wird das Konto vorausgefüllt, und Stripe fragt danach nur noch, was fehlt (IBAN, Zustimmung, falls nötig Ausweis).
 //
 // Aufbau, so wie mit Finn entschieden (Gedächtnis „Bezahlen mit Stripe“):
 //   Express-Konto über Accounts v2, Stripe nimmt seine Gebühr pro Verkauf beim Verkäufer (fees_collector = stripe, keine Monatsgebühr),
@@ -55,6 +57,29 @@ async function stripeV2(path: string, body?: Record<string, unknown>, idem?: str
 }
 const INCLUDE = ['configuration.merchant', 'requirements', 'defaults'];
 
+// Angaben aus dem JAWNZ-Formular prüfen und in Stripes Form bringen. Unvollständiges wird abgelehnt statt halb übernommen.
+type Angaben = { vorname: string; nachname: string; geburtsdatum: string; strasse: string; plz: string; ort: string; telefon: string };
+function angabenPruefen(raw: any): Angaben | string {
+  if (!raw || typeof raw !== 'object') return 'Angaben fehlen';
+  const t = (k: string, max = 100) => String(raw[k] ?? '').trim().replace(/\s+/g, ' ').slice(0, max);
+  const a = { vorname: t('vorname'), nachname: t('nachname'), geburtsdatum: t('geburtsdatum', 10), strasse: t('strasse', 200), plz: t('plz', 5), ort: t('ort'), telefon: t('telefon', 30) };
+  if (!a.vorname || !a.nachname) return 'Name fehlt';
+  const m = /^(\d{4})-(\d{2})-(\d{2})$/.exec(a.geburtsdatum);
+  const d = m ? new Date(Date.UTC(+m[1], +m[2] - 1, +m[3])) : null;
+  if (!m || !d || d.getUTCDate() !== +m[3] || d > new Date() || +m[1] < new Date().getUTCFullYear() - 120) return 'Geburtsdatum stimmt nicht';
+  if (!a.strasse || !a.ort || !/^\d{5}$/.test(a.plz)) return 'Adresse unvollständig';
+  a.telefon = telefonE164(a.telefon);
+  if (!/^\+\d{8,15}$/.test(a.telefon)) return 'Handynummer stimmt nicht';
+  return a;
+}
+// 0151 2345678 → +491512345678, 0049… → +49…, +49 (0) 151 … → +49151…
+function telefonE164(t: string) {
+  let n = t.replace(/[\s\-\/().]/g, '');
+  if (n.startsWith('00')) n = '+' + n.slice(2);
+  else if (n.startsWith('0')) n = '+49' + n.slice(1);
+  return n.replace(/^\+490/, '+49');
+}
+
 // Kurzer Stand für die App, gleichzeitig das, was in stripe_konto gespeichert wird (Account v2)
 const stand = (a: any) => {
   const caps = (a.configuration && a.configuration.merchant && a.configuration.merchant.capabilities) || {};
@@ -85,8 +110,8 @@ Deno.serve(async (req) => {
   const { data: admin } = await db.from('user_role').select('user_id').eq('user_id', user.id).eq('role', 'admin').maybeSingle();
   if (!admin) return json({ error: 'Noch nicht freigeschaltet' }, 403);
 
-  let action = 'status';
-  try { action = String((await req.json()).action || 'status'); } catch (_e) { /* ohne Inhalt: Stand */ }
+  let action = 'status', body: any = {};
+  try { body = (await req.json()) || {}; action = String(body.action || 'status'); } catch (_e) { /* ohne Inhalt: Stand */ }
 
   const { data: row } = await db.from('stripe_konto').select('account_id, livemode').eq('user_id', user.id).maybeSingle();
   // Ein Testkonto passt nicht zu einem Live-Schlüssel (und umgekehrt): dann wird es wie „kein Konto“ behandelt
@@ -105,6 +130,12 @@ Deno.serve(async (req) => {
     }
 
     if (action === 'session') {
+      let angaben: Angaben | null = null;
+      if (!accountId && body.angaben) {
+        const a = angabenPruefen(body.angaben);
+        if (typeof a === 'string') return json({ error: a }, 400);
+        angaben = a;
+      }
       const pk = Deno.env.get('STRIPE_PUBLISHABLE_KEY') || '';
       if (!new RegExp('^pk_' + (livemode ? 'live' : 'test') + '_').test(pk)) return json({ error: 'STRIPE_PUBLISHABLE_KEY fehlt' }, 500);
       if (!accountId) {
@@ -113,7 +144,16 @@ Deno.serve(async (req) => {
           contact_email: user.email,
           display_name: prof && prof.username ? prof.username : undefined,
           dashboard: 'express',
-          identity: { country: 'de', entity_type: 'individual' },
+          contact_phone: angaben ? angaben.telefon : undefined,
+          identity: {
+            country: 'de', entity_type: 'individual',
+            individual: angaben ? {
+              given_name: angaben.vorname, surname: angaben.nachname,
+              date_of_birth: { year: +angaben.geburtsdatum.slice(0, 4), month: +angaben.geburtsdatum.slice(5, 7), day: +angaben.geburtsdatum.slice(8, 10) },
+              address: { country: 'de', line1: angaben.strasse, postal_code: angaben.plz, city: angaben.ort },
+              phone: angaben.telefon, email: user.email,
+            } : undefined,
+          },
           defaults: {
             currency: 'eur',
             locales: ['de-DE'],
@@ -123,10 +163,15 @@ Deno.serve(async (req) => {
               product_description: 'Privatverkauf gebrauchter Kleidung über JAWNZ',
             },
           },
-          configuration: { merchant: { mcc: '5931', capabilities: { card_payments: { requested: true } } } }, // 5931: Gebrauchtwaren
+          configuration: { merchant: {
+            mcc: '5931', // Gebrauchtwaren
+            capabilities: { card_payments: { requested: true } },
+            // Privatverkäufer haben keine Support-Hotline: die eigene Handynummer reicht, damit Stripe nicht extra danach fragt
+            support: angaben ? { phone: angaben.telefon, email: user.email } : undefined,
+          } },
           metadata: { jawnz_user: user.id },
           include: INCLUDE,
-        }, `jawnz-konto-v2-${user.id}-${livemode ? 'live' : 'test'}`);
+        }, `jawnz-konto-v3-${user.id}-${livemode ? 'live' : 'test'}`);
         await save(a);
         accountId = a.id;
       }

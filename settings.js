@@ -378,11 +378,16 @@ const Push = (() => {
 const Payout = (() => {
   const SRC = 'https://connect-js.stripe.com/v1.0/connect.js';
   let connect = null, mounted = '', loading = null;
-  async function call(action) {
+  async function call(action, extra) {
     const sb = Cloud.client();
     if (!sb || !Cloud.user()) throw new Error('offline');
-    const { data, error } = await sb.functions.invoke('stripe-connect', { body: { action } });
-    if (error) throw error;
+    const { data, error } = await sb.functions.invoke('stripe-connect', { body: { action, ...extra } });
+    if (error) {
+      // Bei 4xx steckt der Grund im Inhalt der Antwort (z. B. „Geburtsdatum stimmt nicht“)
+      let grund = null;
+      try { grund = (await error.context.json()).error; } catch (e) { /* kein JSON */ }
+      throw grund ? new Error(grund) : error;
+    }
     if (data && data.error) throw new Error(data.error);
     return data;
   }
@@ -420,11 +425,11 @@ const Payout = (() => {
     [...document.body.children].forEach(lift);
     new MutationObserver((list) => list.forEach((m) => m.addedNodes.forEach(lift))).observe(document.body, { childList: true });
   }
-  async function instance() {
+  async function instance(angaben) {
     if (connect) return connect;
     liftOverlays();
     await loadScript();
-    const first = await call('session');
+    const first = await call('session', angaben ? { angaben } : undefined);
     let fresh = first;
     connect = window.StripeConnect.init({
       publishableKey: first.publishable_key,
@@ -436,20 +441,24 @@ const Payout = (() => {
     return connect;
   }
   function text(s) {
-    if (!s || !s.konto || !s.details_submitted) return 'Gib einmal deine Angaben und dein Bankkonto ein, damit Käufer bei dir sicher bezahlen können. Du brauchst deinen Namen, dein Geburtsdatum, deine Adresse und deine IBAN.';
+    if (!s || !s.konto) return 'Damit Käufer bei dir sicher bezahlen können, brauchen wir einmal ein paar Angaben von dir. Danach kommt nur noch dein Bankkonto.';
+    if (!s.details_submitted) return 'Gib einmal deine Angaben und dein Bankkonto ein, damit Käufer bei dir sicher bezahlen können. Du brauchst deinen Namen, dein Geburtsdatum, deine Adresse und deine IBAN.';
     if (s.charges_enabled && s.payouts_enabled) return 'Fertig eingerichtet. Käufer können bei dir sicher bezahlen.';
     if (s.faellig > 0) return 'Stripe braucht noch Angaben von dir.';
     return 'Stripe prüft deine Angaben. Das dauert meist nur ein paar Minuten.';
   }
   // Je nach Stand die passenden Bausteine einsetzen (nur neu aufbauen, wenn sich die Art ändert)
-  async function show(s) {
+  async function show(s, angaben) {
     $('payoutText').textContent = text(s);
-    const want = s && s.konto && s.details_submitted ? 'fertig' : 'einrichten';
+    // Noch kein Konto: zuerst das eigene JAWNZ-Formular (wie bei Vinted), Stripe kommt erst danach für den Rest
+    const want = !angaben && !(s && s.konto) ? 'formular' : s && s.konto && s.details_submitted ? 'fertig' : 'einrichten';
+    $('payoutForm').hidden = want !== 'formular';
     if (mounted === want) return;
     const box = $('payoutStripe');
     $('payoutMsg').textContent = '';
+    if (want === 'formular') { box.replaceChildren(); mounted = want; return; }
     try {
-      const c = await instance();
+      const c = await instance(angaben);
       box.replaceChildren();
       if (want === 'einrichten') {
         const el = c.create('account-onboarding');
@@ -465,9 +474,43 @@ const Payout = (() => {
       }
       mounted = want;
     } catch (e) {
+      if (angaben) { $('payoutForm').hidden = false; throw e; }
       $('payoutMsg').textContent = 'Das hat nicht geklappt. Versuch es gleich nochmal.';
     }
   }
+  // Eigenes Formular prüfen und abschicken. Stripe prüft danach nochmal selbst; hier nur, was man sofort sehen kann.
+  const FEHLER = {
+    'Name fehlt': 'Bitte gib deinen Vor- und Nachnamen ein.',
+    'Geburtsdatum stimmt nicht': 'Bitte prüf dein Geburtsdatum.',
+    'Adresse unvollständig': 'Bitte gib deine vollständige Adresse ein.',
+    'Handynummer stimmt nicht': 'Bitte prüf deine Handynummer.',
+  };
+  function formular() {
+    const v = (id) => $(id).value.trim();
+    const a = { vorname: v('poVorname'), nachname: v('poNachname'), geburtsdatum: v('poGeburt'), strasse: v('poStrasse'), plz: v('poPlz'), ort: v('poOrt'), telefon: v('poTelefon') };
+    const heute = new Date().toISOString().slice(0, 10);
+    if (!a.vorname || !a.nachname) return { fehler: 'Name fehlt', feld: a.vorname ? 'poNachname' : 'poVorname' };
+    if (!/^\d{4}-\d{2}-\d{2}$/.test(a.geburtsdatum) || a.geburtsdatum >= heute || a.geburtsdatum < '1900-01-01') return { fehler: 'Geburtsdatum stimmt nicht', feld: 'poGeburt' };
+    if (!a.strasse || !/^\d{5}$/.test(a.plz) || !a.ort) return { fehler: 'Adresse unvollständig', feld: !a.strasse ? 'poStrasse' : !/^\d{5}$/.test(a.plz) ? 'poPlz' : 'poOrt' };
+    if ((a.telefon.match(/\d/g) || []).length < 8) return { fehler: 'Handynummer stimmt nicht', feld: 'poTelefon' };
+    return { angaben: a };
+  }
+  async function absenden() {
+    const btn = $('poWeiter'), msg = $('poMsg');
+    const f = formular();
+    if (f.fehler) { msg.textContent = FEHLER[f.fehler]; $(f.feld).focus(); return; }
+    msg.textContent = '';
+    btn.disabled = true; btn.textContent = 'Wird gespeichert …';
+    try {
+      await show({ konto: true, details_submitted: false }, f.angaben);
+    } catch (e) {
+      const m = e && e.message;
+      msg.textContent = FEHLER[m] || 'Das hat nicht geklappt. Versuch es gleich nochmal.';
+    } finally {
+      btn.disabled = false; btn.textContent = 'Weiter';
+    }
+  }
+  $('poWeiter').addEventListener('click', absenden);
   async function refresh() {
     if (connect) connect.update({ appearance: appearance() }); // hell/dunkel kann sich geändert haben
     let s = null;
