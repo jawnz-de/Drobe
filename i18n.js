@@ -185,6 +185,9 @@ const I18N = {
     'Offene Meldungen. „Teil verstecken“ macht den Eintrag privat (der Besitzer kann ihn nicht wieder freigeben), „Konto sperren“ meldet die Person ab und versteckt alles von ihr. Wer gemeldet hat, bekommt beim nächsten Start eine Rückmeldung.':
       'Open reports. “Hide item” makes the entry private (the owner cannot release it again), “Block account” logs the person out and hides everything from them. Whoever reported gets feedback on their next start.',
     // Auszahlungen (Stripe)
+    'Der Käufer bezahlt sicher in der App. Verschick das Teil erst, wenn hier „Bezahlt“ steht. Dein Geld wird nach der Zustellung freigegeben.': 'The buyer pays securely in the app. Only ship once it says “Paid” here. Your money is released after delivery.',
+    'Bezahlt wurde sicher in der App.': 'Paid securely in the app.', 'Sicher in der App bezahlen.': 'Pay securely in the app.',
+    'Wird deine Anfrage angenommen, bezahlst du hier in JAWNZ, auf Wunsch mit Käuferschutz.': 'If your request is accepted, you pay here in JAWNZ, with buyer protection if you like.',
     'Käufe': 'Purchases', 'Verkäufe': 'Sales', 'Offen': 'Open', 'Abgeschlossen': 'Completed', 'Hier ist gerade nichts.': 'Nothing here right now.',
     'Fotos (optional, bis zu 3)': 'Photos (optional, up to 3)',
     'Höchstens 3 Fotos.': '3 photos at most.',

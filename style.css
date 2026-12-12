@@ -2187,3 +2187,11 @@ body:not(.guest) .web-lang { display: none; }
   .zwei-spalten > div { min-width: 0; }
   .zwei-spalten > div > :is(.add-h, .payout-head):first-child { margin-top: 0; }
 }
+
+/* Computer: Reiter und Suchfeld so breit wie die Teile darunter; Kopfzeile bündig mit dem Inhalt (main ist höchstens 1600px) */
+@media (min-width: 900px) {
+  .feed-top, .so-head, #view-search #searchMode { max-width: none; }
+}
+@media (min-width: 701px) {
+  .top { padding-left: max(var(--pad-page), calc((100% - 1600px) / 2 + var(--pad-page))); padding-right: max(var(--pad-page), calc((100% - 1600px) / 2 + var(--pad-page))); }
+}

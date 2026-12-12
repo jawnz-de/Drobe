@@ -1052,6 +1052,14 @@ const Profile = (() => {
     } finally { $('repSend').disabled = false; }
   }
 
+  // Nur wenn in der App bezahlt werden kann, ändern sich die Texte; sonst (und ohne Migration 0093) bleiben die alten
+  async function kannInApp(other, ichVerkaufe, dann) {
+    try {
+      const { data } = await Cloud.client().rpc('kauf_in_app', { p_other: other, p_ich_verkaufe: ichVerkaufe });
+      if (data === true) dann();
+    } catch (e) { /* alter Text bleibt */ }
+  }
+
   /* ---------- Interesse / Kaufanfrage ---------- */
   let intCtx = null;
   function askInterest(kind, to, rec) {
@@ -1060,6 +1068,15 @@ const Profile = (() => {
     $('intTitle').textContent = buy ? 'Kaufanfrage' : 'Nachricht schicken';
     $('intMsgLbl').textContent = buy ? 'Nachricht (optional)' : 'Nachricht';
     $('intPayHint').hidden = $('intNoPay').hidden = !buy;
+    $('intPayApp').hidden = true;
+    if (buy) {
+      const ctx = intCtx;
+      kannInApp(to, false, () => {
+        if (intCtx !== ctx) return;
+        $('intPayHint').hidden = $('intNoPay').hidden = true;
+        $('intPayApp').hidden = false;
+      });
+    }
     $('intWhat').textContent = to + ' · ' + (rec.name || '');
     $('intMsg').value = '';
     $('intError').textContent = '';
@@ -1322,10 +1339,16 @@ const Profile = (() => {
       const note = el('p', 'muted small offer-note', 'Die Bezahlung läuft direkt zwischen euch. Empfohlen: PayPal „Waren und Dienstleistungen“, sonst gibt es bei Betrug kein Geld zurück.');
       box.append(note);
       // Bezahlen in der App (Stripe, Etappe 2): solange getestet wird, nur wenn kauf_moeglich es erlaubt (Admins, Verkäufer mit Stripe-Konto)
-      if (o.buyer && typeof Kasse !== 'undefined') {
+      // Verkäufer: passender Text, wenn der Käufer in der App bezahlen kann (Migration 0093)
+      if (o.seller) kannInApp(thread.other, true, () => {
+        note.textContent = 'Der Käufer bezahlt sicher in der App. Verschick das Teil erst, wenn hier „Bezahlt“ steht. Dein Geld wird nach der Zustellung freigegeben.';
+      });
+      if (typeof Kasse !== 'undefined') {
         const ctx = { ...thread };
         Cloud.client().rpc('kauf_moeglich', { p_offer: o.id }).then(({ data }) => {
-          if (!data || !data.bezahlbar || !thread || thread.id !== ctx.id) return;
+          if (!data || !thread || thread.id !== ctx.id) return;
+          if (data.kauf && ['bezahlt', 'versendet', 'zugestellt', 'freigegeben'].includes(data.kauf.status)) { note.textContent = 'Bezahlt wurde sicher in der App.'; return; }
+          if (!o.buyer || !data.bezahlbar) return;
           note.textContent = 'Bezahle sicher in der App. Auf Wunsch mit Käuferschutz: Dann bekommst du dein Geld zurück, wenn das Teil nicht ankommt oder nicht der Beschreibung entspricht.';
           const b = el('button', 'btn primary', 'Jetzt bezahlen'); b.type = 'button';
           b.onclick = () => Kasse.open(o.id, ctx);
