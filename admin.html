@@ -635,8 +635,26 @@
       if (error) throw error;
       setBadge(data.length);
       box.replaceChildren();
-      if (!data.length) return box.append(el('p', 'muted', 'Keine offenen Meldungen.'));
-      for (const r of data) box.append(reportCard(r));
+      // Zwei Bereiche: gemeldete Inhalte und Konten, und Streitfälle bei Käufen (die Meldung nennt am Ende den Kauf)
+      const kaufId = (r) => (/\(Kauf ([0-9a-f-]{36})\)$/.exec(r.note || '') || [])[1];
+      const inhalte = data.filter((r) => !kaufId(r)), konflikte = data.filter(kaufId);
+      let kaeufe = [], fotos = {};
+      if (konflikte.length && role === 'admin') {
+        const k = await sb.rpc('admin_kaeufe');
+        kaeufe = k.data || [];
+        fotos = await problemFotos(kaeufe);
+      }
+      const refresh = () => { loadReports(); loadOverview(); };
+      const s1 = section('Gemeldet', 'Teile, Outfits, Kommentare und Konten.');
+      if (!inhalte.length) s1.append(el('p', 'muted', 'Keine offenen Meldungen.')); else for (const r of inhalte) s1.append(reportCard(r));
+      const s2 = section('Konflikte bei Käufen und Verkäufen', 'Gemeldete Probleme und Käufe, die seit 14 Tagen nicht ankommen.');
+      if (!konflikte.length) s2.append(el('p', 'muted', 'Keine offenen Konflikte.'));
+      for (const r of konflikte) {
+        // Noch offen: gleich hier entscheiden. Sonst (schon erledigt oder als Helfer) die Meldung selbst zeigen.
+        const k = kaeufe.find((x) => x.id === kaufId(r));
+        s2.append(k && ['bezahlt', 'versendet', 'zugestellt'].includes(k.status) ? kaufCard(k, refresh, fotos) : reportCard(r));
+      }
+      segmented(box, 'reports', [['Gemeldet', s1, inhalte.length], ['Käufe & Verkäufe', s2, konflikte.length]]);
     } catch (e) { console.error(e); failed(box, 'Die Meldungen konnten nicht geladen werden.', loadReports); }
   }
   function reportCard(r) {
@@ -978,6 +996,14 @@
     toast('Das hat nicht geklappt: ' + text, true);
     return false;
   }
+  async function problemFotos(kaeufe) {
+    const pfade = kaeufe.flatMap((k) => k.problem_fotos || []), links = {};
+    if (pfade.length) {
+      const r = await sb.storage.from('problem').createSignedUrls(pfade, 3600);
+      for (const x of r.data || []) if (x.signedUrl) links[x.path] = x.signedUrl;
+    }
+    return links;
+  }
   function kaufCard(k, refresh, fotos) {
     const card = el('div', 'card');
     const offen = ['bezahlt', 'versendet', 'zugestellt'].includes(k.status);
@@ -1024,11 +1050,7 @@
       const [orders, transfers, listings] = await Promise.all([sb.rpc('admin_orders'), sb.rpc('admin_open_transfers'), sb.rpc('admin_listings', { p_status: listingFilter || null })]);
       for (const r of [orders, transfers, listings]) if (r.error) throw r.error;
       const kaeufe = await sb.rpc('admin_kaeufe');
-      const pfade = (kaeufe.data || []).flatMap((k) => k.problem_fotos || []), fotos = {};
-      if (pfade.length) {
-        const r = await sb.storage.from('problem').createSignedUrls(pfade, 3600);
-        for (const x of r.data || []) if (x.signedUrl) fotos[x.path] = x.signedUrl;
-      }
+      const fotos = await problemFotos(kaeufe.data || []);
       box.replaceChildren();
       const refresh = () => { loadSales(); loadOverview(); };
       const s0 = section('In der App bezahlt', 'Gemeldete und überfällige Käufe stehen oben.');
