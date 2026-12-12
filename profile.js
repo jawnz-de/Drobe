@@ -1272,9 +1272,9 @@ const Profile = (() => {
       return;
     } else if (o.listing === 'sold') {
       box.append(el('p', 'muted small offer-note', 'Dieses Teil ist verkauft.'));
+      // Über die App bezahlt: Sendungsnummer eintragen (Verkäufer) bzw. ansehen, nach einer Erstattung der Hinweis dazu
+      if (o.status === 'accepted' || o.status === 'withdrawn') { const ship = el('div', 'offer-ship'); box.append(ship); showShipping(ship, o); }
       if (o.status === 'accepted') {
-        // Über die App bezahlt: Sendungsnummer eintragen (Verkäufer) bzw. ansehen
-        const ship = el('div', 'offer-ship'); box.append(ship); showShipping(ship, o);
         if (!o.confirmed) {
           if (o.buyer) {
             box.append(el('p', 'muted small offer-note', 'Hast du das Teil bekommen und passt alles? Dann bestätige den Erhalt: Es landet in deinem Kleiderschrank, danach könnt ihr euch bewerten.'));
@@ -1343,6 +1343,10 @@ const Profile = (() => {
     const draw = (k) => {
       box.replaceChildren();
       if (!k) return;
+      if (k.status === 'erstattet') {
+        box.append(el('p', 'muted small offer-note', o.seller ? 'Das JAWNZ-Team hat dem Käufer das Geld zurückgegeben.' : 'Du bekommst dein Geld zurück. Je nach Bank dauert das ein paar Tage.'));
+        return;
+      }
       if (k.status === 'bezahlt') {
         box.append(el('p', 'muted small offer-note', o.seller ? 'Bezahlt. Verschick das Teil innerhalb von 5 Tagen und trag dann die Sendungsnummer ein.'
           : 'Bezahlt. Der Verkäufer hat 5 Tage Zeit zum Verschicken.'));

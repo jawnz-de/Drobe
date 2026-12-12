@@ -277,7 +277,7 @@
         const l = el('label', null, 'Zur Bestätigung den Benutzernamen „' + o.typeName + '“ eintippen'); typed = el('input'); typed.autocomplete = 'off'; typed.autocapitalize = 'none'; l.append(typed); body.push(l);
       }
       if (o.checkboxLabel) {
-        const l = el('label', 'check'); check = el('input'); check.type = 'checkbox'; check.checked = !o.mustCheck; l.append(check, el('span', null, o.checkboxLabel)); body.push(l);
+        const l = el('label', 'check'); check = el('input'); check.type = 'checkbox'; check.checked = o.checked != null ? o.checked : !o.mustCheck; l.append(check, el('span', null, o.checkboxLabel)); body.push(l);
       }
       const cancel = btn('Abbrechen', null, () => closeModal());
       const ok = btn(o.confirmLabel, o.danger ? 'danger solid' : 'primary');
@@ -932,7 +932,7 @@
     const open = o.offer_status === 'accepted' && o.listing_status === 'sold' && !o.confirmed_at;
     if (open) {
       row.append(btn('Erhalt erzwingen …', 'primary', async () => {
-        const r = await confirmAction({ title: 'Erhalt für ' + o.buyer + ' bestätigen?', intro: 'Das Team bestätigt an Stelle des Käufers:', bullets: ['Das Teil verschwindet bei ' + o.seller + ' und kommt in den Kleiderschrank von ' + o.buyer + '.', 'Beide können sich danach bewerten.', 'Das lässt sich nicht zurücknehmen.'], reasonLabel: 'Grund (im Protokoll, optional)', confirmLabel: 'Erhalt bestätigen' });
+        const r = await confirmAction({ title: 'Erhalt für ' + o.buyer + ' bestätigen?', intro: 'Das Team bestätigt an Stelle des Käufers:', bullets: ['Das Teil verschwindet bei ' + o.seller + ' und kommt in den Kleiderschrank von ' + o.buyer + '.', 'Beide können sich danach bewerten.', 'Wurde in der App bezahlt, wird das Geld an den Verkäufer freigegeben.', 'Das lässt sich nicht zurücknehmen.'], reasonLabel: 'Grund (im Protokoll, optional)', confirmLabel: 'Erhalt bestätigen' });
         if (r && !(await call('admin_force_receipt', { p_offer: o.id, p_reason: r.reason }, 'Erhalt bestätigt.')).failed) refresh();
       }));
       row.append(btn('Verkauf rückgängig …', 'danger', async () => {
@@ -943,6 +943,48 @@
     card.append(row);
     return card;
   }
+  // In der App bezahlte Käufe (Migration 0089): Der Support gibt das Geld frei oder erstattet es
+  const KAUF_STATUS = { bezahlt: 'bezahlt, nicht verschickt', versendet: 'unterwegs', zugestellt: 'zugestellt', freigegeben: 'Geld freigegeben', erstattet: 'erstattet' };
+  const PROBLEM = { fehlt: 'Paket nicht angekommen', anders: 'Nicht wie beschrieben', kaputt: 'Beschädigt angekommen' };
+  async function refundKauf(k, grund, wiederVerkaufen) {
+    const { error } = await sb.functions.invoke('kauf-support', { body: { kauf: k.id, grund, wiederVerkaufen } });
+    if (!error) { toast('Erstattet.'); return true; }
+    let text = error.message;
+    try { text = (await error.context.json()).error || text; } catch (e) { /* keine Antwort */ }
+    toast('Das hat nicht geklappt: ' + text, true);
+    return false;
+  }
+  function kaufCard(k, refresh) {
+    const card = el('div', 'card');
+    const offen = ['bezahlt', 'versendet', 'zugestellt'].includes(k.status);
+    const haengt = k.status === 'erstattet' && !k.refunded_at;
+    const h = el('div', 'rep-head');
+    h.append(el('span', 'who', k.item), el('span', 'muted small', money(k.total / 100)), el('span', 'tag', haengt ? 'Erstattung hängt' : KAUF_STATUS[k.status] || k.status));
+    if (offen && k.problem_at) h.append(el('span', 'tag ban', 'Problem gemeldet'));
+    else if (offen && k.support_at) h.append(el('span', 'tag warn', '14 Tage ohne Zustellung'));
+    if (k.test) h.append(el('span', 'tag', 'Test'));
+    card.append(h);
+    if (k.problem_at) card.append(el('div', 'note', (PROBLEM[k.problem_grund] || k.problem_grund) + (k.problem_text ? ': ' + k.problem_text : '')));
+    const facts = el('div', 'facts');
+    facts.append(factUser('Käufer', k.buyer), factUser('Verkäufer', k.seller), fact('Verkäufer bekommt', money((k.price + k.shipping) / 100)),
+      fact('Käuferschutz', k.schutz ? 'ja' : 'nein'), fact('Bezahlt', k.paid_at ? day(k.paid_at) : '–'), fact('Verschickt', k.shipped_at ? day(k.shipped_at) : '–'),
+      fact('Sendung', k.tracking ? k.carrier + ' ' + k.tracking : '–'), fact('Zugestellt', k.delivered_at ? day(k.delivered_at) : '–'));
+    card.append(facts);
+    const row = el('div', 'row'); row.style.marginTop = '10px';
+    if (k.offer) row.append(btn('Chat ansehen', null, () => chatFlow({ id: k.offer, buyer: k.buyer, seller: k.seller })));
+    if (offen) row.append(btn('Geld freigeben …', 'primary', async () => {
+      const r = await confirmAction({ title: money((k.price + k.shipping) / 100) + ' an ' + k.seller + ' freigeben?', intro: 'Der Verkäufer kann das Geld danach auszahlen. Das lässt sich nicht zurücknehmen.', reasonLabel: 'Grund (im Protokoll, optional)', confirmLabel: 'Geld freigeben' });
+      if (r && !(await call('admin_kauf_freigeben', { p_kauf: k.id, p_grund: r.reason }, 'Geld freigegeben.')).failed) refresh();
+    }));
+    if (offen || haengt) row.append(btn('Erstatten …', 'danger', async () => {
+      const r = await confirmAction({ title: money(k.total / 100) + ' an ' + k.buyer + ' erstatten?', intro: 'Der Käufer bekommt alles zurück, auch die Gebühren. Das lässt sich nicht zurücknehmen.', reasonLabel: 'Grund (im Protokoll, optional)', checkboxLabel: 'Teil danach wieder zum Verkauf stellen', checked: false, confirmLabel: 'Erstatten', danger: true });
+      if (!r) return;
+      await refundKauf(k, r.reason, r.checked);
+      refresh();
+    }));
+    card.append(row);
+    return card;
+  }
   let listingFilter = '';
   async function loadSales() {
     const box = $('sales');
@@ -950,8 +992,14 @@
     try {
       const [orders, transfers, listings] = await Promise.all([sb.rpc('admin_orders'), sb.rpc('admin_open_transfers'), sb.rpc('admin_listings', { p_status: listingFilter || null })]);
       for (const r of [orders, transfers, listings]) if (r.error) throw r.error;
+      const kaeufe = await sb.rpc('admin_kaeufe');
       box.replaceChildren();
       const refresh = () => { loadSales(); loadOverview(); };
+      const s0 = section('In der App bezahlt', 'Gemeldete und überfällige Käufe stehen oben.');
+      if (kaeufe.error) s0.append(el('p', 'err', 'Die Käufe konnten nicht geladen werden. Ist Migration 0089 ausgeführt?'));
+      else if (!kaeufe.data.length) s0.append(el('p', 'muted', 'Keine.'));
+      else for (const k of kaeufe.data) s0.append(kaufCard(k, refresh));
+      const zuTun = (kaeufe.data || []).filter((k) => (k.problem_at || k.support_at) && ['bezahlt', 'versendet', 'zugestellt'].includes(k.status)).length;
       const stuck = orders.data.filter((o) => o.stuck_days != null && o.stuck_days >= 7);
       const s1 = section('Hängende Bestellungen', 'Verkauft, aber der Käufer hat den Erhalt seit mindestens 7 Tagen nicht bestätigt.');
       if (!stuck.length) s1.append(el('p', 'muted', 'Keine.')); else for (const o of stuck) s1.append(orderCard(o, refresh));
@@ -973,7 +1021,7 @@
         c.append(h, el('div', 'muted small', 'Eingestellt ' + day(l.since) + ' · zuletzt geändert ' + fmt(l.updated)));
         s4.append(c);
       }
-      segmented(box, 'sales', [['Hängend', s1, stuck.length], ['Übergaben', s2, transfers.data.length], ['Bestellungen', s3, rest.length], ['Anzeigen', s4, listings.data.length]]);
+      segmented(box, 'sales', [['Käufe', s0, zuTun], ['Hängend', s1, stuck.length], ['Übergaben', s2, transfers.data.length], ['Bestellungen', s3, rest.length], ['Anzeigen', s4, listings.data.length]]);
     } catch (e) { console.error(e); failed(box, 'Die Verkäufe konnten nicht geladen werden. Ist Migration 0053 ausgeführt? (' + ((e && e.message) || '?') + ')', loadSales); }
   }
 

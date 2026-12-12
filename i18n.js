@@ -185,6 +185,8 @@ const I18N = {
     'Offene Meldungen. „Teil verstecken“ macht den Eintrag privat (der Besitzer kann ihn nicht wieder freigeben), „Konto sperren“ meldet die Person ab und versteckt alles von ihr. Wer gemeldet hat, bekommt beim nächsten Start eine Rückmeldung.':
       'Open reports. “Hide item” makes the entry private (the owner cannot release it again), “Block account” logs the person out and hides everything from them. Whoever reported gets feedback on their next start.',
     // Auszahlungen (Stripe)
+    'Das JAWNZ-Team hat dem Käufer das Geld zurückgegeben.': 'The JAWNZ team has refunded the buyer.',
+    'Du bekommst dein Geld zurück. Je nach Bank dauert das ein paar Tage.': 'You are getting your money back. Depending on your bank this takes a few days.',
     'Problem melden': 'Report a problem',
     'Problem gemeldet': 'Problem reported',
     'Was passt nicht?': 'What is wrong?',
