@@ -206,7 +206,8 @@
         <button role="tab" data-tab="picks" aria-selected="false">Staff Picks</button></div>
       <div class="tabgroup" data-admin><span class="tablabel">System</span>
         <button role="tab" data-tab="errors" aria-selected="false">Fehlerprotokoll</button>
-        <button role="tab" data-tab="log" aria-selected="false">Protokoll</button></div>
+        <button role="tab" data-tab="log" aria-selected="false">Protokoll</button>
+        <button role="tab" data-tab="archive" aria-selected="false">Archiv</button></div>
     </nav>
     <div class="sidefoot">
       <div id="who"></div>
@@ -227,6 +228,7 @@
     <div id="roles" hidden></div>
     <div id="errors" hidden></div>
     <div id="log" hidden></div>
+    <div id="archive" hidden></div>
     <div id="picks" hidden></div>
     </main>
   </div>
@@ -516,7 +518,7 @@
     if (!restored) goTab('overview');
     loadReports();
   }
-  const loaders = { overview: () => loadOverview(), reports: () => loadReports(), legit: () => loadLegit(), sales: () => loadSales(), reviews: () => loadReviews(), members: () => loadMembers(), moderation: () => loadModeration(), roles: () => loadRoles(), picks: () => loadPicks(), errors: () => loadErrors(), log: () => loadLog() };
+  const loaders = { overview: () => loadOverview(), reports: () => loadReports(), legit: () => loadLegit(), sales: () => loadSales(), reviews: () => loadReviews(), members: () => loadMembers(), moderation: () => loadModeration(), roles: () => loadRoles(), picks: () => loadPicks(), errors: () => loadErrors(), log: () => loadLog(), archive: () => loadArchive() };
   const PAGES = {
     overview: ['Übersicht', 'Was gerade zu tun ist und die wichtigsten Zahlen.'],
     reports: ['Meldungen', 'Offene Meldungen von Mitgliedern.'],
@@ -529,6 +531,7 @@
     picks: ['Staff Picks', 'Teile, die im Feed unter der Flamme stehen.'],
     errors: ['Fehlerprotokoll', 'Fehler, die die App gemeldet hat.'],
     log: ['Protokoll', 'Alle Eingriffe der Verwaltung.'],
+    archive: ['Archiv', 'Bearbeitete Fälle, die neuesten zuerst.'],
   };
   const menu = (open) => { $('nav').classList.toggle('open', open); $('menuBtn').setAttribute('aria-expanded', String(open)); };
   $('menuBtn').onclick = () => menu(!$('nav').classList.contains('open'));
@@ -654,14 +657,22 @@
         const k = kaeufe.find((x) => x.id === kaufId(r));
         s2.append(k && ['bezahlt', 'versendet', 'zugestellt'].includes(k.status) ? kaufCard(k, refresh, fotos) : reportCard(r));
       }
-      const teile = [['Gemeldet', s1, inhalte.length], ['Käufe & Verkäufe', s2, konflikte.length]];
-      if (role === 'admin') teile.push(await archiv(kaeufe, fotos, refresh));
-      segmented(box, 'reports', teile);
+      segmented(box, 'reports', [['Gemeldet', s1, inhalte.length], ['Käufe & Verkäufe', s2, konflikte.length]]);
     } catch (e) { console.error(e); failed(box, 'Die Meldungen konnten nicht geladen werden.', loadReports); }
   }
   // Archiv: entschiedene Käufe (mit Problem oder 14-Tage-Meldung) und erledigte Meldungen (Migration 0092)
+  async function loadArchive() {
+    const box = $('archive');
+    loading(box);
+    try {
+      const k = await sb.rpc('admin_kaeufe');
+      if (k.error) throw k.error;
+      const teil = await archiv(k.data || [], await problemFotos(k.data || []), () => { loadArchive(); loadOverview(); });
+      box.replaceChildren(teil);
+    } catch (e) { console.error(e); failed(box, 'Das Archiv konnte nicht geladen werden.', loadArchive); }
+  }
   async function archiv(kaeufe, fotos, refresh) {
-    const box = section('Archiv', 'Bearbeitete Fälle, die neuesten zuerst.');
+    const box = el('div');
     const handel = kaeufe.filter((k) => (k.problem_at || k.support_at) && (k.status === 'freigegeben' || (k.status === 'erstattet' && k.refunded_at)))
       .map((k) => ({ am: k.refunded_at || k.released_at, karte: () => kaufCard(k, refresh, fotos) }));
     const gemeldet = [];
@@ -685,7 +696,7 @@
       return teil;
     };
     segmented(box, 'archiv', [['Meldungen', liste(gemeldet), gemeldet.length], ['Käufe & Verkäufe', liste(handel), handel.length]]);
-    return ['Archiv', box, gemeldet.length + handel.length];
+    return box;
   }
   function erledigtCard(r) {
     const card = el('div', 'card');
