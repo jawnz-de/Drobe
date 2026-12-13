@@ -1310,7 +1310,7 @@ dialog.sheet .member .avatar { width: 56px; height: 56px; font-size: 22px; }
 /* Kopfzeile: der Einstellungs-Button steht auf breiten Bildschirmen bündig mit dem Inhalt (main ist höchstens 1600px), hängt rechts über der Zeile und macht sie nicht höher, so steht JAWNZ überall auf gleicher Höhe */
 @media (min-width: 701px) {
   .top { position: relative; }
-  .top > .menu { position: absolute; right: max(var(--pad-page), calc((100% - 1600px) / 2 + var(--pad-page))); top: 0; bottom: 0; margin: auto 0; width: 52px; height: 52px; }
+  .top > .menu { position: absolute; right: max(var(--pad-page), calc((100% - 1600px) / 2 + var(--pad-page))); top: 0; bottom: 0; margin: auto 0; width: 45px; height: 45px; }
 }
 .offer-card[hidden] { display: none; }
 @media (max-width: 700px) { /* Angebot am Handy: Knöpfe füllen die Zeile, bei drei Knöpfen steht „Annehmen“ allein oben */
