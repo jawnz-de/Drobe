@@ -1539,6 +1539,7 @@ button.hist-row:hover b { text-decoration: underline; }
   .payout-spalten { display: grid; grid-template-columns: 1fr 1fr; gap: 48px; align-items: start; }
   .payout-rechts { min-width: 0; }
   .payout-rechts .payout-head:first-child { margin-top: 0; }
+  .payout-rechts > .payout-stripe { margin-bottom: 0; } /* auch ein unsichtbarer Stripe-Baustein schiebt „Deine Angaben“ sonst tiefer als das Guthaben */
 }
 /* Guthaben oben wie bei Vinted: großer verfügbarer Betrag, darunter, was noch aussteht */
 .payout-saldo { display: flex; flex-direction: column; gap: 4px; margin-bottom: 16px; }
@@ -2200,4 +2201,16 @@ body:not(.guest) .web-lang { display: none; }
 @media (min-width: 701px) {
   .top h1 { font-size: 30px; }
   #feedSwitch .chip, #view-search #searchMode .chip { font-size: 19px; }
+}
+
+/* Computer: auf den schmalen, mittigen Seiten steht „Zurück“ (bzw. ✕) trotzdem links unter dem Logo.
+   --seite ist die Breite der Seite; 800px = halbe Höchstbreite von main */
+@media (min-width: 701px) {
+  #view-orders, #view-payout { --seite: 960px; }
+  #view-kasse, #view-add { --seite: 560px; }
+  #view-orders > .back-btn, #view-payout > .back-btn, #view-kasse > .back-btn { margin-left: min(0px, calc(var(--seite) / 2 + var(--pad-page) - min(800px, 50vw))); }
+  #view-add .add-close { left: min(0px, calc(var(--seite) / 2 + var(--pad-page) - min(800px, 50vw))); }
+}
+@media (min-width: 900px) {
+  #view-kasse, #view-add { --seite: 960px; }
 }
