@@ -479,9 +479,14 @@ document.querySelectorAll('dialog').forEach((d) => {
   const bar = document.createElement('div');
   bar.className = 'offline-bar'; bar.setAttribute('role', 'status'); bar.textContent = 'Offline – nur dein Schrank und deine Outfits';
   document.body.append(bar);
+  let barTimer = 0;
   const netState = () => {
     const off = !navigator.onLine;
     document.body.classList.toggle('offline', off);
+    // Der Hinweis steht nur 3 Sekunden da
+    clearTimeout(barTimer);
+    bar.classList.remove('weg');
+    if (off) barTimer = setTimeout(() => bar.classList.add('weg'), 3000);
     if (off && !['closet', 'outfits', 'builder', 'add'].includes(state.view) && !isGuest()) showView('closet');
   };
   window.addEventListener('offline', netState);

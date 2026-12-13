@@ -1628,6 +1628,7 @@ button.hist-row:hover b { text-decoration: underline; }
 body.offline:not(.guest) .tab[data-view="feed"], body.offline:not(.guest) .tab[data-view="search"], body.offline:not(.guest) .tab[data-view="messages"], body.offline:not(.guest) .subtab[data-sub="saved"] { display: none; }
 .offline-bar { position: fixed; left: 50%; top: calc(env(safe-area-inset-top, 0px) + 6px); transform: translate(-50%, -140%); z-index: 65; padding: 6px 14px; border-radius: 999px; background: var(--text); color: var(--bg); font-size: 13px; pointer-events: none; opacity: 0; transition: transform .3s ease, opacity .3s ease; white-space: nowrap; }
 body.offline .offline-bar { transform: translate(-50%, 0); opacity: .92; }
+body.offline .offline-bar.weg { transform: translate(-50%, -140%); opacity: 0; pointer-events: none; }
 /* Ladeplatzhalter für Profile und Nachrichten, weich eingeblendete Leerzustände */
 .pub-skel, .inbox-skel { display: flex; flex-direction: column; gap: 10px; padding: 16px 0; }
 .pub-skel .sk-head { height: 72px; width: 72px; border-radius: 50%; }

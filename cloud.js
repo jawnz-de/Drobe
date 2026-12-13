@@ -631,13 +631,16 @@ const Cloud = (() => {
       await loadLib();
       sb = window.supabase.createClient(SUPABASE_URL, SUPABASE_KEY, { auth: { persistSession: true, autoRefreshToken: true } });
     } catch (e) { sb = null; }
+    let last = null;
+    try { last = JSON.parse(localStorage.getItem('jawnz-last-user') || 'null'); } catch (e) { /* egal */ }
+    // Ohne Netz sofort mit den Daten auf dem Gerät starten: getSession versucht sonst bis zu 30 Sekunden lang, die abgelaufene
+    // Anmeldung zu erneuern, und so lange bliebe die App weiß
+    if (last && last.id && !navigator.onLine) return enter(last);
     let session = null;
     if (sb) { try { session = (await sb.auth.getSession()).data.session; } catch (e) { /* offline */ } }
     if (sb) checkSchema();
     if (session) return enter(session.user);
     // Ohne Netz bleibt der zuletzt angemeldete Nutzer mit seinen lokalen Daten nutzbar
-    let last = null;
-    try { last = JSON.parse(localStorage.getItem('jawnz-last-user') || 'null'); } catch (e) { /* egal */ }
     if (last && last.id && (!sb || !navigator.onLine)) return enter(last);
     enterGuest();
   }
