@@ -373,7 +373,6 @@ const I18N_PATTERNS = {
     [/^Falls es ein Konto für (.+) gibt, haben wir dir einen Code geschickt\. Trag ihn hier ein\.$/, 'If an account exists for $1, we have sent you a code. Enter it here.'],
     [/^Um (.+) zu nutzen, musst du dich anmelden\.$/, (m, v) => 'To use ' + trText(v) + ' you need to sign in.'],
     [/^(\d+) Teile? sind? zum Verkauf, der Preis geht dabei verloren\. Trotzdem ändern\?$/, '$1 item(s) for sale, the price will be lost. Change anyway?'],
-    [/^Auf diesem Gerät liegen noch (\d+) Teile und (\d+) Outfits von vor dem Login\. In dein Konto übernehmen\?$/, 'There are still $1 items and $2 outfits on this device from before login. Add them to your account?'],
     [/^(.+) sperren\? Die Person kann dir dann nichts mehr schicken\.$/, 'Block $1? They will no longer be able to send you anything.'],
     [/^Ich möchte den Käuferschutz für (.+) buchen$/, 'I want to book buyer protection for $1'],
     [/^(.+) von (.+) ansehen$/, 'View $1 by $2'], [/^Gekauft von @(.+)$/, 'Bought from @$1'], [/^Verkauft an @(.+)$/, 'Sold to @$1'], [/^(\d+) Follower$/, '$1 followers'], [/^(\d+) Folge ich$/, '$1 following'],
