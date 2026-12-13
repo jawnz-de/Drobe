@@ -272,7 +272,7 @@ Object.assign(I18N.en, {
     'Keine Teile in dieser Kategorie': 'No items in this category', 'Nichts gefunden': 'Nothing found', 'Versuche einen anderen Suchbegriff.': 'Try a different search term.',
     'Schon so eingestellt': 'Already set that way', 'Dein Schrank ist leer': 'Your closet is empty',
     'Lade zuerst Teile hoch, dann kannst du sie kombinieren.': 'Upload items first, then you can combine them.', 'Teil hinzufügen': 'Add item',
-    'Höchstens 2 Oberteile: das älteste wurde ersetzt': 'At most 2 tops: the oldest one was replaced', 'Füge zuerst Teile hinzu': 'Add items first',
+    'Höchstens 2 Oberteile: eins wurde ersetzt': 'At most 2 tops: one was replaced', 'Füge zuerst Teile hinzu': 'Add items first',
     'Aktuelles Outfit verwerfen und neu beginnen?': 'Discard the current outfit and start over?', 'Du hast ein nicht gespeichertes Outfit. Neu beginnen?': 'You have an unsaved outfit. Start over?',
     'Neu beginnen': 'Start over', 'Verwerfen': 'Discard', 'Ein Teil aus diesem Outfit wurde aus dem Schrank gelöscht.': 'One item of this outfit was deleted from the closet.',
     'Noch keine Outfits': 'No outfits yet', 'Kombiniere Teile aus deinem Schrank zu einem Outfit.': 'Combine items from your closet into an outfit.', 'Teilen hat nicht geklappt': 'Sharing failed',

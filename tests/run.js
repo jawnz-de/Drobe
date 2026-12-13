@@ -586,7 +586,9 @@ test('Oberteile: Jacke und Pullover mischbar, höchstens zwei, Pullover an der S
     eq(st.outfit.layers.length, 2, 'Jacke und Pullover zusammen');
     ok(st.outfit.layers.find((l) => l.itemId === 'o_jacke').x < st.outfit.layers.find((l) => l.itemId === 'o_pulli').x, 'am Handy: Jacke links, Pullover rechts');
     await W('addLayer')(mine[2]);
-    eq(st.outfit.layers.map((l) => l.itemId).sort(), ['o_pulli', 'o_shirt'], 'drittes Oberteil ersetzt das älteste');
+    eq(st.outfit.layers.map((l) => l.itemId).sort(), ['o_jacke', 'o_shirt'], 'die Jacke bleibt, das Shirt ersetzt den Pullover');
+    await W('addLayer')(mine[1]);
+    eq(st.outfit.layers.map((l) => l.itemId).sort(), ['o_jacke', 'o_pulli'], 'der Pullover ersetzt wieder das Shirt');
   } finally { setItems(saveItems); st.outfit = saveOutfit; }
 });
 
