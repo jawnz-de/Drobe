@@ -76,58 +76,12 @@ async function reloadAll() {
   backfillTrim();
 }
 
-// Daten aus der Zeit vor dem Login (gleicher Browser, alte Datenbank) lesen
-function readLegacyDb() {
-  return new Promise(async (resolve) => {
-    try {
-      if (indexedDB.databases && !(await indexedDB.databases()).some((d) => d.name === 'kleiderschrank')) return resolve(null);
-    } catch (e) { /* ältere Browser: einfach versuchen */ }
-    const req = indexedDB.open('kleiderschrank');
-    req.onerror = () => resolve(null);
-    req.onsuccess = async () => {
-      const old = req.result;
-      const out = {};
-      try {
-        for (const name of ['items', 'outfits']) {
-          out[name] = old.objectStoreNames.contains(name)
-            ? await new Promise((res, rej) => { const r = old.transaction(name, 'readonly').objectStore(name).getAll(); r.onsuccess = () => res(r.result); r.onerror = () => rej(r.error); })
-            : [];
-        }
-      } catch (e) { old.close(); return resolve(null); }
-      old.close();
-      resolve(out);
-    };
-  });
-}
-
-async function offerLegacy(userId) {
-  const flag = 'jawnz-legacy-' + userId;
-  try { if (localStorage.getItem(flag)) return; } catch (e) { return; }
-  const old = await readLegacyDb();
-  if (!old) return;
-  const total = old.items.length + old.outfits.length;
-  if (!total) return;
-  const text = `Auf diesem Gerät liegen noch ${old.items.length} Teile und ${old.outfits.length} Outfits von vor dem Login. In dein Konto übernehmen?`;
-  const yes = await askConfirm(text, 'Übernehmen');
-  try { localStorage.setItem(flag, '1'); } catch (e) { /* egal */ } // die Frage kommt nur einmal, egal wie die Antwort ausfällt
-  if (!yes) return;
-  for (const name of ['items', 'outfits']) {
-    const have = new Set((await dbAll(name)).map((r) => r.id));
-    for (const rec of old[name]) {
-      if (have.has(rec.id)) continue;
-      await rawPut(name, rec);
-      Cloud.queue(name, rec.id, 'put');
-    }
-  }
-}
-
 // Wird nach der Anmeldung aufgerufen; jeder Nutzer hat auf dem Gerät seine eigene lokale Datenbank
 async function startApp(userId) {
   // Browser bitten, die Daten dauerhaft zu behalten (nicht bei Speicherknappheit aufzuräumen)
   if (navigator.storage && navigator.storage.persist) navigator.storage.persist().catch(() => {});
   try {
     db = await openDb('kleiderschrank-u-' + userId);
-    await offerLegacy(userId);
     [items, outfits] = await Promise.all([dbAll('items'), dbAll('outfits')]);
   } catch (e) {
     console.error(e);
@@ -139,6 +93,7 @@ async function startApp(userId) {
   renderOutfits();
   showView('feed');
   maybeWelcome();
+  Kasse.rueckkehr();
   backfillColors();
   backfillTrim();
 }
@@ -352,9 +307,9 @@ document.querySelectorAll('dialog').forEach((d) => {
   }
 
   // 4) Fenster von unten (nur Handy): Griff oben, nach unten wegziehbar oder Tipp daneben schließt es (kein ✕, wie bei Pinterest)
-  ['oldItemDialog', 'ordersDialog', 'peopleDialog', 'reviewsDialog', 'reviewDialog', 'reportDialog', 'interestDialog', 'counterDialog', 'backupDialog',
+  ['oldItemDialog', 'peopleDialog', 'reviewsDialog', 'reviewDialog', 'reportDialog', 'interestDialog', 'counterDialog', 'shipDialog', 'problemDialog', 'backupDialog',
     'itemDialog', 'profileDialog', 'settingsDialog', 'colorsDialog', 'legalDialog', 'resetDialog', 'welcomeDialog', 'commentMenu', 'feedFilterDialog', 'pipDialog',
-    'boardDialog', 'boardNameDialog', 'chatMenu'].forEach((id) => {
+    'boardDialog', 'boardNameDialog', 'chatMenu', 'auszahlenDialog', 'festDialog'].forEach((id) => {
     const d = $(id);
     if (!d) return;
     d.classList.add('bsheet');
@@ -479,9 +434,14 @@ document.querySelectorAll('dialog').forEach((d) => {
   const bar = document.createElement('div');
   bar.className = 'offline-bar'; bar.setAttribute('role', 'status'); bar.textContent = 'Offline – nur dein Schrank und deine Outfits';
   document.body.append(bar);
+  let barTimer = 0;
   const netState = () => {
     const off = !navigator.onLine;
     document.body.classList.toggle('offline', off);
+    // Der Hinweis steht nur 3 Sekunden da
+    clearTimeout(barTimer);
+    bar.classList.remove('weg');
+    if (off) barTimer = setTimeout(() => bar.classList.add('weg'), 3000);
     if (off && !['closet', 'outfits', 'builder', 'add'].includes(state.view) && !isGuest()) showView('closet');
   };
   window.addEventListener('offline', netState);

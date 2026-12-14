@@ -65,6 +65,7 @@ try { var t = localStorage.getItem('jawnz-theme'); if (t === 'light' || t === 'd
   </div>
   <div class="wl-pics" aria-hidden="true"><div class="wl-row"><i></i><i></i><i></i><i></i></div><div class="wl-row"><i></i><i></i><i></i><i></i></div></div>
   <h2 class="wl-claim"><span>Zeig, was in</span><br><span>deinem Schrank hängt.</span></h2>
+  <p class="early-pill">Early Access</p>
   <button class="btn primary full" type="button" id="wlRegister">Bei JAWNZ registrieren</button>
   <button class="btn full wl-login" type="button" id="wlLogin">Ich habe schon ein Konto</button>
   <p class="wl-about"><span>Über JAWNZ:</span> <a href="hilfe.html#funktioniert">So funktioniert’s</a></p>
@@ -74,13 +75,20 @@ try { var t = localStorage.getItem('jawnz-theme'); if (t === 'light' || t === 'd
   <form class="auth-card" id="authForm" autocomplete="on">
     <h1>JAWNZ</h1>
     <h2 id="authTitle">Anmelden</h2>
+    <div id="authEarly" hidden>
+      <p class="early-pill">Early Access</p>
+      <p class="muted small">JAWNZ ist noch nicht für alle offen. Mit deinem Zugangscode kannst du dich registrieren.</p>
+      <label class="field">Zugangscode
+        <input type="text" id="authCode" autocomplete="off" autocapitalize="off" autocorrect="off" spellcheck="false" maxlength="40">
+      </label>
+    </div>
     <label class="field" id="authMailRow" hidden>E-Mail-Adresse
       <input type="email" id="authMail" autocomplete="email" autocapitalize="off" autocorrect="off" spellcheck="false" maxlength="120">
     </label>
-    <label class="field"><span id="authNameLabel">Benutzername</span>
+    <label class="field" id="authNameRow"><span id="authNameLabel">Benutzername</span>
       <input type="text" id="authName" autocomplete="username" autocapitalize="off" autocorrect="off" spellcheck="false" maxlength="120" required>
     </label>
-    <label class="field">Passwort
+    <label class="field" id="authPassRow">Passwort
       <input type="password" id="authPass" autocomplete="current-password" required>
     </label>
     <p class="muted small" id="authNote" hidden>Wir schicken dir eine Mail, mit der du die Adresse bestätigst. Erst danach kannst du dich anmelden. Der Benutzername ist später für andere sichtbar, die E-Mail-Adresse nicht.</p>
@@ -291,12 +299,137 @@ try { var t = localStorage.getItem('jawnz-theme'); if (t === 'light' || t === 'd
     <div class="member-results people" id="followingList"></div>
   </section>
 
+  <!-- BESTELLVERLAUF: eigene Seite mit meinen Käufen und Verkäufen, filterbar -->
+  <section id="view-orders" class="view orders-page">
+    <button class="btn builder-back back-btn" type="button" id="ordersBack">Zurück</button>
+    <h2 class="payout-titel">Bestellverlauf</h2>
+    <div class="chips" id="ordersSide">
+      <button class="chip active" type="button" data-side="">Alle</button>
+      <button class="chip" type="button" data-side="buy">Käufe</button>
+      <button class="chip" type="button" data-side="sell">Verkäufe</button>
+    </div>
+    <div class="chips" id="ordersState">
+      <button class="chip active" type="button" data-state="">Alle</button>
+      <button class="chip" type="button" data-state="open">Offen</button>
+      <button class="chip" type="button" data-state="done">Abgeschlossen</button>
+    </div>
+    <div id="ordersList" class="rev-list"></div>
+  </section>
+
+  <!-- AUSZAHLUNGEN: eigene Seite wie Vinteds Guthaben (Stripe-Bausteine werden eingesetzt, alles bleibt in der App) -->
+  <section id="view-payout" class="view payout-page">
+    <button class="btn builder-back back-btn" type="button" data-back-me>Zurück</button>
+    <h2 class="payout-titel">Auszahlungen</h2>
+    <div class="payout-spalten">
+    <div class="payout-links">
+    <div class="payout-saldo">
+      <span class="muted small">Verfügbares Guthaben</span>
+      <strong class="payout-betrag" id="poVerfuegbar">0,00 €</strong>
+      <div class="payout-offen">
+        <span class="payout-offen-l">Noch auszuzahlen
+          <button class="payout-info" type="button" id="poInfo" aria-label="Warum wird Geld noch festgehalten?"><svg viewBox="0 0 24 24" width="18" height="18" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" aria-hidden="true"><circle cx="12" cy="12" r="9"/><path d="M12 11v5"/><circle cx="12" cy="7.8" r=".6" fill="currentColor"/></svg></button>
+        </span>
+        <span id="poAusstehend">0,00 €</span>
+      </div>
+      <button class="btn primary full payout-knopf" type="button" id="poAuszahlen" disabled>Auszahlen</button>
+    </div>
+    <div class="push-state">
+      <p id="payoutText">Wird geladen …</p>
+    </div>
+    </div>
+    <div class="payout-rechts">
+    <!-- Stripe-Bausteine (Connect embedded components) werden hier eingesetzt, alles bleibt in der App -->
+    <div class="payout-form" id="payoutForm" hidden>
+      <h3 class="payout-head">Deine Angaben</h3>
+      <div class="row2">
+        <label class="field">Vorname<input type="text" id="poVorname" autocomplete="given-name" maxlength="100"></label>
+        <label class="field">Nachname<input type="text" id="poNachname" autocomplete="family-name" maxlength="100"></label>
+      </div>
+      <label class="field">Geburtsdatum<input type="date" id="poGeburt" autocomplete="bday" min="1900-01-01"></label>
+      <label class="field">Straße und Hausnummer<input type="text" id="poStrasse" autocomplete="address-line1" maxlength="200"></label>
+      <div class="row2 payout-plz">
+        <label class="field">PLZ<input type="text" id="poPlz" autocomplete="postal-code" inputmode="numeric" maxlength="5" pattern="[0-9]{5}"></label>
+        <label class="field">Ort<input type="text" id="poOrt" autocomplete="address-level2" maxlength="100"></label>
+      </div>
+      <label class="field">Handynummer<input type="tel" id="poTelefon" autocomplete="tel" inputmode="tel" maxlength="30" placeholder="0151 23456789"></label>
+      <p class="muted small">Diese Angaben schreibt das Gesetz vor, damit du Geld bekommen kannst. Sie gehen verschlüsselt an unseren Zahlungspartner Stripe. Auf JAWNZ sieht sie niemand.</p>
+      <p class="pw-msg" id="poMsg" role="status"></p>
+      <button class="btn primary full" type="button" id="poWeiter">Weiter</button>
+    </div>
+    <div class="payout-stripe" id="payoutStripe"></div>
+    <div class="payout-karte" id="poKarte" hidden>
+      <h3 class="payout-head">Deine Angaben</h3>
+      <div class="payout-zeile" id="poNameZeile"><span class="muted">Name</span><span id="poName"></span></div>
+      <div class="payout-zeile" id="poBankZeile"><span class="muted">Bankkonto</span><span id="poBank"></span></div>
+      <button class="btn full" type="button" id="poVerwalten" aria-expanded="false">Angaben oder Bankkonto ändern</button>
+      <div class="payout-stripe" id="payoutVerwalten" hidden></div>
+    </div>
+    </div>
+    </div>
+    <p class="muted small" id="payoutInfo">Wenn du etwas verkaufst, bezahlt der Käufer sicher über Stripe. Dein Geld kommt auf dein Bankkonto, sobald das Paket zugestellt ist und der Käufer 2 Tage Zeit zum Prüfen hatte. Verkaufen kostet dich nichts.</p>
+    <p class="pw-msg" id="payoutMsg" role="status"></p>
+  </section>
+
+  <!-- KASSE: Checkout wie bei Vinted. Bezahlt wird mit Stripes Zahlungsfeld direkt in der App -->
+  <section id="view-kasse" class="view kasse-page">
+    <button class="btn builder-back back-btn" type="button" id="ksZurueck">Zurück</button>
+    <h2 class="payout-titel">Kasse</h2>
+    <div class="zwei-spalten">
+    <div>
+    <div class="kasse-teil">
+      <img id="ksBild" alt="" hidden>
+      <div class="kasse-teil-text"><b id="ksName"></b><span class="muted small" id="ksInfo"></span></div>
+      <b id="ksTeilPreis"></b>
+    </div>
+    <h3 class="payout-head">Lieferadresse</h3>
+    <div class="kasse-adresse" id="ksAdresse"></div>
+    <p class="muted small">Der Verkäufer sieht deine Adresse erst, wenn du bezahlt hast.</p>
+    <h3 class="payout-head">Zahlung</h3>
+    <div id="ksExpress"></div>
+    <p class="muted small kasse-oder" id="ksOder" hidden>oder</p>
+    <div class="kasse-art" id="ksArt" role="radiogroup" aria-label="Zahlungsart" hidden>
+      <label><input type="radio" name="ksArt" value="card" checked> <span>Karte</span></label>
+      <label><input type="radio" name="ksArt" value="paypal"> <span>PayPal</span></label>
+    </div>
+    <p class="muted small" id="ksPaypalHinweis" hidden>Du wirst zu PayPal weitergeleitet und kommst danach hierher zurück.</p>
+    <div class="kasse-zahlung" id="ksZahlung"></div>
+    </div>
+    <div>
+    <h3 class="payout-head">Preisübersicht</h3>
+    <div class="payout-zeile"><span class="muted">Artikelpreis</span><span id="ksArtikel"></span></div>
+    <div class="payout-zeile"><span class="muted">Versand</span><span id="ksVersand"></span></div>
+    <div class="payout-zeile"><span class="muted kasse-info-l">Plattformgebühr
+      <button class="payout-info" type="button" id="ksPlattformInfo" aria-label="Was ist die Plattformgebühr?"><svg viewBox="0 0 24 24" width="18" height="18" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" aria-hidden="true"><circle cx="12" cy="12" r="9"/><path d="M12 11v5"/><circle cx="12" cy="7.8" r=".6" fill="currentColor"/></svg></button>
+    </span><span id="ksPlattform"></span></div>
+    <div class="payout-zeile" id="ksSchutzZeile" hidden><span class="muted">Käuferschutz</span><span id="ksSchutz"></span></div>
+    <div class="payout-zeile kasse-summe"><span>Gesamtpreis</span><span id="ksSumme"></span></div>
+    <div class="kasse-ja">
+      <input type="checkbox" id="ksSchutzJa">
+      <div><label for="ksSchutzJa" id="ksSchutzText">Ich möchte den Käuferschutz buchen</label>
+        <button class="kasse-link" type="button" id="ksSchutzInfo">Was deckt der Käuferschutz ab?</button></div>
+    </div>
+    <div class="kasse-ja">
+      <input type="checkbox" id="ksAgb">
+      <label for="ksAgb">Ich akzeptiere die <a href="agb.html" target="_blank" rel="noopener">AGB</a> und die <a href="widerruf.html" target="_blank" rel="noopener">Widerrufsbelehrung</a>.</label>
+    </div>
+    <p class="auth-error" id="ksFehler" role="alert"></p>
+    <div class="kasse-leiste">
+      <div class="kasse-leiste-summe"><span class="muted small">Gesamtpreis</span><b id="ksGesamt"></b></div>
+      <button class="btn primary" type="button" id="ksZahlen">Zahlen</button>
+    </div>
+    <p class="muted small kasse-sicher">Deine Zahlungsdaten sind verschlüsselt und sicher. Bezahlt wird über unseren Zahlungspartner Stripe.</p>
+    </div>
+    </div>
+  </section>
+
   <!-- HINZUFÜGEN -->
   <section id="view-add" class="view">
     <div class="add-bar">
       <button class="add-close" type="button" id="addBack" aria-label="Schließen"><svg viewBox="0 0 24 24" width="24" height="24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" aria-hidden="true"><path d="M5 5l14 14M19 5L5 19"/></svg></button>
       <h2>Teil hinzufügen</h2>
     </div>
+    <div class="zwei-spalten">
+    <div>
     <h3 class="add-h">Fotos</h3>
     <div class="add-drop" id="dropzone">
       <label class="add-up-btn">
@@ -337,6 +470,8 @@ try { var t = localStorage.getItem('jawnz-theme'); if (t === 'light' || t === 'd
     <button class="btn full" type="button" id="upRemove">Hintergrund entfernen</button>
   </form>
 </dialog>
+    </div>
+    <div>
     <h3 class="add-h">Artikeldetails</h3>
     <label class="field">Name des Teils
       <input type="text" id="upName" maxlength="60" autocomplete="off">
@@ -360,11 +495,16 @@ try { var t = localStorage.getItem('jawnz-theme'); if (t === 'light' || t === 'd
       <span class="shade-line" hidden></span>
     </div>
     <label class="field">Sichtbarkeit
-      <select id="upVis"><option value="public" selected>Öffentlich (im Feed sichtbar)</option><option value="sale" id="upVisSale" hidden>Zum Verkauf</option><option value="private">Privat</option></select>
+      <select id="upVis"><option value="public" selected>Öffentlich (im Feed sichtbar)</option><option value="sale" id="upVisSale">Zum Verkauf</option><option value="private">Privat</option></select>
     </label>
-    <label class="field">Preis in € (optional)
-      <input type="text" id="upPrice" inputmode="decimal" maxlength="9" autocomplete="off" placeholder="z. B. 25">
-    </label>
+    <div class="row2">
+      <label class="field">Preis in € (optional)
+        <input type="text" id="upPrice" inputmode="decimal" maxlength="9" autocomplete="off" placeholder="z. B. 25">
+      </label>
+      <label class="field">Versand in €
+        <input type="text" id="upShipping" inputmode="decimal" maxlength="6" autocomplete="off" placeholder="z. B. 4,99">
+      </label>
+    </div>
     <label class="field">Notizen (optional)
       <textarea id="upNote" rows="2" maxlength="120" placeholder="z. B. Gekauft bei …, Pflegehinweis"></textarea>
       <span class="muted small field-hint">Bei „Öffentlich“ und „Zum Verkauf“ sehen andere deine Notizen.</span>
@@ -374,6 +514,8 @@ try { var t = localStorage.getItem('jawnz-theme'); if (t === 'light' || t === 'd
       <span class="spacer"></span>
       <button class="btn" type="button" id="upSkip">Verwerfen</button>
       <button class="btn primary" type="button" id="upAdd">Hinzufügen</button>
+    </div>
+    </div>
     </div>
     </div>
   </section>
@@ -561,11 +703,61 @@ try { var t = localStorage.getItem('jawnz-theme'); if (t === 'light' || t === 'd
     </label>
     <p class="muted small"><span>Dein Benutzername und die Nachricht gehen an die Person.</span> <span id="intNoPay">Bezahlt wird nicht über JAWNZ.</span></p>
     <p class="pay-hint" id="intPayHint" hidden><b>Zahlung direkt zwischen euch.</b> JAWNZ ist nur Vermittler, es läuft kein Geld über JAWNZ. Ohne Käuferschutz gibt es bei Betrug kein Geld zurück. Empfohlen: PayPal „Waren und Dienstleistungen“.</p>
+    <p class="pay-hint" id="intPayApp" hidden><b>Sicher in der App bezahlen.</b> Wird deine Anfrage angenommen, bezahlst du hier in JAWNZ, auf Wunsch mit Käuferschutz.</p>
     <p class="auth-error" id="intError" role="alert"></p>
     <div class="row">
       <span class="spacer"></span>
       <button class="btn" type="button" id="intCancel">Abbrechen</button>
       <button class="btn primary" type="button" id="intSend">Senden</button>
+    </div>
+  </form>
+</dialog>
+
+<dialog id="problemDialog">
+  <form method="dialog" onsubmit="return false">
+    <h2>Problem melden</h2>
+    <label class="field">Was passt nicht?
+      <select id="probReason">
+        <option value="">Bitte wählen</option>
+        <option value="fehlt">Paket nicht angekommen</option>
+        <option value="anders">Nicht wie beschrieben</option>
+        <option value="kaputt">Beschädigt angekommen</option>
+      </select>
+    </label>
+    <label class="field">Details (optional)
+      <input type="text" id="probText" maxlength="200">
+    </label>
+    <label class="field">Fotos (optional, bis zu 3)
+      <input type="file" id="probPhotos" accept="image/*" multiple>
+    </label>
+    <p class="muted small">Die Fotos sieht nur das JAWNZ-Team.</p>
+    <p class="muted small">Das Geld bleibt festgehalten, bis das JAWNZ-Team entschieden hat.</p>
+    <p class="auth-error" id="probError" role="alert"></p>
+    <div class="row">
+      <span class="spacer"></span>
+      <button class="btn" type="button" id="probCancel">Abbrechen</button>
+      <button class="btn primary" type="button" id="probSend">Melden</button>
+    </div>
+  </form>
+</dialog>
+
+<dialog id="shipDialog">
+  <form method="dialog" onsubmit="return false">
+    <h2>Sendungsnummer eintragen</h2>
+    <label class="field">Versandunternehmen
+      <select id="shipCarrier">
+        <option value="DHL">DHL</option>
+      </select>
+    </label>
+    <p class="muted small">Hermes und DPD kommen bald.</p>
+    <label class="field">Sendungsnummer
+      <input type="text" id="shipNr" autocomplete="off" autocapitalize="characters" spellcheck="false" maxlength="50" enterkeyhint="send">
+    </label>
+    <p class="auth-error" id="shipError" role="alert"></p>
+    <div class="row">
+      <span class="spacer"></span>
+      <button class="btn" type="button" id="shipCancel">Abbrechen</button>
+      <button class="btn primary" type="button" id="shipSend">Speichern</button>
     </div>
   </form>
 </dialog>
@@ -594,17 +786,6 @@ try { var t = localStorage.getItem('jawnz-theme'); if (t === 'light' || t === 'd
     <div class="row">
       <span class="spacer"></span>
       <button class="btn x-close" type="button" id="oldItemClose">Schließen</button>
-    </div>
-  </form>
-</dialog>
-
-<dialog id="ordersDialog" class="sheet">
-  <form method="dialog" onsubmit="return false">
-    <h2>Bestellverlauf</h2>
-    <div id="ordersList" class="rev-list"></div>
-    <div class="row">
-      <span class="spacer"></span>
-      <button class="btn x-close" type="button" id="ordersClose">Schließen</button>
     </div>
   </form>
 </dialog>
@@ -751,6 +932,7 @@ try { var t = localStorage.getItem('jawnz-theme'); if (t === 'light' || t === 'd
       <div class="set-group">
         <button class="set-row" type="button" data-open="account"><svg class="set-ic" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.7" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><circle cx="12" cy="8" r="4"/><path d="M4 21c1-4 4.500-6 8-6s7 2 8 6"/></svg><span>Konto</span></button>
         <button class="set-row" type="button" data-open="password"><svg class="set-ic" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.7" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><rect x="5" y="11" width="14" height="10" rx="2"/><path d="M8 11V8a4 4 0 0 1 8 0v3"/></svg><span>Passwort ändern</span></button>
+        <button class="set-row" type="button" id="payoutRow" hidden><svg class="set-ic" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.7" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><rect x="3" y="6" width="18" height="13" rx="2"/><path d="M3 10h18M7 15h3"/></svg><span>Auszahlungen</span></button>
       </div>
       <p class="set-head">App</p>
       <div class="set-group">
@@ -886,6 +1068,9 @@ try { var t = localStorage.getItem('jawnz-theme'); if (t === 'light' || t === 'd
           <li><b>Kommentare:</b> Was du unter Teilen schreibst, mit Datum. Kommentare sind mit deinem Benutzernamen für alle sichtbar, die das Teil sehen können. Du kannst deine Kommentare jederzeit löschen; auch die Person, der das Teil gehört, und die Moderation können sie entfernen.</li>
           <li><b>Fehlerprotokoll:</b> Tritt in der App ein unerwarteter Fehler auf, werden die Fehlermeldung, die Stelle im Programm, die Seite (ohne Benutzernamen) und die App-Version an den Betreiber gesendet. Es werden keine Inhalte deines Schranks oder deiner Nachrichten mitgeschickt. Die Meldungen werden nach 30 Tagen gelöscht.</li>
           <li><b>Käufe und Bewertungen:</b> Kaufanfragen, Angebote mit Betrag und Status, die Bestätigung des Erhalts sowie Bewertungen (Sterne und Text). Bewertungen sind auf dem Profil des Bewerteten öffentlich, mit dem Benutzernamen des Bewertenden. Der Rest ist nur für die beiden Beteiligten und bei Meldungen für die Moderation sichtbar.</li>
+          <li><b>Bezahlen in der App:</b> Bezahlt ein Käufer in der App, speichern wir die Beträge, den Stand des Kaufs, den Zeitpunkt der Zustimmung zu AGB, Widerrufsbelehrung und Käuferschutz, die Lieferadresse (Name, Straße, PLZ, Ort) und die Sendungsnummer. Der Verkäufer sieht die Lieferadresse erst nach der Zahlung. Kartendaten gibst du direkt bei Stripe ein, wir bekommen und speichern sie nicht.</li>
+          <li><b>Auszahlungen:</b> Wer Zahlungen in der App annehmen will, gibt Name, Geburtsdatum, Anschrift, Telefonnummer und Bankverbindung an. Diese Angaben gehen an Stripe; wir speichern nur die Kennung des Stripe-Kontos und dessen Stand.</li>
+          <li><b>Probleme beim Kauf:</b> Meldest du ein Problem, speichern wir den Grund, deinen Text und deine Fotos. Die Fotos sieht nur das Jawnz-Team.</li>
           <li><b>Besitzerverlauf:</b> Wechselt ein Teil über Jawnz den Besitzer, werden Benutzername und Datum des bisherigen Besitzers im Verlauf des Teils gespeichert und auf der Seite des Teils öffentlich angezeigt. Auf Wunsch wird dein Name aus dem Verlauf entfernt (E-Mail an die Adresse im Impressum).</li>
           <li><b>Mitteilungen (Push):</b> Erlaubst du Mitteilungen in der App, wird die Kennung deines Geräts (Push-Token) zusammen mit deinem Konto gespeichert, ebenso welche Arten von Mitteilungen du möchtest. Der Text der Mitteilung (zum Beispiel der Anfang einer Nachricht) wird über den Push-Dienst von Apple an dein Gerät gesendet. Beim Abmelden wird das Gerät von deinem Konto gelöst. Du kannst Mitteilungen jederzeit in der App (Einstellungen → Mitteilungen) oder in den Geräteeinstellungen abschalten.</li>
           <li><b>Moderation und Staff Picks:</b> Von Jawnz beauftragte Helfer können Meldungen und die gemeldeten öffentlichen Inhalte einsehen und öffentliche Teile als Staff Pick hervorheben. Ihre Aktionen werden protokolliert. E-Mail-Adressen der Nutzer sehen Helfer nicht.</li>
@@ -898,6 +1083,9 @@ try { var t = localStorage.getItem('jawnz-theme'); if (t === 'light' || t === 'd
         <h3>Empfänger und Dienstleister</h3>
         <ul>
           <li><b>Supabase</b> (Datenbank, Anmeldung, Dateispeicher): Die Daten liegen auf Servern in der EU (Region West EU, Irland). Mit dem Anbieter besteht ein Auftragsverarbeitungsvertrag nach Art. 28 DSGVO.</li>
+          <li><b>Stripe</b> (Stripe Payments Europe, Ltd., Irland; Zahlungen und Auszahlungen): Stripe erhält die Zahlungsdaten, Name und Lieferadresse sowie bei Verkäufern die Angaben für das Auszahlungskonto. Stripe verarbeitet diese Daten auch in eigener Verantwortung, etwa gegen Betrug und zur Erfüllung gesetzlicher Pflichten, teilweise in den USA. Es gilt die <a href="https://stripe.com/de/privacy" target="_blank" rel="noopener">Datenschutzerklärung von Stripe</a>.</li>
+          <li><b>Google</b> (Adressvorschläge an der Kasse): Tippst du deine Lieferadresse in das Feld von Stripe, können die Eingaben für Vorschläge an Google übertragen werden.</li>
+          <li><b>DHL</b> (Sendungsverfolgung): Wir fragen bei DHL mit der Sendungsnummer nach, ob das Paket zugestellt ist.</li>
           <li><b>GitHub Pages</b> (Auslieferung der App-Dateien): Beim Aufruf wird technisch bedingt deine IP-Adresse an GitHub übertragen.</li>
           <li><b>Apple</b> (Push-Mitteilungen in der iOS-App, Apple Push Notification Service): Apple erhält dafür die Kennung deines Geräts und den Text der Mitteilung. Es gelten die Datenschutzbestimmungen von Apple.</li>
           <li><b>jsDelivr und IMG.LY</b> (Programmbibliotheken und Modelle für Freistellen und Ähnlichkeit): Sie werden beim ersten Gebrauch geladen, dabei sieht der Anbieter deine IP-Adresse. Deine Fotos werden dafür nicht hochgeladen, die Verarbeitung läuft auf deinem Gerät.</li>
@@ -922,7 +1110,7 @@ try { var t = localStorage.getItem('jawnz-theme'); if (t === 'light' || t === 'd
         <ol>
         <li>Jawnz ist eine Plattform, auf der Nutzer ihren digitalen Kleiderschrank anlegen, ausgewählte Teile öffentlich zeigen, Teile zum Verkauf einstellen, eine Wunschliste führen und die Schränke anderer Nutzer ansehen können. Teile sind immer Einzelstücke.</li>
         <li>Nutzer können Inhalte zu eigenen Teilen (eigene Fotos und Texte, auch aus eigenen Anzeigen auf anderen Plattformen) hochladen und in Jawnz übernehmen. Screenshots dürfen dabei nur selbst aufgenommene Fotos enthalten (§ 5 Nr. 2). Jawnz liest dafür keine Links fremder Plattformen aus.</li>
-        <li><strong>Jawnz ist nicht Vertragspartei der Kaufverträge.</strong> Kaufverträge kommen ausschließlich zwischen Käufer und Verkäufer zustande. Jawnz verkauft, prüft, lagert oder versendet keine Ware, nimmt keine Zahlungen entgegen und leitet keine Zahlungen weiter.</li>
+        <li><strong>Jawnz ist nicht Vertragspartei der Kaufverträge.</strong> Kaufverträge kommen ausschließlich zwischen Käufer und Verkäufer zustande. Jawnz verkauft, prüft, lagert oder versendet keine Ware. Zahlungen in der App wickelt der Zahlungsdienstleister Stripe ab (§ 6a); Jawnz selbst verwahrt kein Geld der Nutzer.</li>
         <li>Jawnz überprüft weder Angebote noch Echtheit, Zustand oder Rechtmäßigkeit der angebotenen Teile.</li>
         <li><strong>Staff Picks:</strong> Jawnz und von Jawnz beauftragte Helfer können öffentliche Teile als „Staff Pick“ hervorheben. Darauf besteht kein Anspruch. Ein Staff Pick ist keine Prüfung, Echtheitsbestätigung oder Kaufempfehlung. Jawnz kann einen Staff Pick jederzeit wieder entfernen.</li>
         <li><strong>Mitteilungen:</strong> In der App kann Jawnz Push-Mitteilungen senden, zum Beispiel bei neuen Nachrichten, Kaufanfragen, Angeboten, Bestellungen, Bewertungen, neuen Followern und Hinweisen des Jawnz-Teams. Sie sind freiwillig und lassen sich in den Einstellungen der App unter „Mitteilungen“ je Art sowie in den Einstellungen des Geräts abschalten.</li>
@@ -938,7 +1126,12 @@ try { var t = localStorage.getItem('jawnz-theme'); if (t === 'light' || t === 'd
         </ol>
 
         <h3>§ 4 Kosten</h3>
-        <p>Die Nutzung von Jawnz ist derzeit kostenlos. Jawnz erhebt keine Provision auf Verkäufe. Sollten künftig Entgelte eingeführt werden, gilt dies nur nach vorheriger Ankündigung und mit Zustimmung der Nutzer (§ 14).</p>
+        <ol>
+        <li>Die Nutzung von Jawnz ist kostenlos. Verkäufer zahlen keine Gebühren und keine Provision.</li>
+        <li>Bezahlt der Käufer in der App (§ 6a), zahlt er zusätzlich zum Artikelpreis und zum Versand eine <strong>Plattformgebühr</strong> von 1,5 % des Gesamtbetrags zuzüglich 0,25 €. Sie fällt bei jeder Zahlart gleich an und deckt die Zahlungsabwicklung und den Betrieb von Jawnz.</li>
+        <li>Bucht der Käufer freiwillig den <strong>Käuferschutz</strong> (§ 6a Nr. 4), kostet er 1,3 % des Artikelpreises zuzüglich 0,47 €, mindestens 1 €.</li>
+        <li>Alle Beträge werden vor dem Bezahlen einzeln und im Gesamtpreis angezeigt. Weitere Entgelte führt Jawnz nur nach vorheriger Ankündigung und mit Zustimmung der Nutzer ein (§ 14).</li>
+        </ol>
 
         <h3>§ 5 Eingestellte Inhalte und Angebote</h3>
         <ol>
@@ -951,13 +1144,34 @@ try { var t = localStorage.getItem('jawnz-theme'); if (t === 'light' || t === 'd
         <h3>§ 6 Kaufverträge zwischen Nutzern</h3>
         <ol>
         <li>Ein Angebot auf Jawnz ist eine Aufforderung an andere Nutzer, ein Angebot abzugeben. Ein Kaufvertrag kommt zustande, wenn der Verkäufer die Anfrage oder das Angebot eines Käufers annimmt. Da Teile Einzelstücke sind, kann pro Teil nur ein Vertrag geschlossen werden.</li>
-        <li>Die Zahlung erfolgt direkt zwischen Käufer und Verkäufer über PayPal oder einen anderen von beiden akzeptierten Weg. Für PayPal gelten allein die Bedingungen von PayPal, auch für dessen Käuferschutz. Jawnz hat darauf keinen Einfluss.</li>
+        <li>Der Käufer bezahlt in der App (§ 6a), sobald der Verkäufer dafür freigeschaltet ist. Sonst erfolgt die Zahlung direkt zwischen Käufer und Verkäufer über PayPal oder einen anderen von beiden akzeptierten Weg; dafür gelten allein die Bedingungen des jeweiligen Anbieters, bei PayPal auch für dessen Käuferschutz.</li>
         <li>Bei Zahlung über PayPal ist die Zahlungsart „Waren und Dienstleistungen“ zu verwenden. Die Zahlungsart „Freunde und Familie“ darf für Verkäufe weder verlangt noch genutzt werden, weil dabei kein PayPal-Käuferschutz besteht.</li>
-        <li>Versand und Übergabe, Versandkosten, Gefahrübergang und Rückabwicklung vereinbaren Käufer und Verkäufer untereinander. Verkäufer versenden die Ware zügig nach Zahlungseingang, Käufer zahlen zügig nach Vertragsschluss.</li>
-        <li>Für Mängel und Pflichtverletzungen haftet der Verkäufer nach den gesetzlichen Vorschriften. Jawnz ist dafür nicht verantwortlich und übernimmt keine Garantie, keinen Käuferschutz und keine Vermittlung bei Streitigkeiten. Streitigkeiten klären die Nutzer unter sich, bei Zahlungsproblemen auch über PayPal.</li>
-        <li>Ein gesetzliches Widerrufsrecht besteht nur, wenn der Verkäufer Unternehmer ist.</li>
+        <li>Bei Zahlung in der App gilt der vom Verkäufer beim Einstellen angegebene Versandpreis. Sonst vereinbaren Käufer und Verkäufer Versand, Versandkosten, Gefahrübergang und Rückabwicklung untereinander. Verkäufer versenden die Ware innerhalb von 5 Tagen nach Zahlungseingang, Käufer zahlen zügig nach Vertragsschluss.</li>
+        <li>Für Mängel und Pflichtverletzungen haftet der Verkäufer nach den gesetzlichen Vorschriften. Jawnz übernimmt dafür keine Garantie. Ein Geld-zurück-Verfahren über Jawnz gibt es nur mit gebuchtem Käuferschutz (§ 6a Nr. 4). Ohne Käuferschutz klären Käufer und Verkäufer Streitigkeiten unter sich; gesetzliche Rechte des Käufers gegenüber dem Verkäufer bleiben unberührt.</li>
+        <li>Beim Kauf von einem privaten Verkäufer besteht kein gesetzliches Widerrufsrecht; es besteht nur, wenn der Verkäufer Unternehmer ist. Für die Leistungen von Jawnz selbst (Plattformgebühr, Käuferschutz) gilt die <a href="widerruf.html">Widerrufsbelehrung</a>.</li>
         <li><strong>Ablauf in der App:</strong> Der Verkäufer nimmt das Angebot des Käufers an, das Teil wird dann für diesen Käufer reserviert. Hat der Verkäufer das Teil als „verkauft“ markiert und ist es beim Käufer angekommen, bestätigt der Käufer in der App den Erhalt. Erst mit dieser Bestätigung wechselt das Teil in den Kleiderschrank des Käufers, und der bisherige Besitzer erscheint im Verlauf des Teils. Erst danach können sich Käufer und Verkäufer gegenseitig bewerten (§ 9). Der Verkäufer kann eine Reservierung wieder aufheben. Die Bestätigung des Erhalts ersetzt weder die Prüfung der Ware durch den Käufer noch begründet sie Ansprüche gegen Jawnz.</li>
         <li>In begründeten Ausnahmefällen, zum Beispiel bei Betrugsverdacht, Verstößen gegen diese Bedingungen oder technischen Fehlern, kann Jawnz die Übergabe eines Teils bestätigen oder einen Verkauf rückgängig machen, soweit das den Beteiligten zumutbar ist.</li>
+        </ol>
+
+        <h3>§ 6a Bezahlen in der App und Käuferschutz</h3>
+        <ol>
+        <li>Die Zahlung in der App wickelt die Stripe Payments Europe, Ltd. („Stripe“) ab. Der Käufer zahlt den Gesamtpreis (Artikelpreis, Versand, Plattformgebühr und gegebenenfalls Käuferschutz). Artikelpreis und Versand gehen ungekürzt auf das Stripe-Konto des Verkäufers; Plattformgebühr und Käuferschutz erhält Jawnz.</li>
+        <li>Vor dem Bezahlen muss der Käufer diese Bedingungen und die Widerrufsbelehrung akzeptieren. Jawnz speichert je Bestellung den Zeitpunkt der Zustimmung und die Fassung der Texte.</li>
+        <li>Das Geld wird für den Verkäufer erst freigegeben, wenn der Käufer in der App bestätigt, dass alles in Ordnung ist, spätestens 2 Tage nach der Zustellung. Bis dahin bleibt es bei Stripe festgehalten.</li>
+        <li><strong>Käuferschutz (freiwillig):</strong> Der Käufer kann den Käuferschutz vor dem Bezahlen gesondert buchen; er ist nicht voreingestellt. Mit Käuferschutz kann der Käufer in der App einen Antrag auf Erstattung stellen, solange das Geld noch nicht freigegeben ist, wenn das Teil nicht ankommt, beim Versand beschädigt wurde oder erheblich von der Beschreibung abweicht (zum Beispiel eine Fälschung). Jawnz prüft den Antrag anhand der Angaben beider Seiten und kann den Kaufpreis samt Versand ganz oder teilweise erstatten; eine Rücksendung kann verlangt werden. Der Käuferschutz selbst wird nicht erstattet, wenn der Antrag abgelehnt wird.</li>
+        <li>Ohne gebuchten Käuferschutz gibt es kein Erstattungsverfahren über Jawnz. Gesetzliche Ansprüche gegen den Verkäufer bleiben in jedem Fall unberührt.</li>
+        </ol>
+
+        <h3>§ 6b Verkaufen mit Bezahlung in der App</h3>
+        <ol>
+        <li>Damit Käufer in der App bezahlen können, richtet der Verkäufer unter „Auszahlungen“ ein Auszahlungskonto bei Stripe ein. Dafür gilt zusätzlich die <a href="https://stripe.com/de/legal/connect-account" target="_blank" rel="noopener">Vereinbarung für verbundene Konten von Stripe</a>. Die verlangten Angaben (zum Beispiel Name, Geburtsdatum, Anschrift, Telefonnummer und Bankverbindung) müssen wahr und aktuell sein. Stripe kann weitere Nachweise verlangen und Zahlungen oder Auszahlungen ablehnen oder aussetzen.</li>
+        <li>Der Verkäufer bekommt den Artikelpreis und den Versandpreis ohne Abzug. Verkaufen kostet nichts.</li>
+        <li>Der Verkäufer verschickt erst, wenn die App den Kauf als bezahlt anzeigt, und zwar innerhalb von 5 Tagen an die dort angezeigte Lieferadresse, mit Sendungsnummer, die er in der App einträgt. Die Lieferadresse darf nur für den Versand dieses Kaufs verwendet werden. Bis zur Zustellung trägt der Verkäufer die Nachweispflicht für den Versand; bewahre deshalb den Einlieferungsbeleg auf.</li>
+        <li>Das Geld wird freigegeben, wenn der Käufer den Erhalt bestätigt, sonst 2 Tage nach der erkannten Zustellung. Die Zustellung wird derzeit nur bei Sendungen mit DHL automatisch erkannt. Bei anderen Versanddiensten wird das Geld mit der Bestätigung des Käufers oder nach Prüfung durch Jawnz freigegeben. Wird eine Sendung nach 14 Tagen nicht als zugestellt erkannt, prüft Jawnz den Fall; das Geld wird dann nicht automatisch freigegeben.</li>
+        <li>Meldet der Käufer mit gebuchtem Käuferschutz ein Problem, bleibt das Geld festgehalten, bis Jawnz entschieden hat. Der Verkäufer kann seine Sicht schildern und Nachweise schicken.</li>
+        <li>Nach der Freigabe kann der Verkäufer sein Guthaben unter „Auszahlungen“ auf sein Bankkonto auszahlen lassen. Wie lange die Überweisung dauert, hängt von Stripe und der Bank ab.</li>
+        <li>Verschickt der Verkäufer nicht, gibt es das Teil nicht oder ist ein Antrag nach § 6a Nr. 4 berechtigt, kann Jawnz den Kauf rückabwickeln und dem Käufer den gezahlten Betrag erstatten. Artikelpreis und Versand werden dann vom Stripe-Konto des Verkäufers zurückgebucht.</li>
+        <li>Wird eine Zahlung aus Gründen zurückgebucht, die der Verkäufer zu vertreten hat (zum Beispiel nicht verschickt oder gefälschte Ware), kann Jawnz den betroffenen Betrag vom Verkäufer zurückverlangen.</li>
         </ol>
 
         <h3>§ 7 Private und gewerbliche Verkäufer</h3>
@@ -1026,7 +1240,7 @@ try { var t = localStorage.getItem('jawnz-theme'); if (t === 'light' || t === 'd
         <li>Nutzer dürfen Rechte und Pflichten aus diesem Vertrag nicht ohne Zustimmung des Anbieters auf Dritte übertragen. Der Anbieter darf den Vertrag auf einen Rechtsnachfolger übertragen und informiert die Nutzer vorher; diese können dann kündigen.</li>
         </ol>
 
-        <p class="muted small">Stand: 24. November 2026</p>
+        <p class="muted small">Stand: 24. November 2026 (Entwurf der Änderungen zum Bezahlen in der App: 12. Dezember 2026)</p>
       </div>
     </div>
     <div class="row">
@@ -1075,6 +1289,33 @@ try { var t = localStorage.getItem('jawnz-theme'); if (t === 'light' || t === 'd
     <h3 id="chatMenuWho" data-no-i18n></h3>
     <button class="btn full danger" type="button" id="chatMenuDelete">Chat löschen</button>
     <button class="btn full" type="button" id="chatMenuCancel">Abbrechen</button>
+  </form>
+</dialog>
+
+<dialog id="auszahlenDialog" aria-labelledby="azTitel">
+  <form method="dialog" onsubmit="return false">
+    <h2 id="azTitel">Auszahlen</h2>
+    <div class="payout-zeile"><span class="muted">Auf dein Konto</span><span id="azBank"></span></div>
+    <label class="field az-feld">Betrag (€)
+      <input type="text" id="azBetrag" inputmode="decimal" autocomplete="off" enterkeyhint="done">
+    </label>
+    <p class="muted small" id="azHinweis"></p>
+    <p class="auth-error" id="azFehler" role="alert"></p>
+    <button class="btn primary full" type="button" id="azSenden">Auszahlung</button>
+  </form>
+</dialog>
+
+<dialog id="festDialog" aria-labelledby="festTitel">
+  <form method="dialog" onsubmit="return false">
+    <h2 id="festTitel">Warum wird Geld noch festgehalten?</h2>
+    <p>Das Geld aus einem Verkauf wartet hier, bis der Kauf sicher abgeschlossen ist. Das ist zum Beispiel so, wenn:</p>
+    <ul class="fest-liste">
+      <li>das Paket noch unterwegs ist und noch nicht beim Käufer angekommen ist.</li>
+      <li>der Käufer den Artikel noch nicht bestätigt hat. Nach der Zustellung hat er 2 Tage Zeit zum Prüfen. Meldet er sich nicht, wird das Geld danach automatisch freigegeben.</li>
+      <li>es ein Problem gibt, das noch geklärt wird, zum Beispiel weil der Artikel nicht der Beschreibung entspricht.</li>
+    </ul>
+    <p>Sobald das Geld freigegeben ist, steht es oben bei „Verfügbares Guthaben“ und du kannst es auszahlen.</p>
+    <button class="btn primary full" type="button" id="festOk">Verstanden</button>
   </form>
 </dialog>
 

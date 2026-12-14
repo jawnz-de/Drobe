@@ -95,13 +95,14 @@ async function addLayer(it) {
   if (GROUPS.Oberteile.includes(it.category)) {
     const tops = () => state.outfit.layers.filter((l) => GROUPS.Oberteile.includes(itemById(l.itemId)?.category));
     let dropped = false;
-    while (tops().length >= MAX_OBERTEILE) { // das älteste Oberteil weicht (seq zählt das Hinzufügen; geladene Teile haben keine und gelten als älter)
-      const oldest = tops().reduce((a, b) => ((a.seq || 0) <= (b.seq || 0) ? a : b));
+    while (tops().length >= MAX_OBERTEILE) { // die Jacke bleibt: erst weicht das älteste Shirt bzw. der älteste Pullover (seq zählt das Hinzufügen; geladene Teile haben keine und gelten als älter)
+      const inner = tops().filter((l) => itemById(l.itemId)?.category !== 'Jacken');
+      const oldest = (inner.length ? inner : tops()).reduce((a, b) => ((a.seq || 0) <= (b.seq || 0) ? a : b));
       state.outfit.layers = state.outfit.layers.filter((l) => l !== oldest);
       if (state.selected === oldest.uid) state.selected = null;
       dropped = true;
     }
-    if (dropped) toast('Höchstens 2 Oberteile: das älteste wurde ersetzt');
+    if (dropped) toast('Höchstens 2 Oberteile: eins wurde ersetzt');
   }
   const layer = { uid: uid(), seq: ++layerSeq, itemId: it.id, x: 0.3, y: 0.3, w };
   // Standard-Stapelreihenfolge einhalten (Jacke hinter Oberteil usw.)

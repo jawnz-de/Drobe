@@ -3,7 +3,7 @@
 const upDlg = $('uploadDialog');
 const BG_LIB = 'https://cdn.jsdelivr.net/npm/@imgly/background-removal@1.5.5/+esm';
 // Nach dem Hinzufügen zurück zur Liste, in die das Teil gekommen ist
-const leaveAddPage = () => { if (state.view === 'add') { ['upName', 'upBrand', 'upSize', 'upCond', 'upColor', 'upPrice', 'upNote'].forEach((id) => { $(id).value = ''; }); $('upVis').value = 'public'; showView('closet'); } };
+const leaveAddPage = () => { if (state.view === 'add') { ['upName', 'upBrand', 'upSize', 'upCond', 'upColor', 'upPrice', 'upShipping', 'upNote'].forEach((id) => { $(id).value = ''; }); $('upVis').value = 'public'; showView('closet'); } };
 let upCur = null, upLoading = Promise.resolve();
 
 function trimAlpha(canvas) {
@@ -907,7 +907,9 @@ function upItemDetails() {
   if (need) { toast('Bitte gib ' + need[1] + ' an'); $(need[0]).focus(); return null; }
   const raw = $('upPrice').value.trim().replace(',', '.');
   if (raw && !(Number.isFinite(Number(raw)) && Number(raw) >= 0 && Number(raw) <= PRICE_MAX)) { toast('Der Preis sieht nicht richtig aus'); $('upPrice').focus(); return null; }
-  return cleanDetails({ brand: $('upBrand').value, size: $('upSize').value, cond: $('upCond').value, color: $('upColor').value, hex: pickedShade($('upColor')), pick: !!pickedShade($('upColor')), vis: $('upVis').value, price: upPriceValue() }, 'items');
+  const ship = $('upShipping').value.trim().replace(',', '.');
+  if (ship && !(Number.isFinite(Number(ship)) && Number(ship) >= 0 && Number(ship) <= SHIPPING_MAX)) { toast('Der Versandpreis sieht nicht richtig aus (höchstens 100 €)'); $('upShipping').focus(); return null; }
+  return cleanDetails({ brand: $('upBrand').value, size: $('upSize').value, cond: $('upCond').value, color: $('upColor').value, hex: pickedShade($('upColor')), pick: !!pickedShade($('upColor')), vis: $('upVis').value, price: upPriceValue(), shipping: ship ? Math.round(Number(ship) * 100) / 100 : undefined }, 'items');
 }
 $('upAdd').addEventListener('click', async () => {
   const u = upCur;

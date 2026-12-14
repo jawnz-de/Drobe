@@ -524,6 +524,7 @@ const Profile = (() => {
       sub.firstChild.replaceChildren(b);
     }
     if (it.vis === 'sale' && it.price != null) info.append(el('p', 'item-price', money(it.price)));
+    if (it.vis === 'sale' && it.price != null && it.shipping != null) info.append(el('p', 'muted small item-shipping', it.shipping > 0 ? '+ ' + money(it.shipping) + ' Versand' : 'Kostenloser Versand'));
     const stats = itemStatsBox(data.username, id, own && it.vis !== 'private'); // Likes für alle, Aufrufe nur für den Besitzer
     info.append(stats);
     let goBtn = null;
@@ -922,28 +923,48 @@ const Profile = (() => {
 
   // Bestellverlauf: meine Käufe und Verkäufe (angenommene Angebote)
   const ORDER_STATE = { reserved: 'reserviert', sold: 'verkauft, wartet auf Erhalt', done: 'abgeschlossen' };
-  async function openOrders() {
-    const d = $('ordersDialog'), box = $('ordersList'), sb = Cloud.client();
-    if (!d.open) d.showModal();
+  let orders = null; // zuletzt geladene Bestellungen; die Filter darüber wirken ohne neu zu laden
+  const orderFilter = { side: '', state: '' };
+  async function loadOrders() {
+    const box = $('ordersList'), sb = Cloud.client();
+    orders = null;
+    box.replaceChildren(); // keine alte Liste stehen lassen, ihre Filter wirken erst wieder mit den neuen Daten
     if (!sb || !navigator.onLine) return message(box, 'Dafür brauchst du eine Internetverbindung.');
     message(box, 'Lade …', { loading: true });
     try {
       const { data, error } = await sb.rpc('my_orders');
       if (error) throw error;
-      box.replaceChildren();
-      if (!data || !data.length) return message(box, 'Noch keine Bestellungen.');
-      for (const o of data) {
-        const b = el('button', 'member order');
-        b.type = 'button';
-        const t = el('span', 'order-text');
-        t.append(el('b', null, brandName(o)),
-          el('span', 'muted small', (o.buyer ? 'Gekauft von @' : 'Verkauft an @') + o.other + ' · ' + new Date(o.at).toLocaleDateString('de-DE')),
-          el('span', 'muted small', ORDER_STATE[o.state] || o.state));
-        b.append(t, el('b', 'order-price', money(o.amount)));
-        b.onclick = () => { d.close(); openOrderChat(o); };
-        box.append(b);
-      }
-    } catch (e) { console.error(e); message(box, 'Der Bestellverlauf konnte nicht geladen werden.', { retry: openOrders }); }
+      orders = data || [];
+      renderOrders();
+    } catch (e) { console.error(e); message(box, 'Der Bestellverlauf konnte nicht geladen werden.', { retry: loadOrders }); }
+  }
+  function renderOrders() {
+    if (!orders) return;
+    const box = $('ordersList');
+    box.replaceChildren();
+    if (!orders.length) return message(box, 'Noch keine Bestellungen.');
+    const list = orders.filter((o) => (!orderFilter.side || (orderFilter.side === 'buy') === !!o.buyer)
+      && (!orderFilter.state || (orderFilter.state === 'done') === (o.state === 'done')));
+    if (!list.length) return message(box, 'Hier ist gerade nichts.');
+    // Am Computer stehen die offenen Bestellungen zusammen oben (Reihenfolge und Überschriften per CSS, am Handy unsichtbar)
+    for (const [done, title] of [[false, 'Offen'], [true, 'Abgeschlossen']]) {
+      const n = list.filter((o) => (o.state === 'done') === done).length;
+      if (!n) continue;
+      const h = el('h3', 'orders-group' + (done ? ' done' : ''), title);
+      h.append(el('span', 'muted', String(n)));
+      box.append(h);
+    }
+    for (const o of list) {
+      const b = el('button', 'member order' + (o.state === 'done' ? ' done' : ''));
+      b.type = 'button';
+      const t = el('span', 'order-text');
+      t.append(el('b', null, brandName(o)),
+        el('span', 'muted small', (o.buyer ? 'Gekauft von @' : 'Verkauft an @') + o.other + ' · ' + new Date(o.at).toLocaleDateString('de-DE')),
+        el('span', 'muted small', ORDER_STATE[o.state] || o.state));
+      b.append(t, el('b', 'order-price', money(o.amount)));
+      b.onclick = () => openOrderChat(o);
+      box.append(b);
+    }
   }
 
   // Die Unterhaltung, in der die Bestellung vereinbart wurde: gleiche Person, gleiche Seite, gleiches Teil.
@@ -1031,6 +1052,14 @@ const Profile = (() => {
     } finally { $('repSend').disabled = false; }
   }
 
+  // Nur wenn in der App bezahlt werden kann, ändern sich die Texte; sonst (und ohne Migration 0093) bleiben die alten
+  async function kannInApp(other, ichVerkaufe, dann) {
+    try {
+      const { data } = await Cloud.client().rpc('kauf_in_app', { p_other: other, p_ich_verkaufe: ichVerkaufe });
+      if (data === true) dann();
+    } catch (e) { /* alter Text bleibt */ }
+  }
+
   /* ---------- Interesse / Kaufanfrage ---------- */
   let intCtx = null;
   function askInterest(kind, to, rec) {
@@ -1039,6 +1068,15 @@ const Profile = (() => {
     $('intTitle').textContent = buy ? 'Kaufanfrage' : 'Nachricht schicken';
     $('intMsgLbl').textContent = buy ? 'Nachricht (optional)' : 'Nachricht';
     $('intPayHint').hidden = $('intNoPay').hidden = !buy;
+    $('intPayApp').hidden = true;
+    if (buy) {
+      const ctx = intCtx;
+      kannInApp(to, false, () => {
+        if (intCtx !== ctx) return;
+        $('intPayHint').hidden = $('intNoPay').hidden = true;
+        $('intPayApp').hidden = false;
+      });
+    }
     $('intWhat').textContent = to + ' · ' + (rec.name || '');
     $('intMsg').value = '';
     $('intError').textContent = '';
@@ -1271,6 +1309,8 @@ const Profile = (() => {
       return;
     } else if (o.listing === 'sold') {
       box.append(el('p', 'muted small offer-note', 'Dieses Teil ist verkauft.'));
+      // Über die App bezahlt: Sendungsnummer eintragen (Verkäufer) bzw. ansehen, nach einer Erstattung der Hinweis dazu
+      if (o.status === 'accepted' || o.status === 'withdrawn') { const ship = el('div', 'offer-ship'); box.append(ship); showShipping(ship, o); }
       if (o.status === 'accepted') {
         if (!o.confirmed) {
           if (o.buyer) {
@@ -1296,7 +1336,26 @@ const Profile = (() => {
     } else if (o.status !== 'accepted') { // abgelehnt oder zurückgezogen: der Verkäufer kann trotzdem einen Preis nennen
       if (canCounter) act('Gegenangebot senden', 'btn', () => askCounter(o));
     } else {
-      box.append(el('p', 'muted small offer-note', 'Die Bezahlung läuft direkt zwischen euch. Empfohlen: PayPal „Waren und Dienstleistungen“, sonst gibt es bei Betrug kein Geld zurück.'));
+      const note = el('p', 'muted small offer-note', 'Die Bezahlung läuft direkt zwischen euch. Empfohlen: PayPal „Waren und Dienstleistungen“, sonst gibt es bei Betrug kein Geld zurück.');
+      box.append(note);
+      // Bezahlen in der App (Stripe, Etappe 2): solange getestet wird, nur wenn kauf_moeglich es erlaubt (Admins, Verkäufer mit Stripe-Konto)
+      // Verkäufer: passender Text, wenn der Käufer in der App bezahlen kann (Migration 0093)
+      if (o.seller) kannInApp(thread.other, true, () => {
+        note.textContent = 'Der Käufer bezahlt sicher in der App. Verschick das Teil erst, wenn hier „Bezahlt“ steht. Dein Geld wird nach der Zustellung freigegeben.';
+      });
+      if (typeof Kasse !== 'undefined') {
+        const ctx = { ...thread };
+        Cloud.client().rpc('kauf_moeglich', { p_offer: o.id }).then(({ data }) => {
+          if (!data || !thread || thread.id !== ctx.id) return;
+          if (data.kauf && ['bezahlt', 'versendet', 'zugestellt', 'freigegeben'].includes(data.kauf.status)) { note.textContent = 'Bezahlt wurde sicher in der App.'; return; }
+          if (!o.buyer || !data.bezahlbar) return;
+          note.textContent = 'Bezahle sicher in der App. Auf Wunsch mit Käuferschutz: Dann bekommst du dein Geld zurück, wenn das Teil nicht ankommt oder nicht der Beschreibung entspricht.';
+          const b = el('button', 'btn primary', 'Jetzt bezahlen'); b.type = 'button';
+          b.onclick = () => Kasse.open(o.id, ctx);
+          actions.prepend(b);
+          if (!actions.parentNode) box.append(actions);
+        }).catch(() => { /* ohne Migration 0083: alter Ablauf */ });
+      }
       if (o.seller) {
         act('Als verkauft markieren', 'btn primary', async () => {
           if (!(await askConfirm('Als verkauft markieren? Das Teil wird privat gestellt. Es wechselt in den Kleiderschrank des Käufers, sobald er den Erhalt bestätigt.', 'Verkauft'))) return;
@@ -1313,6 +1372,129 @@ const Profile = (() => {
       }
     }
     if (actions.children.length) box.append(actions);
+  }
+  /* Versand eines in der App bezahlten Teils (Migration 0086). Der Stand wird gemerkt, damit die Karte beim
+     Nachladen alle 10 Sekunden nicht flackert. */
+  const TRACK_URL = {
+    DHL: 'https://www.dhl.de/de/privatkunden/pakete-empfangen/verfolgen.html?piececode=',
+    Hermes: 'https://www.myhermes.de/empfangen/sendungsverfolgung/sendungsinformation#',
+    DPD: 'https://tracking.dpd.de/status/de_DE/parcel/',
+    GLS: 'https://gls-group.com/DE/de/paketverfolgung?match=',
+  };
+  const kaufSeen = {};
+  function showShipping(box, o) {
+    const draw = (k) => {
+      box.replaceChildren();
+      if (!k) return;
+      if (k.status === 'erstattet') {
+        box.append(el('p', 'muted small offer-note', o.seller ? 'Das JAWNZ-Team hat dem Käufer das Geld zurückgegeben.' : 'Du bekommst dein Geld zurück. Je nach Bank dauert das ein paar Tage.'));
+        return;
+      }
+      if (k.status === 'bezahlt') {
+        box.append(el('p', 'muted small offer-note', o.seller ? 'Bezahlt. Verschick das Teil innerhalb von 5 Tagen und trag dann die Sendungsnummer ein.'
+          : 'Bezahlt. Der Verkäufer hat 5 Tage Zeit zum Verschicken.'));
+      } else if (k.carrier && k.tracking) {
+        const p = el('p', 'small offer-note offer-track');
+        const a = el('a', null, 'Sendung verfolgen'); a.href = (TRACK_URL[k.carrier] || '') + encodeURIComponent(k.tracking); a.target = '_blank'; a.rel = 'noopener';
+        p.append(raw(el('span', null, k.carrier + ' · ' + k.tracking)));
+        if (TRACK_URL[k.carrier]) p.append(a);
+        box.append(p);
+      }
+      const offen = ['bezahlt', 'versendet', 'zugestellt'].includes(k.status);
+      if (k.problem_at && offen) box.append(el('p', 'muted small offer-note', 'Problem gemeldet. Das Geld bleibt festgehalten, das JAWNZ-Team schaut sich das an.'));
+      else if (k.status === 'zugestellt') box.append(el('p', 'muted small offer-note', o.seller ? 'Zugestellt. Das Geld wird freigegeben, wenn der Käufer bestätigt, spätestens 2 Tage nach der Zustellung.'
+        : 'Zugestellt. Du hast 2 Tage zum Prüfen, danach wird das Geld freigegeben.'));
+      else if (k.status === 'freigegeben') box.append(el('p', 'muted small offer-note', o.seller ? 'Das Geld ist freigegeben. Du kannst es unter „Auszahlungen“ auszahlen.' : 'Das Geld ist für den Verkäufer freigegeben.'));
+      // Problem melden: nur der Käufer, nur mit Käuferschutz, solange das Geld nicht freigegeben ist (Migration 0088)
+      if (o.buyer && k.schutz && offen && !k.problem_at) {
+        const b = el('button', 'btn', 'Problem melden'); b.type = 'button';
+        b.onclick = () => askProblem(o.id, k);
+        const row = el('div', 'offer-actions'); row.append(b); box.append(row);
+      }
+      if (o.seller && (k.status === 'bezahlt' || k.status === 'versendet')) {
+        const b = el('button', k.status === 'bezahlt' ? 'btn primary' : 'btn', k.status === 'bezahlt' ? 'Sendungsnummer eintragen' : 'Nummer ändern');
+        b.type = 'button';
+        b.onclick = () => askShipping(o.id, k);
+        const row = el('div', 'offer-actions'); row.append(b); box.append(row);
+      }
+    };
+    draw(kaufSeen[o.id]);
+    Cloud.client().rpc('kauf_moeglich', { p_offer: o.id }).then(({ data }) => {
+      if (!data) return;
+      kaufSeen[o.id] = data.kauf;
+      draw(data.kauf);
+    }).catch(() => { /* ohne Migration 0083: nichts anzeigen */ });
+  }
+  let shipOffer = null;
+  function askShipping(offerId, k) {
+    shipOffer = offerId;
+    $('shipCarrier').value = 'DHL'; // zunächst nur DHL, Hermes und DPD kommen noch
+    $('shipNr').value = k.tracking || '';
+    $('shipError').textContent = '';
+    $('shipSend').disabled = false;
+    $('shipDialog').showModal();
+  }
+  async function sendShipping() {
+    const sb = Cloud.client();
+    if (!shipOffer || !sb || $('shipSend').disabled) return;
+    const carrier = $('shipCarrier').value, nr = $('shipNr').value.replace(/[\s-]/g, '').toUpperCase();
+    if (!carrier) { $('shipError').textContent = 'Bitte wähle das Versandunternehmen.'; return; }
+    if (!/^[A-Z0-9]{8,35}$/.test(nr)) { $('shipError').textContent = 'Die Sendungsnummer sieht nicht richtig aus.'; return; }
+    $('shipSend').disabled = true;
+    try {
+      const { error } = await sb.rpc('kauf_versenden', { p_offer: shipOffer, p_carrier: carrier, p_tracking: nr });
+      if (error) throw error;
+      $('shipDialog').close();
+      toast('Sendungsnummer gespeichert');
+      refreshThread(true);
+    } catch (e) {
+      console.error(e);
+      $('shipError').textContent = (e && e.message) || 'Das hat nicht geklappt.';
+    }
+    $('shipSend').disabled = false;
+  }
+  let problemOffer = null, problemKauf = null;
+  function askProblem(offerId, k) {
+    problemOffer = offerId;
+    problemKauf = k.id;
+    $('probPhotos').value = '';
+    $('probReason').value = '';
+    $('probText').value = '';
+    $('probError').textContent = '';
+    $('probSend').disabled = false;
+    $('problemDialog').showModal();
+  }
+  async function sendProblem() {
+    const sb = Cloud.client();
+    if (!problemOffer || !sb || $('probSend').disabled) return;
+    const grund = $('probReason').value;
+    if (!grund) { $('probError').textContent = 'Bitte wähle, was nicht passt.'; return; }
+    const fotos = [...$('probPhotos').files];
+    if (fotos.length > 3) { $('probError').textContent = 'Höchstens 3 Fotos.'; return; }
+    $('probSend').disabled = true;
+    try {
+      const { error } = await sb.rpc('kauf_problem_melden', { p_offer: problemOffer, p_grund: grund, p_text: $('probText').value });
+      if (error) throw error;
+      // Erst ist das Geld angehalten, dann die Fotos: eigener Speicher, den nur das JAWNZ-Team liest (nicht der Chat)
+      let fehlt = false;
+      for (const file of fotos) {
+        try {
+          const blob = await shrinkPhoto(file);
+          const path = problemKauf + '/' + (crypto.randomUUID ? crypto.randomUUID() : Date.now() + '-' + Math.random().toString(36).slice(2)) + '.jpg';
+          const up = await sb.storage.from('problem').upload(path, blob, { contentType: 'image/jpeg' });
+          if (up.error) throw up.error;
+          const r = await sb.rpc('kauf_problem_foto', { p_offer: problemOffer, p_path: path });
+          if (r.error) throw r.error;
+        } catch (x) { console.error(x); fehlt = true; }
+      }
+      $('problemDialog').close();
+      toast(fehlt ? 'Problem gemeldet, aber ein Foto konnte nicht hochgeladen werden.' : 'Problem gemeldet');
+      refreshThread(true);
+    } catch (e) {
+      console.error(e);
+      $('probError').textContent = (e && e.message) || 'Das hat nicht geklappt.';
+    }
+    $('probSend').disabled = false;
   }
   /* Gegenangebot: der Verkäufer nennt im Chat seinen Preis */
   let cntCtx = null;
@@ -1409,7 +1591,7 @@ const Profile = (() => {
     if (atEnd) box.scrollTop = box.scrollHeight;
   }
   function openThread(m, subject) {
-    thread = { id: m.id, other: m.other, kind: m.kind };
+    thread = { id: m.id, other: m.other, kind: m.kind, row: m }; // row: die ganze Zeile, um den Chat so wieder zu öffnen (Kasse → Zurück)
     $('inboxList').hidden = true;
     $('msgTabs').hidden = true;
     $('inboxEmpty').classList.remove('show');
@@ -1739,13 +1921,26 @@ const Profile = (() => {
     $('profTextSave').onclick = saveOwnText;
     $('revClose').onclick = () => $('reviewsDialog').close();
     $('oldItemClose').onclick = () => $('oldItemDialog').close();
-    $('ordersClose').onclick = () => $('ordersDialog').close();
-    $('msgOrders').onclick = openOrders;
+    $('msgOrders').onclick = () => showView('orders');
+    $('ordersBack').onclick = () => showView('messages');
+    for (const [id, key] of [['ordersSide', 'side'], ['ordersState', 'state']]) {
+      $(id).onclick = (e) => {
+        const chip = e.target.closest('.chip');
+        if (!chip) return;
+        orderFilter[key] = chip.dataset[key];
+        for (const c of $(id).children) c.classList.toggle('active', c === chip);
+        renderOrders();
+      };
+    }
     $('peopleClose').onclick = () => $('peopleDialog').close();
     document.querySelectorAll('#msgTabs .msg-tab[data-tab]').forEach((t) => { t.onclick = () => { inboxTab = t.dataset.tab; renderInbox(); }; });
     $('intCancel').onclick = () => $('interestDialog').close();
     $('cntCancel').onclick = () => $('counterDialog').close();
     $('cntSend').onclick = sendCounter;
+    $('shipCancel').onclick = () => $('shipDialog').close();
+    $('shipSend').onclick = sendShipping;
+    $('probCancel').onclick = () => $('problemDialog').close();
+    $('probSend').onclick = sendProblem;
     $('cntAmt').onkeydown = (e) => { if (e.key === 'Enter' && !e.isComposing) { e.preventDefault(); sendCounter(); } };
     $('repCancel').onclick = () => $('reportDialog').close();
     $('repSend').onclick = sendReport;
@@ -1768,7 +1963,7 @@ const Profile = (() => {
   // Wird vom Konto-Code nach dem Start (Gast oder angemeldet) aufgerufen
   async function start() {
     if (!started) { started = true; wire(); wireThread(); }
-    if (Cloud.user()) { if (typeof Push !== 'undefined') Push.start(); loadInbox(false); loadSocial(); loadOwnText(); loadOwnRating(); checkReportUpdates(); }
+    if (Cloud.user()) { if (typeof Push !== 'undefined') Push.start(); if (typeof Payout !== 'undefined') Payout.start(); loadInbox(false); loadSocial(); loadOwnText(); loadOwnRating(); checkReportUpdates(); }
     await route();
   }
 
@@ -2014,5 +2209,5 @@ const Profile = (() => {
     return list.map((r) => urls[r.path]).filter(Boolean);
   }
 
-  return { thumbUrls, welcomePics, historyParts, legitBox, showOwnItem, refreshOwnItem, avatarFor, reportComment: (user, comment) => askReport(user, null, comment), paintOwnAvatars, getOwnBio: () => ownBio, loadPeople, openPeople, openUserChat, openBrand, leave, start, search, fetchItems, showItems, feed, feedStage, showFeed, loadInbox, leaveThread };
+  return { thumbUrls, welcomePics, historyParts, legitBox, showOwnItem, refreshOwnItem, avatarFor, reportComment: (user, comment) => askReport(user, null, comment), paintOwnAvatars, getOwnBio: () => ownBio, loadPeople, loadOrders, openPeople, openUserChat, openBrand, leave, start, search, fetchItems, showItems, feed, feedStage, showFeed, loadInbox, leaveThread, openThread };
 })();

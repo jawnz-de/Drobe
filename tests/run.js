@@ -586,7 +586,9 @@ test('Oberteile: Jacke und Pullover mischbar, höchstens zwei, Pullover an der S
     eq(st.outfit.layers.length, 2, 'Jacke und Pullover zusammen');
     ok(st.outfit.layers.find((l) => l.itemId === 'o_jacke').x < st.outfit.layers.find((l) => l.itemId === 'o_pulli').x, 'am Handy: Jacke links, Pullover rechts');
     await W('addLayer')(mine[2]);
-    eq(st.outfit.layers.map((l) => l.itemId).sort(), ['o_pulli', 'o_shirt'], 'drittes Oberteil ersetzt das älteste');
+    eq(st.outfit.layers.map((l) => l.itemId).sort(), ['o_jacke', 'o_shirt'], 'die Jacke bleibt, das Shirt ersetzt den Pullover');
+    await W('addLayer')(mine[1]);
+    eq(st.outfit.layers.map((l) => l.itemId).sort(), ['o_jacke', 'o_pulli'], 'der Pullover ersetzt wieder das Shirt');
   } finally { setItems(saveItems); st.outfit = saveOutfit; }
 });
 
@@ -1400,6 +1402,7 @@ test('Nachricht öffnet immer denselben Direktchat, nie eine Kauf-Unterhaltung',
 
 test('Bestellverlauf: Klick auf eine Bestellung öffnet den Chat zu diesem Teil, sonst den Chat mit der Person', async () => {
   const w = frame.contentWindow, d = w.document, C = W('Cloud'), client = C.client, user = C.user, view = W('state.view');
+  const guest = d.body.classList.contains('guest');
   const orders = [
     { id: 'o1', buyer: false, other: 'mara', brand: 'Supreme', name: 'Tee', amount: 90, state: 'done', at: new Date().toISOString() },
     { id: 'o2', buyer: false, other: 'tom', brand: 'Levi', name: 'Levi Hose', amount: 20, state: 'done', at: new Date().toISOString() },
@@ -1422,13 +1425,20 @@ test('Bestellverlauf: Klick auf eine Bestellung öffnet den Chat zu diesem Teil,
   };
   const click = async (n) => {
     d.getElementById('msgOrders').click();
+    ok(d.getElementById('view-orders').classList.contains('active'), 'Seite nicht offen');
     ok(await until(() => d.querySelectorAll('#ordersList .order').length === 2), 'Bestellungen fehlen');
     d.querySelectorAll('#ordersList .order')[n].click();
   };
   try {
     C.client = () => sb;
     C.user = () => ({ id: 'me', name: 'ich' });
+    d.body.classList.remove('guest'); // die Seite gibt es nur mit Konto
     await click(0);
+    W('showView')('orders');
+    ok(await until(() => d.querySelectorAll('#ordersList .order').length === 2), 'Bestellungen fehlen');
+    const filter = (id, sel) => { d.querySelector('#' + id + ' ' + sel).click(); return d.querySelectorAll('#ordersList .order').length; };
+    eq([filter('ordersSide', '[data-side=buy]'), filter('ordersSide', '[data-side=sell]'), filter('ordersState', '[data-state=open]'), filter('ordersState', '[data-state=done]')], [0, 2, 0, 2]);
+    eq([filter('ordersSide', '[data-side=""]'), filter('ordersState', '[data-state=""]')], [2, 2]);
     eq([...d.querySelectorAll('#ordersList .order-text b')].map((b) => b.textContent), ['Supreme Tee', 'Levi Hose']); // Marke nie doppelt
     ok(await until(() => opened.includes('richtig')), 'Chat zum Teil nicht geöffnet: ' + opened);
     ok(d.getElementById('threadWho').textContent.includes('mara'), 'Chatpartner fehlt');
@@ -1437,9 +1447,9 @@ test('Bestellverlauf: Klick auf eine Bestellung öffnet den Chat zu diesem Teil,
     ok(await until(() => opened.includes('direkt-tom')), 'Chat mit der Person nicht geöffnet: ' + opened);
   } finally {
     W('Profile').leaveThread();
-    if (d.getElementById('ordersDialog').open) w.HTMLDialogElement.prototype.close.call(d.getElementById('ordersDialog'));
     d.getElementById('ordersList').replaceChildren();
     d.querySelector('#msgTabs .msg-tab[data-tab="buy"]').click(); // die Liste wieder wie vorher
+    d.body.classList.toggle('guest', guest);
     C.client = client;
     C.user = user;
     W('showView')(view);
@@ -1564,9 +1574,9 @@ test('Computer: die Reiter sehen aus wie am Handy (Text mit Strich darunter)', a
   const w = frame.contentWindow, d = w.document, width = frame.style.width;
   try {
     frame.style.width = '1100px'; await new Promise((r) => setTimeout(r, 250));
-    for (const q of ['#feedSwitch .chip', '#searchMode .chip', '#legalTabs .chip']) {
+    for (const [q, size] of [['#feedSwitch .chip', '19px'], ['#searchMode .chip', '19px'], ['#legalTabs .chip', '17px']]) {
       const c = w.getComputedStyle(d.querySelector(q));
-      eq([q, c.borderTopWidth, c.borderBottomWidth, c.borderTopLeftRadius, c.fontSize], [q, '0px', '2px', '0px', '17px']);
+      eq([q, c.borderTopWidth, c.borderBottomWidth, c.borderTopLeftRadius, c.fontSize], [q, '0px', '2px', '0px', size]);
     }
   } finally { frame.style.width = width; await new Promise((r) => setTimeout(r, 250)); }
 });
@@ -1618,7 +1628,7 @@ test('Handy: Fenster kommen von unten ohne ✕, Zurück ist ein Pfeil', () => {
   const w = frame.contentWindow, d = w.document;
   const css = (n) => w.getComputedStyle(n);
   eq([...d.querySelectorAll('dialog')].filter((n) => n.id !== 'uploadDialog' && !n.classList.contains('bsheet')).map((n) => n.id), []);
-  for (const id of ['ordersDialog', 'peopleDialog', 'reviewsDialog', 'settingsDialog', 'colorsDialog', 'legalDialog', 'backupDialog', 'itemDialog', 'oldItemDialog']) {
+  for (const id of ['peopleDialog', 'reviewsDialog', 'settingsDialog', 'colorsDialog', 'legalDialog', 'backupDialog', 'itemDialog', 'oldItemDialog']) {
     const n = d.getElementById(id);
     eq([id, n.querySelectorAll('.dlg-x').length, css(n.querySelector('.x-close')).display], [id, 1, 'none']);
   }

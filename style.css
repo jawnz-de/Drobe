@@ -544,6 +544,11 @@ dialog.tooling .up-preview { position: sticky; top: 0; z-index: 3; box-shadow: 0
 .offer-card { display: flex; flex-wrap: wrap; align-items: center; gap: 8px 12px; margin: 8px 0; padding: 12px; border-radius: var(--r-card); background: var(--gray); }
 .offer-card .offer-status { font-size: 13px; padding: 2px 8px; border-radius: 99px; background: var(--bg, #fff); }
 .offer-card .offer-note { flex-basis: 100%; margin: 0; }
+.offer-card .offer-ship { flex-basis: 100%; display: flex; flex-direction: column; gap: 8px; }
+.offer-card .offer-ship:empty { display: none; }
+.offer-track { display: flex; flex-wrap: wrap; gap: 4px 12px; }
+.offer-track span { user-select: text; -webkit-user-select: text; overflow-wrap: anywhere; font-weight: 600; }
+.offer-track a { color: var(--text); text-decoration: underline; }
 .offer-card .offer-actions { flex-basis: 100%; display: flex; flex-wrap: wrap; gap: 8px; }
 .offer-card .offer-actions .btn:not(.primary) { background: var(--bg); box-shadow: inset 0 0 0 1px var(--field); } /* auf der grauen Karte als Knopf erkennbar */
 .bubble { align-self: flex-start; max-width: 80%; background: var(--gray); border-radius: 16px; padding: 8px 12px; display: flex; flex-direction: column; gap: 4px; overflow-wrap: anywhere; }
@@ -876,7 +881,7 @@ textarea::placeholder { color: #a8a8a8; opacity: 1; }
 .avatar.xs { width: 20px; height: 20px; font-size: 10px; }
 
 /* Einstellungen: klappen oben unter dem Menüknopf auf statt als Fenster in der Mitte */
-#settingsDialog { position: fixed; margin: 0; top: calc(env(safe-area-inset-top, 0px) + 8px); right: var(--pad-page); left: auto; bottom: auto;
+#settingsDialog { position: fixed; margin: 0; top: calc(env(safe-area-inset-top, 0px) + 8px); right: max(var(--pad-page), calc((100% - 1600px) / 2 + var(--pad-page))); left: auto; bottom: auto;
   width: min(400px, calc(100vw - 2 * var(--pad-page))); max-height: calc(100dvh - 16px - env(safe-area-inset-top, 0px)); overflow: auto; transform-origin: top right; }
 #settingsDialog[open] { animation: drop-in .28s var(--ease-out); }
 #settingsDialog.closing { animation: drop-out .18s var(--ease-out) forwards; }
@@ -1302,10 +1307,10 @@ dialog.sheet .member .avatar { width: 56px; height: 56px; font-size: 22px; }
   #publicView .me-info .linkish { align-self: flex-start; text-align: left; padding: 0; margin-top: 2px; }
 }
 
-/* Kopfzeile: der Einstellungs-Button hängt rechts über der Zeile und macht sie nicht höher, so steht JAWNZ überall auf gleicher Höhe */
+/* Kopfzeile: der Einstellungs-Button steht auf breiten Bildschirmen bündig mit dem Inhalt (main ist höchstens 1600px), hängt rechts über der Zeile und macht sie nicht höher, so steht JAWNZ überall auf gleicher Höhe */
 @media (min-width: 701px) {
   .top { position: relative; }
-  .top > .menu { position: absolute; right: var(--pad-page); top: 0; bottom: 0; margin: auto 0; width: 52px; height: 52px; }
+  .top > .menu { position: absolute; right: max(var(--pad-page), calc((100% - 1600px) / 2 + var(--pad-page))); top: 0; bottom: 0; margin: auto 0; width: 45px; height: 45px; min-height: 0; }
 }
 .offer-card[hidden] { display: none; }
 @media (max-width: 700px) { /* Angebot am Handy: Knöpfe füllen die Zeile, bei drei Knöpfen steht „Annehmen“ allein oben */
@@ -1489,6 +1494,97 @@ button.hist-row:hover b { text-decoration: underline; }
 .push-state { background: var(--gray); border-radius: var(--r-card); padding: 16px; margin-bottom: 16px; }
 .push-state p { margin: 0 0 12px; }
 .push-state .btn { margin-bottom: 0; }
+/* Auszahlungen: Stripes eingebettete Bausteine direkt im Fenster */
+.push-state p:last-child { margin-bottom: 0; }
+/* Kasse (Checkout wie bei Vinted) */
+.kasse-page { max-width: 560px; margin-left: auto; margin-right: auto; padding-bottom: 120px; }
+.kasse-page .field input { width: 100%; min-width: 0; box-sizing: border-box; }
+.kasse-teil { display: flex; align-items: center; gap: 12px; padding: 12px; border-radius: var(--r-card); background: var(--gray); }
+.kasse-teil img { width: 64px; height: 64px; border-radius: 10px; object-fit: cover; background: var(--bg); flex: none; }
+.kasse-teil-text { display: flex; flex-direction: column; gap: 2px; min-width: 0; flex: 1; }
+.kasse-teil-text b { overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
+.kasse-zahlung { min-height: 60px; }
+.kasse-adresse { min-height: 60px; margin-bottom: 8px; }
+.kasse-info-l { display: inline-flex; align-items: center; gap: 4px; }
+.kasse-summe { font-weight: 700; border-bottom: 0; }
+.kasse-summe span:first-child { color: var(--text); }
+.kasse-ja { display: flex; gap: 10px; align-items: flex-start; margin: 12px 0 0; padding: 12px 14px; border-radius: var(--r-ctrl); background: var(--gray); font-size: 14px; line-height: 1.4; }
+.kasse-ja + .kasse-ja { margin-top: 8px; }
+.kasse-ja input { width: 20px; height: 20px; margin: 0; flex: none; accent-color: var(--red); cursor: pointer; }
+.kasse-ja label { cursor: pointer; }
+.kasse-ja a, .kasse-link { color: inherit; text-decoration: underline; }
+.kasse-link { display: block; margin-top: 4px; padding: 0; border: 0; background: none; font: inherit; font-size: 13px; color: var(--muted, #6b6b6b); cursor: pointer; }
+#ksFehler { margin-top: 8px; }
+.kasse-oder { display: flex; align-items: center; gap: 12px; margin: 12px 0; }
+.kasse-oder[hidden] { display: none; }
+.kasse-oder::before, .kasse-oder::after { content: ''; flex: 1; height: 1px; background: var(--gray-hover); }
+.kasse-art { display: flex; gap: 8px; margin-bottom: 12px; }
+.kasse-art[hidden] { display: none; }
+.kasse-art label { flex: 1; display: flex; align-items: center; gap: 8px; min-height: 48px; padding: 0 14px; margin: 0; border: 1px solid var(--field); border-radius: var(--r-ctrl); font-weight: 600; color: var(--text); cursor: pointer; }
+.kasse-art label:has(input:checked) { border-color: var(--text); }
+.kasse-art input { width: 20px; height: 20px; margin: 0; flex: none; accent-color: var(--red); }
+.kasse-leiste { position: sticky; bottom: 0; display: flex; align-items: center; justify-content: space-between; gap: 12px; margin-top: 8px; padding: 12px 0;
+  background: var(--bg); border-top: 1px solid var(--gray-hover); }
+.kasse-leiste-summe { display: flex; flex-direction: column; }
+.kasse-leiste-summe b { font-size: 20px; }
+.kasse-leiste .btn { min-width: 160px; }
+.kasse-sicher { text-align: center; }
+@media (max-width: 700px) { .kasse-leiste { bottom: var(--tabs-h, 64px); } }
+/* Auszahlungen als eigene Seite, am Computer schmal in der Mitte wie ein Formular */
+.payout-page { max-width: 560px; margin-left: auto; margin-right: auto; }
+.payout-titel { font-size: 24px; font-weight: 700; margin: 8px 0 16px; }
+.payout-page .field input { width: 100%; min-width: 0; box-sizing: border-box; }
+.payout-karte { margin-bottom: 16px; }
+.payout-karte[hidden], .payout-zeile[hidden] { display: none; }
+.payout-zeile { display: flex; justify-content: space-between; gap: 12px; padding: 12px 0; border-bottom: 1px solid var(--gray-hover); font-size: 15px; }
+.payout-zeile span:last-child { font-weight: 600; text-align: right; overflow-wrap: anywhere; }
+.payout-karte > .btn { margin-top: 16px; }
+.payout-karte > .payout-stripe { margin-top: 16px; }
+.payout-stripe { margin-bottom: 16px; }
+.payout-stripe:empty { display: none; }
+.payout-head { font-size: 16px; font-weight: 600; margin: 24px 0 8px; }
+@media (min-width: 900px) { /* Computer: Guthaben links, Angaben rechts */
+  .payout-spalten { display: grid; grid-template-columns: 1fr 1fr; gap: 48px; align-items: start; }
+  .payout-rechts { min-width: 0; }
+  .payout-rechts .payout-head:first-child { margin-top: 0; }
+  .payout-rechts > .payout-stripe { margin-bottom: 0; } /* auch ein unsichtbarer Stripe-Baustein schiebt „Deine Angaben“ sonst tiefer als das Guthaben */
+}
+/* Guthaben oben wie bei Vinted: großer verfügbarer Betrag, darunter, was noch aussteht */
+.payout-saldo { display: flex; flex-direction: column; gap: 4px; margin-bottom: 16px; }
+.payout-betrag { font-size: 34px; font-weight: 700; line-height: 1.15; letter-spacing: -.01em; font-variant-numeric: tabular-nums; }
+.payout-offen { display: flex; justify-content: space-between; gap: 12px; margin-top: 10px; padding: 12px 16px; border-radius: var(--r-ctrl); background: var(--gray); font-size: 15px; }
+.payout-offen span:last-child { font-weight: 600; font-variant-numeric: tabular-nums; }
+.payout-saldo p { margin: 4px 0 0; }
+.payout-saldo .payout-knopf { margin-top: 16px; }
+.payout-offen { align-items: center; }
+.payout-offen-l { display: inline-flex; align-items: center; gap: 4px; }
+.payout-info { display: inline-grid; place-items: center; width: 32px; height: 32px; margin: -6px 0; padding: 0; border: 0; border-radius: 50%; background: none; color: var(--muted); cursor: pointer; }
+.payout-info:hover { color: var(--text); }
+/* Kasse am Computer: das i sitzt so nah und so groß wie ein Buchstabe neben „Plattformgebühr“ (die Klickfläche bleibt größer) */
+@media (min-width: 701px) {
+  .kasse-info-l { gap: 6px; }
+  .kasse-info-l .payout-info { position: relative; width: 18px; height: 18px; margin: 0; }
+  .kasse-info-l .payout-info::after { content: ''; position: absolute; inset: -7px; border-radius: 50%; }
+}
+#festDialog h2 { margin: 0 0 8px; }
+#festDialog .fest-liste { padding-left: 20px; margin: 8px 0 12px; }
+#festDialog .fest-liste li { margin-bottom: 8px; line-height: 1.45; }
+#festDialog .btn { margin-top: 8px; }
+#auszahlenDialog h2 { margin: 0 0 8px; }
+#auszahlenDialog .az-feld { margin-top: 16px; }
+#auszahlenDialog .az-feld input { font-size: 20px; font-weight: 600; }
+#auszahlenDialog .btn { margin-top: 8px; }
+.payout-form { margin-bottom: 16px; }
+.payout-form[hidden] { display: none; }
+.payout-form > .payout-head:first-child { margin-top: 8px; }
+.payout-plz { grid-template-columns: 2fr 3fr; }
+.payout-form .btn { margin-top: 8px; }
+/* Datum und Telefon sehen aus wie die übrigen Felder */
+.payout-form input[type=date], .payout-form input[type=tel] { width: 100%; box-sizing: border-box; min-height: var(--h-ctrl); padding: 0 16px; border: 0; border-radius: var(--r-ctrl);
+  background-color: var(--gray); color: var(--text); font: inherit; font-size: 16px; -webkit-appearance: none; appearance: none; }
+.payout-form input[type=date]:focus, .payout-form input[type=tel]:focus { outline: 0; box-shadow: 0 0 0 2px #0074e8; }
+.payout-form .pw-msg:empty { display: none; }
+.payout-stripe > .payout-head:first-of-type { margin-top: 16px; }
 .push-state p:last-child { margin-bottom: 0; }
 .set-toggle { display: flex; align-items: center; justify-content: space-between; gap: 16px; min-height: var(--h-ctrl); padding: 10px 0; border-bottom: 1px solid var(--gray); cursor: pointer; }
 .set-toggle span { display: flex; flex-direction: column; gap: 2px; min-width: 0; }
@@ -1540,6 +1636,7 @@ button.hist-row:hover b { text-decoration: underline; }
 body.offline:not(.guest) .tab[data-view="feed"], body.offline:not(.guest) .tab[data-view="search"], body.offline:not(.guest) .tab[data-view="messages"], body.offline:not(.guest) .subtab[data-sub="saved"] { display: none; }
 .offline-bar { position: fixed; left: 50%; top: calc(env(safe-area-inset-top, 0px) + 6px); transform: translate(-50%, -140%); z-index: 65; padding: 6px 14px; border-radius: 999px; background: var(--text); color: var(--bg); font-size: 13px; pointer-events: none; opacity: 0; transition: transform .3s ease, opacity .3s ease; white-space: nowrap; }
 body.offline .offline-bar { transform: translate(-50%, 0); opacity: .92; }
+body.offline .offline-bar.weg { transform: translate(-50%, -140%); opacity: 0; pointer-events: none; }
 /* Ladeplatzhalter für Profile und Nachrichten, weich eingeblendete Leerzustände */
 .pub-skel, .inbox-skel { display: flex; flex-direction: column; gap: 10px; padding: 16px 0; }
 .pub-skel .sk-head { height: 72px; width: 72px; border-radius: 50%; }
@@ -1908,14 +2005,30 @@ body:not(.guest) .web-lang { display: none; }
 .item-stats .stat-ic.heart { color: var(--red); }
 .item-stats .stat-ic.eye { color: var(--muted, #666); }
 .item-stats p[hidden] { display: none; }
-#ordersList { display: flex; flex-direction: column; gap: 12px; } /* mehr Platz zwischen den Bestellungen */
-dialog.sheet #ordersList .member.order { padding: 14px 16px; }
+#ordersList { display: flex; flex-direction: column; gap: 12px; margin-top: 16px; } /* mehr Platz zwischen den Bestellungen */
+#ordersList .member.order { padding: 14px 16px; }
+#ordersState { margin-top: 8px; }
+.orders-page { max-width: 640px; margin-inline: auto; }
+.orders-group { display: none; }
+@media (min-width: 701px) {
+  .orders-page, .payout-page { max-width: 960px; }
+  /* Käufe/Verkäufe als Reiter mit Strich, darunter kleiner der Stand; die Liste nach Offen und Abgeschlossen gruppiert */
+  #ordersSide { gap: 24px; border-bottom: 1px solid rgba(128, 128, 128, .25); }
+  #ordersSide .chip { background: none; color: var(--muted); border: 0; border-bottom: 3px solid transparent; border-radius: 0; padding: 0 2px; }
+  #ordersSide .chip.active { color: var(--text); border-bottom-color: var(--text); }
+  #ordersState { margin-top: 16px; }
+  #ordersState .chip { min-height: 32px; height: 32px; padding: 0 12px; font-size: 13px; }
+  .orders-group { display: flex; gap: 8px; align-items: baseline; margin: 0; font-size: 16px; font-weight: 700; order: 1; }
+  .orders-group.done { order: 3; margin-top: 16px; }
+  #ordersList .order { order: 2; }
+  #ordersList .order.done { order: 4; }
+}
 
 /* Anzeige zum Chat und Bestellverlauf am Handy: kein ✕ (Fenster nach unten ziehen), die Überschrift rückt direkt unter den Griff */
 @media (max-width: 700px) {
-  #oldItemDialog .dlg-x, #ordersDialog .dlg-x { display: none; }
-  #oldItemTitle, #ordersDialog h2 { margin-top: 0; }
-  #oldItemDialog:focus, #ordersDialog:focus { outline: none; } /* ohne ✕ bekommt das Fenster selbst den Fokus: kein blauer Rahmen */
+  #oldItemDialog .dlg-x { display: none; }
+  #oldItemTitle { margin-top: 0; }
+  #oldItemDialog:focus { outline: none; } /* ohne ✕ bekommt das Fenster selbst den Fokus: kein blauer Rahmen */
 }
 
 /* Schrift eine Stufe größer, am Handy und am Computer */
@@ -2074,3 +2187,46 @@ dialog.sheet #ordersList .member.order { padding: 14px 16px; }
   .builder .panel #outfitDelete { grid-column: 1 / -1; }
   .builder .panel > .hint { margin: 8px 0 0; }
 }
+
+/* Computer: Profilkopf (eigener und fremder) über die ganze Breite wie die Teile darunter; Kasse und „Teil hinzufügen“ in zwei Spalten */
+@media (min-width: 900px) {
+  .me-bar, #view-closet .filter-row, #publicView .filter-row { max-width: none; }
+  #publicView > .me-head, #publicView > .pub-tools, #publicView > .subtabs, #publicView > .pub-banner { max-width: none; }
+  #view-add, .kasse-page { max-width: 960px; margin-left: auto; margin-right: auto; }
+  .zwei-spalten { display: grid; grid-template-columns: 1fr 1fr; gap: 48px; align-items: start; }
+  .zwei-spalten > div { min-width: 0; }
+  .zwei-spalten > div > :is(.add-h, .payout-head):first-child { margin-top: 0; }
+}
+
+/* Computer: Reiter und Suchfeld so breit wie die Teile darunter; Kopfzeile bündig mit dem Inhalt (main ist höchstens 1600px) */
+@media (min-width: 900px) {
+  .feed-top, .so-head, #view-search #searchMode { max-width: none; }
+}
+@media (min-width: 701px) {
+  .top { padding-left: max(var(--pad-page), calc((100% - 1600px) / 2 + var(--pad-page))); padding-right: max(var(--pad-page), calc((100% - 1600px) / 2 + var(--pad-page))); }
+}
+
+/* Computer: Logo und die Reiter in Feed und Suche etwas größer */
+@media (min-width: 701px) {
+  .top h1 { font-size: 30px; }
+  #feedSwitch .chip, #view-search #searchMode .chip { font-size: 19px; }
+}
+
+/* Computer: auf den schmalen, mittigen Seiten steht „Zurück“ (bzw. ✕) trotzdem links unter dem Logo.
+   --seite ist die Breite der Seite; 800px = halbe Höchstbreite von main */
+@media (min-width: 701px) {
+  #view-orders, #view-payout { --seite: 960px; }
+  #view-kasse, #view-add { --seite: 560px; }
+  #view-orders > .back-btn, #view-payout > .back-btn, #view-kasse > .back-btn { margin-left: min(0px, calc(var(--seite) / 2 + var(--pad-page) - min(800px, 50vw))); }
+  #view-add .add-close { left: min(0px, calc(var(--seite) / 2 + var(--pad-page) - min(800px, 50vw))); }
+}
+@media (min-width: 900px) {
+  #view-kasse, #view-add { --seite: 960px; }
+}
+
+/* Early Access vor der Registrierung */
+.early-pill { align-self: center; width: max-content; margin: 0 auto var(--s-2); padding: 4px 12px; border: 1px solid var(--field); border-radius: var(--r-ctrl); font-size: 12px; font-weight: 700; letter-spacing: .08em; text-transform: uppercase; }
+#authEarly { display: flex; flex-direction: column; gap: var(--s-4); }
+#authEarly[hidden] { display: none; }
+#authEarly p { margin: 0; }
+#authEarly .early-pill { align-self: center; }

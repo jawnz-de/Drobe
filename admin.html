@@ -155,6 +155,16 @@
   .msg { max-width: 85%; padding: 8px 12px; border-radius: 14px; background: var(--gray); white-space: pre-wrap; overflow-wrap: anywhere; }
   .msg.me { justify-self: end; background: var(--text); color: var(--bg); }
   .msg small { display: block; opacity: .65; font-size: 11px; margin-top: 2px; }
+  /* Chat einer Bestellung: sieht aus wie der Chat in der App (.bubble in style.css) */
+  .thread.chat { display: flex; flex-direction: column; gap: 8px; background: var(--bg); padding: 4px; }
+  .chat .msg { align-self: flex-start; max-width: 80%; border-radius: 16px; display: flex; flex-direction: column; gap: 4px; }
+  .chat .msg.me { align-self: flex-end; }
+  .chat .msg small { margin: 0; font-size: 12px; }
+  .chat .msg.system { align-self: center; max-width: 88%; background: transparent; border: 1px dashed var(--line); color: var(--muted); text-align: center; align-items: center; }
+  .problemfotos { display: flex; flex-wrap: wrap; gap: 8px; margin: 10px 0; }
+  .problemfotos img { display: block; width: 96px; height: 96px; object-fit: cover; border-radius: 10px; }
+  .chat .msg img { display: block; width: 100%; max-width: 240px; max-height: 280px; object-fit: cover; border-radius: 12px; }
+  .chat .msg.system b { font-size: 11px; letter-spacing: .04em; text-transform: uppercase; opacity: .7; }
   .counter { text-align: right; font-size: 12px; color: var(--muted); margin-top: 2px; }
   #toast { position: fixed; left: 50%; bottom: 24px; transform: translateX(-50%); background: var(--text); color: var(--bg); padding: 12px 18px; border-radius: 12px; max-width: calc(100vw - 32px); z-index: 10; }
   #toast.bad { background: var(--red); color: #fff; }
@@ -196,7 +206,8 @@
         <button role="tab" data-tab="picks" aria-selected="false">Staff Picks</button></div>
       <div class="tabgroup" data-admin><span class="tablabel">System</span>
         <button role="tab" data-tab="errors" aria-selected="false">Fehlerprotokoll</button>
-        <button role="tab" data-tab="log" aria-selected="false">Protokoll</button></div>
+        <button role="tab" data-tab="log" aria-selected="false">Protokoll</button>
+        <button role="tab" data-tab="archive" aria-selected="false">Archiv</button></div>
     </nav>
     <div class="sidefoot">
       <div id="who"></div>
@@ -217,6 +228,7 @@
     <div id="roles" hidden></div>
     <div id="errors" hidden></div>
     <div id="log" hidden></div>
+    <div id="archive" hidden></div>
     <div id="picks" hidden></div>
     </main>
   </div>
@@ -277,7 +289,7 @@
         const l = el('label', null, 'Zur Bestätigung den Benutzernamen „' + o.typeName + '“ eintippen'); typed = el('input'); typed.autocomplete = 'off'; typed.autocapitalize = 'none'; l.append(typed); body.push(l);
       }
       if (o.checkboxLabel) {
-        const l = el('label', 'check'); check = el('input'); check.type = 'checkbox'; check.checked = !o.mustCheck; l.append(check, el('span', null, o.checkboxLabel)); body.push(l);
+        const l = el('label', 'check'); check = el('input'); check.type = 'checkbox'; check.checked = o.checked != null ? o.checked : !o.mustCheck; l.append(check, el('span', null, o.checkboxLabel)); body.push(l);
       }
       const cancel = btn('Abbrechen', null, () => closeModal());
       const ok = btn(o.confirmLabel, o.danger ? 'danger solid' : 'primary');
@@ -506,7 +518,7 @@
     if (!restored) goTab('overview');
     loadReports();
   }
-  const loaders = { overview: () => loadOverview(), reports: () => loadReports(), legit: () => loadLegit(), sales: () => loadSales(), reviews: () => loadReviews(), members: () => loadMembers(), moderation: () => loadModeration(), roles: () => loadRoles(), picks: () => loadPicks(), errors: () => loadErrors(), log: () => loadLog() };
+  const loaders = { overview: () => loadOverview(), reports: () => loadReports(), legit: () => loadLegit(), sales: () => loadSales(), reviews: () => loadReviews(), members: () => loadMembers(), moderation: () => loadModeration(), roles: () => loadRoles(), picks: () => loadPicks(), errors: () => loadErrors(), log: () => loadLog(), archive: () => loadArchive() };
   const PAGES = {
     overview: ['Übersicht', 'Was gerade zu tun ist und die wichtigsten Zahlen.'],
     reports: ['Meldungen', 'Offene Meldungen von Mitgliedern.'],
@@ -519,6 +531,7 @@
     picks: ['Staff Picks', 'Teile, die im Feed unter der Flamme stehen.'],
     errors: ['Fehlerprotokoll', 'Fehler, die die App gemeldet hat.'],
     log: ['Protokoll', 'Alle Eingriffe der Verwaltung.'],
+    archive: ['Archiv', 'Bearbeitete Fälle, die neuesten zuerst.'],
   };
   const menu = (open) => { $('nav').classList.toggle('open', open); $('menuBtn').setAttribute('aria-expanded', String(open)); };
   $('menuBtn').onclick = () => menu(!$('nav').classList.contains('open'));
@@ -625,9 +638,73 @@
       if (error) throw error;
       setBadge(data.length);
       box.replaceChildren();
-      if (!data.length) return box.append(el('p', 'muted', 'Keine offenen Meldungen.'));
-      for (const r of data) box.append(reportCard(r));
+      // Zwei Bereiche: gemeldete Inhalte und Konten, und Streitfälle bei Käufen (die Meldung nennt am Ende den Kauf)
+      const kaufId = (r) => (/\(Kauf ([0-9a-f-]{36})\)$/.exec(r.note || '') || [])[1];
+      const inhalte = data.filter((r) => !kaufId(r)), konflikte = data.filter(kaufId);
+      let kaeufe = [], fotos = {};
+      if (role === 'admin') {
+        const k = await sb.rpc('admin_kaeufe');
+        kaeufe = k.data || [];
+        fotos = await problemFotos(kaeufe);
+      }
+      const refresh = () => { loadReports(); loadOverview(); };
+      const s1 = section('Gemeldet', 'Teile, Outfits, Kommentare und Konten.');
+      if (!inhalte.length) s1.append(el('p', 'muted', 'Keine offenen Meldungen.')); else for (const r of inhalte) s1.append(reportCard(r));
+      const s2 = section('Konflikte bei Käufen und Verkäufen', 'Gemeldete Probleme und Käufe, die seit 14 Tagen nicht ankommen.');
+      if (!konflikte.length) s2.append(el('p', 'muted', 'Keine offenen Konflikte.'));
+      for (const r of konflikte) {
+        // Noch offen: gleich hier entscheiden. Sonst (schon erledigt oder als Helfer) die Meldung selbst zeigen.
+        const k = kaeufe.find((x) => x.id === kaufId(r));
+        s2.append(k && ['bezahlt', 'versendet', 'zugestellt'].includes(k.status) ? kaufCard(k, refresh, fotos) : reportCard(r));
+      }
+      segmented(box, 'reports', [['Gemeldet', s1, inhalte.length], ['Käufe & Verkäufe', s2, konflikte.length]]);
     } catch (e) { console.error(e); failed(box, 'Die Meldungen konnten nicht geladen werden.', loadReports); }
+  }
+  // Archiv: entschiedene Käufe (mit Problem oder 14-Tage-Meldung) und erledigte Meldungen (Migration 0092)
+  async function loadArchive() {
+    const box = $('archive');
+    loading(box);
+    try {
+      const k = await sb.rpc('admin_kaeufe');
+      if (k.error) throw k.error;
+      const teil = await archiv(k.data || [], await problemFotos(k.data || []), () => { loadArchive(); loadOverview(); });
+      box.replaceChildren(teil);
+    } catch (e) { console.error(e); failed(box, 'Das Archiv konnte nicht geladen werden.', loadArchive); }
+  }
+  async function archiv(kaeufe, fotos, refresh) {
+    const box = el('div');
+    const handel = kaeufe.filter((k) => (k.problem_at || k.support_at) && (k.status === 'freigegeben' || (k.status === 'erstattet' && k.refunded_at)))
+      .map((k) => ({ am: k.refunded_at || k.released_at, karte: () => kaufCard(k, refresh, fotos) }));
+    const gemeldet = [];
+    const { data, error } = await sb.rpc('admin_reports_archiv');
+    if (error) box.append(el('p', 'err', 'Die erledigten Meldungen konnten nicht geladen werden. Ist Migration 0092 ausgeführt?'));
+    // Meldungen zu einem Kauf gehören zu „Käufe & Verkäufe“; steht der Kauf dort schon, nicht doppelt
+    const da = new Set(kaeufe.map((k) => k.id));
+    for (const r of data || []) {
+      const kauf = (/\(Kauf ([0-9a-f-]{36})\)$/.exec(r.note || '') || [])[1];
+      if (!kauf) gemeldet.push({ am: r.resolved_at, karte: () => erledigtCard(r) });
+      else if (!da.has(kauf)) handel.push({ am: r.resolved_at, karte: () => erledigtCard(r) });
+    }
+    const liste = (faelle) => {
+      const teil = el('div');
+      if (!faelle.length) teil.append(el('p', 'muted', 'Noch nichts erledigt.'));
+      for (const f of faelle.sort((x, y) => new Date(y.am) - new Date(x.am))) {
+        const c = f.karte();
+        c.prepend(el('div', 'muted small', 'Erledigt am ' + fmt(f.am)));
+        teil.append(c);
+      }
+      return teil;
+    };
+    segmented(box, 'archiv', [['Meldungen', liste(gemeldet), gemeldet.length], ['Käufe & Verkäufe', liste(handel), handel.length]]);
+    return box;
+  }
+  function erledigtCard(r) {
+    const card = el('div', 'card');
+    const head = el('div', 'rep-head');
+    head.append(el('span', 'reason', REASONS[r.reason] || r.reason), userBtn(r.target), el('span', 'tag', r.outcome === 'dismissed' ? 'abgelehnt' : 'erledigt'));
+    card.append(head, el('div', 'muted small', 'Gemeldet von ' + (r.reporter || '?') + ' am ' + fmt(r.created_at)));
+    if (r.note) card.append(el('div', 'note', r.note));
+    return card;
   }
   function reportCard(r) {
     const card = el('div', 'card');
@@ -903,15 +980,29 @@
 
   /* ---------- Verkäufe und Bestellungen ---------- */
   async function chatFlow(o) {
-    const list = el('div', 'thread'); list.style.maxHeight = '420px'; list.append(el('p', 'muted', 'Lade …'));
+    const list = el('div', 'thread chat'); list.style.maxHeight = '420px'; list.append(el('p', 'muted', 'Lade …'));
     openModal('Chat: ' + o.buyer + ' und ' + o.seller, [list, el('p', 'muted small', 'Das Lesen steht im Protokoll.')], [btn('Schließen', null, () => closeModal())]);
     const { data, error } = await sb.rpc('admin_order_chat', { p_offer: o.id });
     list.replaceChildren();
     if (error) { list.append(el('p', 'err', 'Der Chat konnte nicht geladen werden.')); return; }
     if (!data.length) { list.append(el('p', 'muted', 'Keine Nachrichten.')); return; }
+    // Fotos brauchen kurzlebige Links (Migration 0090); ohne sie bleibt es beim Wort „(Foto)“
+    const pfade = data.filter((m) => m.image).map((m) => m.image), links = {};
+    if (pfade.length) {
+      const r = await sb.storage.from('chat').createSignedUrls(pfade, 3600);
+      for (const x of r.data || []) if (x.signedUrl) links[x.path] = x.signedUrl;
+    }
     for (const m of data) {
-      const b = el('div', 'msg' + (m.sender === o.seller ? ' me' : ''), m.photo && !m.body ? '(Foto)' : m.body);
-      b.append(el('small', null, (m.system ? 'JAWNZ Bot' : (m.sender || '?')) + ' · ' + fmt(m.at)));
+      // Bot-Nachrichten wie in der App: mittig, gestrichelt, „JAWNZ Bot“ oben. Sonst Verkäufer rechts, Käufer links.
+      const b = el('div', 'msg' + (m.system ? ' system' : m.sender === o.seller ? ' me' : ''));
+      if (m.system) b.append(el('b', null, 'JAWNZ Bot'));
+      if (links[m.image]) {
+        const a = el('a'); a.href = links[m.image]; a.target = '_blank'; a.rel = 'noopener';
+        const im = el('img'); im.alt = 'Foto'; im.src = links[m.image]; a.append(im); b.append(a);
+      }
+      if (m.body || (m.photo && !links[m.image])) b.append(el('span', null, m.body || '(Foto)'));
+      const zeit = new Date(m.at).toLocaleString('de-DE', { day: '2-digit', month: '2-digit', hour: '2-digit', minute: '2-digit' });
+      b.append(el('small', null, (m.system ? '' : (m.sender || '?') + ' · ') + zeit));
       list.append(b);
     }
   }
@@ -932,7 +1023,7 @@
     const open = o.offer_status === 'accepted' && o.listing_status === 'sold' && !o.confirmed_at;
     if (open) {
       row.append(btn('Erhalt erzwingen …', 'primary', async () => {
-        const r = await confirmAction({ title: 'Erhalt für ' + o.buyer + ' bestätigen?', intro: 'Das Team bestätigt an Stelle des Käufers:', bullets: ['Das Teil verschwindet bei ' + o.seller + ' und kommt in den Kleiderschrank von ' + o.buyer + '.', 'Beide können sich danach bewerten.', 'Das lässt sich nicht zurücknehmen.'], reasonLabel: 'Grund (im Protokoll, optional)', confirmLabel: 'Erhalt bestätigen' });
+        const r = await confirmAction({ title: 'Erhalt für ' + o.buyer + ' bestätigen?', intro: 'Das Team bestätigt an Stelle des Käufers:', bullets: ['Das Teil verschwindet bei ' + o.seller + ' und kommt in den Kleiderschrank von ' + o.buyer + '.', 'Beide können sich danach bewerten.', 'Wurde in der App bezahlt, wird das Geld an den Verkäufer freigegeben.', 'Das lässt sich nicht zurücknehmen.'], reasonLabel: 'Grund (im Protokoll, optional)', confirmLabel: 'Erhalt bestätigen' });
         if (r && !(await call('admin_force_receipt', { p_offer: o.id, p_reason: r.reason }, 'Erhalt bestätigt.')).failed) refresh();
       }));
       row.append(btn('Verkauf rückgängig …', 'danger', async () => {
@@ -943,6 +1034,63 @@
     card.append(row);
     return card;
   }
+  // In der App bezahlte Käufe (Migration 0089): Der Support gibt das Geld frei oder erstattet es
+  const KAUF_STATUS = { bezahlt: 'bezahlt, nicht verschickt', versendet: 'unterwegs', zugestellt: 'zugestellt', freigegeben: 'Geld freigegeben', erstattet: 'erstattet' };
+  const PROBLEM = { fehlt: 'Paket nicht angekommen', anders: 'Nicht wie beschrieben', kaputt: 'Beschädigt angekommen' };
+  async function refundKauf(k, grund, wiederVerkaufen) {
+    const { error } = await sb.functions.invoke('kauf-support', { body: { kauf: k.id, grund, wiederVerkaufen } });
+    if (!error) { toast('Erstattet.'); return true; }
+    let text = error.message;
+    try { text = (await error.context.json()).error || text; } catch (e) { /* keine Antwort */ }
+    toast('Das hat nicht geklappt: ' + text, true);
+    return false;
+  }
+  async function problemFotos(kaeufe) {
+    const pfade = kaeufe.flatMap((k) => k.problem_fotos || []), links = {};
+    if (pfade.length) {
+      const r = await sb.storage.from('problem').createSignedUrls(pfade, 3600);
+      for (const x of r.data || []) if (x.signedUrl) links[x.path] = x.signedUrl;
+    }
+    return links;
+  }
+  function kaufCard(k, refresh, fotos) {
+    const card = el('div', 'card');
+    const offen = ['bezahlt', 'versendet', 'zugestellt'].includes(k.status);
+    const haengt = k.status === 'erstattet' && !k.refunded_at;
+    const h = el('div', 'rep-head');
+    h.append(el('span', 'who', k.item), el('span', 'muted small', money(k.total / 100)), el('span', 'tag', haengt ? 'Erstattung hängt' : KAUF_STATUS[k.status] || k.status));
+    if (offen && k.problem_at) h.append(el('span', 'tag ban', 'Problem gemeldet'));
+    else if (offen && k.support_at) h.append(el('span', 'tag warn', '14 Tage ohne Zustellung'));
+    if (k.test) h.append(el('span', 'tag', 'Test'));
+    card.append(h);
+    if (k.problem_at) card.append(el('div', 'note', (PROBLEM[k.problem_grund] || k.problem_grund) + (k.problem_text ? ': ' + k.problem_text : '')));
+    // Fotos aus „Problem melden“: nur hier zu sehen, nicht im Chat
+    const bilder = (k.problem_fotos || []).filter((p) => fotos[p]);
+    if (bilder.length) {
+      const reihe = el('div', 'problemfotos');
+      for (const p of bilder) { const a = el('a'); a.href = fotos[p]; a.target = '_blank'; a.rel = 'noopener'; const im = el('img'); im.alt = 'Foto zum Problem'; im.src = fotos[p]; a.append(im); reihe.append(a); }
+      card.append(reihe);
+    }
+    const facts = el('div', 'facts');
+    facts.append(factUser('Käufer', k.buyer), factUser('Verkäufer', k.seller), fact('Verkäufer bekommt', money((k.price + k.shipping) / 100)),
+      fact('Käuferschutz', k.schutz ? 'ja' : 'nein'), fact('Bezahlt', k.paid_at ? day(k.paid_at) : '–'), fact('Verschickt', k.shipped_at ? day(k.shipped_at) : '–'),
+      fact('Sendung', k.tracking ? k.carrier + ' ' + k.tracking : '–'), fact('Zugestellt', k.delivered_at ? day(k.delivered_at) : '–'));
+    card.append(facts);
+    const row = el('div', 'row'); row.style.marginTop = '10px';
+    if (k.offer) row.append(btn('Chat ansehen', null, () => chatFlow({ id: k.offer, buyer: k.buyer, seller: k.seller })));
+    if (offen) row.append(btn('Geld freigeben …', 'primary', async () => {
+      const r = await confirmAction({ title: money((k.price + k.shipping) / 100) + ' an ' + k.seller + ' freigeben?', intro: 'Der Verkäufer kann das Geld danach auszahlen. Das lässt sich nicht zurücknehmen.', reasonLabel: 'Grund (im Protokoll, optional)', confirmLabel: 'Geld freigeben' });
+      if (r && !(await call('admin_kauf_freigeben', { p_kauf: k.id, p_grund: r.reason }, 'Geld freigegeben.')).failed) refresh();
+    }));
+    if (offen || haengt) row.append(btn('Erstatten …', 'danger', async () => {
+      const r = await confirmAction({ title: money(k.total / 100) + ' an ' + k.buyer + ' erstatten?', intro: 'Der Käufer bekommt alles zurück, auch die Gebühren. Das lässt sich nicht zurücknehmen.', reasonLabel: 'Grund (im Protokoll, optional)', checkboxLabel: 'Teil danach wieder zum Verkauf stellen', checked: false, confirmLabel: 'Erstatten', danger: true });
+      if (!r) return;
+      await refundKauf(k, r.reason, r.checked);
+      refresh();
+    }));
+    card.append(row);
+    return card;
+  }
   let listingFilter = '';
   async function loadSales() {
     const box = $('sales');
@@ -950,8 +1098,15 @@
     try {
       const [orders, transfers, listings] = await Promise.all([sb.rpc('admin_orders'), sb.rpc('admin_open_transfers'), sb.rpc('admin_listings', { p_status: listingFilter || null })]);
       for (const r of [orders, transfers, listings]) if (r.error) throw r.error;
+      const kaeufe = await sb.rpc('admin_kaeufe');
+      const fotos = await problemFotos(kaeufe.data || []);
       box.replaceChildren();
       const refresh = () => { loadSales(); loadOverview(); };
+      const s0 = section('In der App bezahlt', 'Gemeldete und überfällige Käufe stehen oben.');
+      if (kaeufe.error) s0.append(el('p', 'err', 'Die Käufe konnten nicht geladen werden. Ist Migration 0089 ausgeführt?'));
+      else if (!kaeufe.data.length) s0.append(el('p', 'muted', 'Keine.'));
+      else for (const k of kaeufe.data) s0.append(kaufCard(k, refresh, fotos));
+      const zuTun = (kaeufe.data || []).filter((k) => (k.problem_at || k.support_at) && ['bezahlt', 'versendet', 'zugestellt'].includes(k.status)).length;
       const stuck = orders.data.filter((o) => o.stuck_days != null && o.stuck_days >= 7);
       const s1 = section('Hängende Bestellungen', 'Verkauft, aber der Käufer hat den Erhalt seit mindestens 7 Tagen nicht bestätigt.');
       if (!stuck.length) s1.append(el('p', 'muted', 'Keine.')); else for (const o of stuck) s1.append(orderCard(o, refresh));
@@ -973,7 +1128,7 @@
         c.append(h, el('div', 'muted small', 'Eingestellt ' + day(l.since) + ' · zuletzt geändert ' + fmt(l.updated)));
         s4.append(c);
       }
-      segmented(box, 'sales', [['Hängend', s1, stuck.length], ['Übergaben', s2, transfers.data.length], ['Bestellungen', s3, rest.length], ['Anzeigen', s4, listings.data.length]]);
+      segmented(box, 'sales', [['Käufe', s0, zuTun], ['Hängend', s1, stuck.length], ['Übergaben', s2, transfers.data.length], ['Bestellungen', s3, rest.length], ['Anzeigen', s4, listings.data.length]]);
     } catch (e) { console.error(e); failed(box, 'Die Verkäufe konnten nicht geladen werden. Ist Migration 0053 ausgeführt? (' + ((e && e.message) || '?') + ')', loadSales); }
   }
 
