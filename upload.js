@@ -155,6 +155,7 @@ async function autoCategory(u, blob) {
     const [cat, p] = await classifyBlob(blob);
     if (upCur !== u || catTouched || p < 0.4 || !CATEGORIES.includes(cat)) return;
     $('uploadCategory').value = cat; // ohne Meldung: man sieht nur die Auswahl
+    upSizeFill();
   } catch (e) { console.warn('Kategorie-Erkennung nicht möglich', e); }
 }
 async function startUpload(f) {

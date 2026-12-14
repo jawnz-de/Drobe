@@ -308,6 +308,20 @@ function sizeMatches(q, category) {
     return [g, hit];
   }).filter(([, hit]) => hit.length);
 }
+// Beim Hochladen: Größe nur aus der Liste wählen, passend zur Kategorie. Bleibt die gewählte Größe erlaubt, bleibt sie stehen.
+function fillSizeSelect(sel, category) {
+  if (!sel) return;
+  const keep = sel.value;
+  sel.replaceChildren(new Option(t('Wählen …'), ''));
+  for (const g of sizeOrder(category)) {
+    const og = document.createElement('optgroup');
+    og.label = t(g);
+    SIZE_GROUPS[g].forEach((s) => og.append(new Option(s, s)));
+    sel.append(og);
+  }
+  sel.value = [...sel.options].some((o) => o.value === keep) ? keep : '';
+}
+const upSizeFill = () => fillSizeSelect($('upSize'), $('uploadCategory').value);
 function sizeSuggest(input, categoryId) {
   if (!input) return;
   const list = document.createElement('div');

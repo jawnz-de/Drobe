@@ -67,6 +67,7 @@ function renderCloset() {
   const f = state.closetFilter;
   if (f !== 'Alle' && !(GROUPS[f] && GROUPS[f].includes($('uploadCategory').value))) {
     $('uploadCategory').value = uploadCategoryFor(f);
+    upSizeFill();
   }
   const grid = $('closetGrid');
   grid.innerHTML = '';
