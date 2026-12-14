@@ -544,7 +544,7 @@ const Profile = (() => {
           goBtn.className = 'btn full';
           const kaufen = el('button', 'btn primary full', 'Kaufen');
           kaufen.type = 'button';
-          kaufen.onclick = () => sofortKaufen(data.username, id, it, kaufen);
+          kaufen.onclick = () => (SOFORT_KAUFEN_FERTIG ? sofortKaufen(data.username, id, it, kaufen) : toast('Kaufen ist noch nicht fertig gebaut.'));
           goBtn.before(kaufen);
         });
       }
@@ -1074,6 +1074,7 @@ const Profile = (() => {
   }
 
   // „Kaufen“: Angebot zum vollen Preis anlegen (gleich angenommen) und direkt in die Kasse
+  const SOFORT_KAUFEN_FERTIG = false; // bis dahin zeigt der Knopf nur einen Hinweis
   async function sofortKaufen(owner, itemId, it, btn) {
     btn.disabled = true;
     try {
