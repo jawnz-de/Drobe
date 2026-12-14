@@ -396,14 +396,23 @@ function setAngle(a) {
   if (!u || u.busy) return;
   stopDraw();
   u.angle = a;
-  el().angle.value = a;
+  el().angle.value = fineOf(u);
   updatePreview(u);
+}
+// Der Regler richtet nur gerade (±45°), für Vierteldrehungen gibt es die Knöpfe. u.fine ist sein Anteil am Winkel.
+const fineOf = (u) => (u.angle ? u.fine || 0 : 0);
+function turn(step, fine) {
+  const u = cur();
+  if (!u || u.busy) return;
+  const old = fineOf(u);
+  u.fine = fine == null ? old : fine;
+  setAngle(wrapAngle((u.angle || 0) + (fine == null ? step : fine - old)));
 }
 [ctxUp, ctxIt].forEach((c, i) => {
   const p = i ? 'it' : 'up';
-  $(p + 'RotL').onclick = () => setAngle(wrapAngle((cur().angle || 0) - 90));
-  $(p + 'RotR').onclick = () => setAngle(wrapAngle((cur().angle || 0) + 90));
-  c.el.angle.oninput = (e) => setAngle(+e.target.value);
+  $(p + 'RotL').onclick = () => turn(-90);
+  $(p + 'RotR').onclick = () => turn(90);
+  c.el.angle.oninput = (e) => turn(0, +e.target.value);
 });
 
 // Zoom und Verschieben direkt im Foto: Handy mit zwei Fingern (zoomen und schieben), PC mit Mausrad (zoomen) und gedrückter Maus (schieben).
@@ -436,7 +445,8 @@ addEventListener('keyup', (e) => { if (e.code === 'Space') spaceDown = false; })
   let last = null, pan = null, gesturing = false;
   const mid = () => { const p = [...pts.values()]; return { x: p.reduce((t, q) => t + q.x, 0) / p.length, y: p.reduce((t, q) => t + q.y, 0) / p.length, d: p.length > 1 ? Math.hypot(p[0].x - p[1].x, p[0].y - p[1].y) : 0 }; };
   const mine = () => activeCtx === c;
-  box.addEventListener('wheel', (e) => { if (!mine()) return; e.preventDefault(); setZoom(zoomNow * Math.exp(-e.deltaY / 300), e.clientX, e.clientY); }, { passive: false });
+  box.addEventListener('wheel', (e) => { if (!mine() || (cur() || {}).busy) return; e.preventDefault(); // beim Freistellen scrollt das Rad nur die Seite
+    setZoom(zoomNow * Math.exp(-e.deltaY / 300), e.clientX, e.clientY); }, { passive: false });
   box.addEventListener('contextmenu', (e) => { if (drawCanvas) e.preventDefault(); });
   box.addEventListener('pointerdown', (e) => {
     if (!mine()) return;
@@ -566,7 +576,7 @@ bindTool('draw', async () => {
     try {
       const area = containedRect(el().preview, cv.getBoundingClientRect());
       const out = await cropToPath(u.shown || u.orig, drawn, area);
-      (u.history = u.history || []).push({ orig: u.orig, cut: u.cut, useCut: u.useCut, angle: u.angle, erased: u.erased, src: u.src });
+      (u.history = u.history || []).push({ orig: u.orig, cut: u.cut, useCut: u.useCut, angle: u.angle, fine: u.fine, erased: u.erased, src: u.src });
       if (u.angle) u.src = await rotateBlob(u.src, u.angle); // Ausgangsfoto bekommt dieselbe Drehung, damit Zurückholen passt
       u.orig = out; u.cut = null; u.useCut = false; u.angle = 0;
       el().angle.value = 0;
@@ -732,7 +742,7 @@ bindTool('fix', async () => {
     await new Promise((r) => setTimeout(r, 30)); // erst die Anzeige zeichnen, dann rechnen
     const res = await fixRestored(u.orig, u.src, u.fix.strokes);
     if (res.blob) {
-      (u.history = u.history || []).push({ orig: u.orig, cut: u.cut, useCut: u.useCut, angle: u.angle, erased: u.erased, src: u.src, fix: u.fix });
+      (u.history = u.history || []).push({ orig: u.orig, cut: u.cut, useCut: u.useCut, angle: u.angle, fine: u.fine, erased: u.erased, src: u.src, fix: u.fix });
       u.orig = u.shown = res.blob; u.fix = null;
       toast('Ausgebessert. „Zurück“ macht es rückgängig');
     } else toast(res.removed < 0 ? 'Hier gibt es zu wenig zum Vergleichen. Nimm den Radierer' : 'Hier ist kein Hintergrund zu erkennen');
@@ -796,7 +806,7 @@ bindTool('erase', async () => {
       const srcNow = u.angle ? await rotateBlob(u.src, u.angle) : u.src;
       {
         const out = await eraseStroke(now, st.pts, st.area, st.brush / st.area.s, st.mode === 'restore' ? srcNow : null);
-        (u.history = u.history || []).push({ orig: u.orig, cut: u.cut, useCut: u.useCut, angle: u.angle, erased: u.erased, src: u.src, fix: u.fix });
+        (u.history = u.history || []).push({ orig: u.orig, cut: u.cut, useCut: u.useCut, angle: u.angle, fine: u.fine, erased: u.erased, src: u.src, fix: u.fix });
         // Zurückgeholte Striche merken, damit „Ausbessern“ weiß, wo es arbeiten soll
         const kept = u.fix && u.fix.for === now ? u.fix.strokes : [];
         const added = st.mode === 'restore' ? [{ at: st.pts.map((p) => ({ x: (p.x - st.area.x) / st.area.s, y: (p.y - st.area.y) / st.area.s })), width: st.brush / st.area.s }] : [];
@@ -843,7 +853,7 @@ bindTool('undo', () => {
   if (!u || u.busy || u.queue > 0 || !u.history || !u.history.length) return;
   if (!el().erase.classList.contains('on')) stopDraw(); // beim Radieren darf es direkt weitergehen
   Object.assign(u, u.history.pop());
-  el().angle.value = u.angle || 0;
+  el().angle.value = fineOf(u);
   activeCtx.refresh();
 });
 
@@ -910,6 +920,7 @@ async function doRemoveBg(c = activeCtx) {
     }, false); // ohne Zuschnitt: bleibt deckungsgleich mit dem Ausgangsfoto
     u.cut = cut; u.useCut = true; u.cleared = true; u.weak = !!cut.simple; u.shown = null;
     u.history = []; u.fix = null; // „Zurück“ führt nie wieder zum Foto mit Hintergrund
+    if (c === activeCtx) setZoom(1); // das freigestellte Foto immer ganz zeigen
     if (cut.simple) toast('KI nicht erreichbar, einfache Methode benutzt. Du kannst es gleich nochmal versuchen');
   } catch (e) {
     console.error(e);
