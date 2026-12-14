@@ -341,7 +341,8 @@ document.querySelectorAll('dialog').forEach((d) => {
     let g = null;
     d.addEventListener('touchstart', (e) => {
       g = null;
-      if (!phone() || e.touches.length !== 1 || fixed() || e.target.closest('.dlg-x, input, textarea, select, [contenteditable], .photo-row, .so-filters, input[type=range]')) return;
+      if (!phone() || e.touches.length !== 1 || fixed() || e.target.closest('.dlg-x, input, textarea, select, [contenteditable], .photo-row, .so-filters, input[type=range], canvas, .crop')) return; // im Bildausschnitt wird das Foto geschoben, nicht das Fenster
+      if (false) return;
       const t = e.touches[0], r = d.getBoundingClientRect();
       const grip = t.clientY - r.top <= 44 && d.scrollTop <= 0;
       if (!grip && scrolledUp(e.target)) return;

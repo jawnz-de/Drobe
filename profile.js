@@ -1836,6 +1836,7 @@ const Profile = (() => {
       if (g.d && last.d) { const [fx, fy] = local(g.mx, g.my); cropZoomTo(crop.zoom * g.d / last.d, fx, fy); } else cropDraw();
       last = g;
     };
+    c.addEventListener('touchmove', (e) => e.preventDefault(), { passive: false }); // iPhone: beim Schieben bewegt sich nichts anderes mit
     c.onpointerup = c.onpointercancel = (e) => { pts.delete(e.pointerId); last = pts.size ? gesture() : null; };
     c.addEventListener('wheel', (e) => { e.preventDefault(); const [fx, fy] = local(e.clientX, e.clientY); cropZoomTo(crop.zoom * Math.exp(-e.deltaY / 300), fx, fy); }, { passive: false });
   }
