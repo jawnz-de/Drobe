@@ -594,7 +594,7 @@ $('payoutRow').addEventListener('click', () => { settingsDlg.close(); showView('
 // Kasse: Checkout wie bei Vinted (Etappe 2). Bezahlt wird mit Stripes Zahlungsfeld direkt in der App, als Direct Charge
 // auf dem Stripe-Konto des Verkäufers (Funktion „kauf“). Das Geld bleibt dort, bis es freigegeben wird.
 const Kasse = (() => {
-  let ctx = null, stripe = null, elements = null, adressFeld = null, loading = null;
+  let ctx = null, stripe = null, elements = null, express = null, adressFeld = null, loading = null;
   const euro = (cent) => (Number(cent) / 100).toLocaleString('de-DE', { style: 'currency', currency: 'EUR' });
   async function call(action, extra) {
     const sb = Cloud.client();
@@ -671,6 +671,7 @@ const Kasse = (() => {
     $('ksGesamt').textContent = euro(v.gesamt);
     $('ksSchutzText').textContent = 'Ich möchte den Käuferschutz für ' + euro(d.mit.schutz) + ' buchen';
     if (elements) elements.update({ amount: v.gesamt }); // Stripes Zahlungsfeld kennt immer den aktuellen Betrag
+    if (express) express.update({ amount: v.gesamt });
     zahlart();
   }
   const fehler = (t) => { $('ksFehler').textContent = t || ''; if (t) $('ksFehler').scrollIntoView({ block: 'center', behavior: 'smooth' }); };
@@ -688,7 +689,8 @@ const Kasse = (() => {
     $('ksAgb').checked = false;
     $('ksArt').hidden = true; $('ksPaypalHinweis').hidden = true; $('ksZahlung').hidden = false;
     $('ksArt').querySelector('[value=card]').checked = true;
-    elements = null; adressFeld = null;
+    elements = null; express = null; adressFeld = null;
+    $('ksExpress').replaceChildren(); $('ksOder').hidden = true;
     $('ksAdresse').replaceChildren();
     $('ksName').textContent = 'Wird geladen …'; $('ksInfo').textContent = ''; $('ksTeilPreis').textContent = ''; $('ksBild').hidden = true;
     $('ksZahlung').replaceChildren();
@@ -711,15 +713,70 @@ const Kasse = (() => {
       adressFeld = elements.create('address', { mode: 'billing', allowedCountries: ['DE'],
         defaultValues: a ? { name: a.name, address: { line1: a.strasse, postal_code: a.plz, city: a.ort, country: 'DE' } } : { address: { country: 'DE' } } });
       adressFeld.mount('#ksAdresse');
-      elements.create('payment', { layout: 'tabs', fields: { billingDetails: { address: 'auto' } } }).mount('#ksZahlung');
+      // Apple Pay und Google Pay stehen als eigene Knöpfe oben, deshalb nicht nochmal im Zahlungsfeld
+      elements.create('payment', { layout: 'tabs', fields: { billingDetails: { address: 'auto' } }, wallets: { applePay: 'never', googlePay: 'never' } }).mount('#ksZahlung');
+      expressKnoepfe(d);
       $('ksZahlen').disabled = false;
     } catch (e) { fehler('Das Zahlungsfeld konnte nicht geladen werden. Prüf deine Verbindung.'); }
+  }
+  // Apple Pay / Google Pay: eigene Elements-Gruppe, damit das leere Kartenfeld dabei nicht geprüft wird.
+  // Stripe zeigt die Knöpfe nur, wenn Gerät und Browser es können (und die Domain bei Stripe angemeldet ist).
+  function expressKnoepfe(d) {
+    express = stripe.elements({ mode: 'payment', amount: variante().gesamt, currency: 'eur', paymentMethodTypes: ['card'], onBehalfOf: d.konto, appearance: appearance() });
+    const knopf = express.create('expressCheckout', { buttonHeight: 48, paymentMethods: { link: 'never', paypal: 'never', amazonPay: 'never', klarna: 'never' } });
+    knopf.on('ready', (e) => { $('ksOder').hidden = !e.availablePaymentMethods; });
+    // Ohne resolve() öffnet sich das Bezahlfenster nicht: erst die Pflicht-Haken
+    knopf.on('click', (e) => {
+      if (!$('ksAgb').checked) { fehler(FEHLER['AGB fehlen']); return; }
+      fehler('');
+      e.resolve();
+    });
+    knopf.on('confirm', zahlenExpress);
+    knopf.mount('#ksExpress');
+  }
+  // Lieferadresse aus dem Feld in der Kasse; null, solange sie nicht vollständig ist
+  async function lieferadresse() {
+    const { complete, value } = await adressFeld.getValue();
+    const ad = value.address || {};
+    return complete ? { name: (value.name || '').trim(), strasse: [ad.line1, ad.line2].filter(Boolean).join(', '), plz: (ad.postal_code || '').trim(), ort: (ad.city || '').trim() } : null;
+  }
+  // Zahlung bei Stripe bestätigen und nachfragen, ob sie durch ist
+  async function abschliessen(gruppe, clientSecret) {
+    const { error } = await stripe.confirmPayment({ elements: gruppe, clientSecret, redirect: 'if_required',
+      confirmParams: { return_url: location.origin + location.pathname + '?kauf=' + ctx.offer } });
+    if (error) { fehler(error.message || 'Die Zahlung hat nicht geklappt.'); return; }
+    // Stripe meldet „bezahlt“ manchmal einen Moment später: kurz nachfragen
+    let r = null;
+    for (let i = 0; i < 5; i++) { r = await call('bestaetigen'); if (r.status !== 'offen') break; await new Promise((ok) => setTimeout(ok, 1500)); }
+    if (r && r.status === 'bezahlt') { toast('Bezahlt. Der Verkäufer verschickt jetzt dein Teil.'); zurueck(); }
+    else fehler('Die Zahlung wird noch geprüft. Du siehst den Stand gleich im Chat.');
+  }
+  // Erstellt die Zahlung auf dem Server; null, wenn sich der Preis inzwischen geändert hat
+  async function anlegen(adresse, zahlart) {
+    const z = await call('zahlen', { adresse, schutz: $('ksSchutzJa').checked, agb: true, zahlart });
+    if (z.gesamt === variante().gesamt) return z;
+    fehler('Der Preis hat sich geändert. Bitte prüf die Übersicht und tipp nochmal auf Zahlen.');
+    return null;
+  }
+  async function zahlenExpress(e) {
+    const abbrechen = () => e.paymentFailed({ reason: 'fail' }); // schließt das Apple-/Google-Pay-Fenster
+    try {
+      const { error: feld } = await express.submit();
+      if (feld) { abbrechen(); fehler(feld.message); return; }
+      const adresse = await lieferadresse();
+      if (!adresse) { abbrechen(); fehler(FEHLER['Adresse unvollständig']); return; }
+      const z = await anlegen(adresse, 'card');
+      if (!z) { abbrechen(); return; }
+      await abschliessen(express, z.client_secret);
+    } catch (err) {
+      abbrechen();
+      fehler(FEHLER[err && err.message] || 'Das hat nicht geklappt. Versuch es gleich nochmal.');
+    }
   }
   async function zahlen() {
     if (!ctx || !ctx.daten || !elements || !adressFeld) return;
     // Pflicht: AGB und Widerrufsbelehrung. Der Käuferschutz ist freiwillig (ohne Haken: kein Schutz, kein Geld-zurück-Verfahren)
     if (!$('ksAgb').checked) { fehler(FEHLER['AGB fehlen']); return; }
-    const schutz = $('ksSchutzJa').checked;
     fehler('');
     const btn = $('ksZahlen');
     btn.disabled = true; btn.textContent = 'Wird bezahlt …';
@@ -729,25 +786,16 @@ const Kasse = (() => {
         const { error: feld } = await elements.submit();
         if (feld) { fehler(feld.message); return; }
       }
-      const { complete, value } = await adressFeld.getValue();
-      const ad = value.address || {};
-      const adresse = { name: (value.name || '').trim(), strasse: [ad.line1, ad.line2].filter(Boolean).join(', '), plz: (ad.postal_code || '').trim(), ort: (ad.city || '').trim() };
-      if (!complete) { fehler(FEHLER['Adresse unvollständig']); return; }
-      const z = await call('zahlen', { adresse, schutz, agb: true, zahlart: paypal ? 'paypal' : 'card' });
-      if (z.gesamt !== variante().gesamt) { fehler('Der Preis hat sich geändert. Bitte prüf die Übersicht und tipp nochmal auf Zahlen.'); return; }
+      const adresse = await lieferadresse();
+      if (!adresse) { fehler(FEHLER['Adresse unvollständig']); return; }
+      const z = await anlegen(adresse, paypal ? 'paypal' : 'card');
+      if (!z) return;
       if (paypal) { // verlässt die Seite; weiter geht es in rueckkehr()
         const { error } = await stripe.confirmPayPalPayment(z.client_secret, { return_url: location.origin + location.pathname + '?kauf=' + ctx.offer });
         if (error) fehler(error.message || 'Die Zahlung hat nicht geklappt.');
         return;
       }
-      const { error } = await stripe.confirmPayment({ elements, clientSecret: z.client_secret, redirect: 'if_required',
-        confirmParams: { return_url: location.origin + location.pathname } });
-      if (error) { fehler(error.message || 'Die Zahlung hat nicht geklappt.'); return; }
-      // Stripe meldet „bezahlt“ manchmal einen Moment später: kurz nachfragen
-      let r = null;
-      for (let i = 0; i < 5; i++) { r = await call('bestaetigen'); if (r.status !== 'offen') break; await new Promise((ok) => setTimeout(ok, 1500)); }
-      if (r && r.status === 'bezahlt') { toast('Bezahlt. Der Verkäufer verschickt jetzt dein Teil.'); zurueck(); }
-      else fehler('Die Zahlung wird noch geprüft. Du siehst den Stand gleich im Chat.');
+      await abschliessen(elements, z.client_secret);
     } catch (e) {
       fehler(FEHLER[e && e.message] || 'Das hat nicht geklappt. Versuch es gleich nochmal.');
     } finally {

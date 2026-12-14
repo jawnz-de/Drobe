@@ -1515,6 +1515,9 @@ button.hist-row:hover b { text-decoration: underline; }
 .kasse-ja a, .kasse-link { color: inherit; text-decoration: underline; }
 .kasse-link { display: block; margin-top: 4px; padding: 0; border: 0; background: none; font: inherit; font-size: 13px; color: var(--muted, #6b6b6b); cursor: pointer; }
 #ksFehler { margin-top: 8px; }
+.kasse-oder { display: flex; align-items: center; gap: 12px; margin: 12px 0; }
+.kasse-oder[hidden] { display: none; }
+.kasse-oder::before, .kasse-oder::after { content: ''; flex: 1; height: 1px; background: var(--gray-hover); }
 .kasse-art { display: flex; gap: 8px; margin-bottom: 12px; }
 .kasse-art[hidden] { display: none; }
 .kasse-art label { flex: 1; display: flex; align-items: center; gap: 8px; min-height: 48px; padding: 0 14px; margin: 0; border: 1px solid var(--field); border-radius: var(--r-ctrl); font-weight: 600; color: var(--text); cursor: pointer; }
