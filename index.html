@@ -438,6 +438,7 @@ try { var t = localStorage.getItem('jawnz-theme'); if (t === 'light' || t === 'd
         <input type="file" id="fileInput" accept="image/*" multiple hidden>
       </label>
       <p class="muted"><span class="mouse-only">Fotos hierher ziehen oder auswählen. Am besten vor hellem, ruhigem Hintergrund fotografiert.</span><span class="touch-only">Am besten vor hellem, ruhigem Hintergrund fotografiert.</span></p>
+      <p class="muted small">Es wird empfohlen, mindestens 3 Bilder hochzuladen.</p>
     </div>
 <dialog id="uploadDialog" class="up-inline">
   <form method="dialog" onsubmit="return false">
@@ -446,6 +447,11 @@ try { var t = localStorage.getItem('jawnz-theme'); if (t === 'light' || t === 'd
     <p class="muted small photo-hint" id="upPhotosHint" hidden>Foto gedrückt halten und ziehen, um die Reihenfolge zu ändern.</p>
     <p class="muted small" id="upBgNote"></p>
     <p class="muted small photo-hint">Das erste Foto ist das Titelbild. Tippe ein anderes an, um es dazu zu machen.</p>
+    <button class="photo-help" id="upPhotoHelp" type="button" aria-label="Hilfe zu den Fotos" aria-expanded="false" aria-controls="upPhotoTip">?</button>
+    <div class="photo-tip" id="upPhotoTip" hidden>
+      <p>Das erste Foto ist das Titelbild.</p>
+      <p>Halte ein Foto gedrückt und zieh es, um die Reihenfolge zu ändern.</p>
+    </div>
     <div class="rotate">
       <button class="icon" type="button" id="upRotL" title="90° nach links" aria-label="90° nach links">⟲</button>
       <input type="range" id="upAngle" min="-45" max="45" step="1" value="0" aria-label="Drehen">
