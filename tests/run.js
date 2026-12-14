@@ -2044,6 +2044,12 @@ test('HinzufÃ¼gen: anderes Foto zum Titelbild machen stellt auch dieses frei, hÃ
   eq([$('upPhotos').querySelectorAll('.photo-tile').length, $('upPhotos').querySelectorAll('.photo-add').length], [8, 0]);
   const second = W('upCur').extras[0], first = W('upCur').src;
   $('upPhotos').querySelectorAll('.photo-pick')[1].click();
+  eq(W('upCur').extras[0] === second, true, 'am Handy macht Antippen kein Titelbild');
+  const mm = w.matchMedia;
+  w.matchMedia = (q) => (q === '(max-width: 700px)' ? { matches: false } : mm.call(w, q)); // am Computer schon
+  w.refreshUpload();
+  $('upPhotos').querySelectorAll('.photo-pick')[1].click();
+  w.matchMedia = mm;
   ok(await until(() => fake.calls.length === 2 && !$('upAdd').disabled), 'neues Titelbild nicht freigestellt');
   eq([fake.calls[1] === second, W('upCur').extras[0] === first], [true, true]);
   $('upPhotos').querySelector('.photo-x').click();

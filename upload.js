@@ -247,6 +247,7 @@ function setCover(u, next) {
 }
 
 // Die Foto-Leiste: Titelbild zuerst, dann die weiteren. list = [{ blob oder src, label?, on?, pick?, remove? }], add = Knopf „Foto dazu“
+const phoneView = () => matchMedia('(max-width: 700px)').matches;
 function photoRow(box, list, add, onMove) {
   const old = box.photoUrls || new Map(), now = new Map();
   const nodes = list.map((p, i) => {
@@ -888,7 +889,7 @@ function refreshUpload() {
     { blob: u.useCut ? u.cut : u.orig, label: 'Titelbild', on: true, drag: idle && u.extras.length > 0 },
     ...u.extras.map((blob, i) => ({
       blob,
-      pick: idle ? () => { stopDraw(); activeCtx = ctxUp; swapCover(u, i); $('upAngle').value = 0; doRemoveBg(ctxUp); } : null,
+      pick: idle && !phoneView() ? () => { stopDraw(); activeCtx = ctxUp; swapCover(u, i); $('upAngle').value = 0; doRemoveBg(ctxUp); } : null,
       remove: idle ? () => { u.extras.splice(i, 1); refreshUpload(); } : null,
       drag: !u.saving,
     })),
@@ -932,6 +933,12 @@ async function doRemoveBg(c = activeCtx) {
   if (c.cur() === u) c.refresh();
 }
 bindTool('remove', () => doRemoveBg());
+// Am Handy stehen die Erklärungen zu den Fotos hinter dem „?“
+$('upPhotoHelp').onclick = () => {
+  const tip = $('upPhotoTip');
+  tip.hidden = !tip.hidden;
+  $('upPhotoHelp').setAttribute('aria-expanded', String(!tip.hidden));
+};
 // Marke, Größe und Zustand sind bei Teilen Pflicht; Sichtbarkeit ist vorausgewählt „Öffentlich“
 function upPriceValue() {
   const raw = $('upPrice').value.trim().replace(',', '.');
