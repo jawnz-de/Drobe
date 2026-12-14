@@ -535,6 +535,19 @@ const Profile = (() => {
       goBtn.type = 'button';
       goBtn.onclick = me ? () => askInterest('interest', data.username, it) : askLogin;
       buy.append(saveBtn(it, data.username, 'full', (on) => stats.bump(on ? 1 : -1)), goBtn);
+      // Kaufen zum vollen Preis direkt über die Kasse, wenn in der App bezahlt werden kann (Testphase: nur Admins).
+      // Die Kaufanfrage bleibt als „Angebot machen“. Nichts wird reserviert: wer zuerst bezahlt, bekommt das Teil.
+      if (me && it.vis === 'sale' && it.price != null && typeof Kasse !== 'undefined') {
+        kannInApp(data.username, false, () => {
+          if (!same() || !goBtn.isConnected) return;
+          goBtn.replaceChildren('Angebot', el('span', 'angebot-rest', ' machen')); // am Handy unten in der Leiste nur „Angebot“
+          goBtn.className = 'btn full';
+          const kaufen = el('button', 'btn primary full', 'Kaufen');
+          kaufen.type = 'button';
+          kaufen.onclick = () => sofortKaufen(data.username, id, it, kaufen);
+          goBtn.before(kaufen);
+        });
+      }
       const slot = el('div', 'item-buy-slot');
       info.append(slot);
       page.dataset.buy = '1';
@@ -1058,6 +1071,20 @@ const Profile = (() => {
       const { data } = await Cloud.client().rpc('kauf_in_app', { p_other: other, p_ich_verkaufe: ichVerkaufe });
       if (data === true) dann();
     } catch (e) { /* alter Text bleibt */ }
+  }
+
+  // „Kaufen“: Angebot zum vollen Preis anlegen (gleich angenommen) und direkt in die Kasse
+  async function sofortKaufen(owner, itemId, it, btn) {
+    btn.disabled = true;
+    try {
+      const { data, error } = await Cloud.client().rpc('sofort_kaufen', { p_to: owner, p_item: itemId });
+      if (error) throw error;
+      Kasse.open(data.offer, { id: data.thread, other: owner, mine: true, kind: 'interest', record_id: itemId,
+        record_name: it.name || '', record_brand: it.brand || '', record_path: null });
+    } catch (e) {
+      console.error(e);
+      toast((e && e.message && !/fetch|network/i.test(e.message)) ? e.message : 'Das hat nicht geklappt. Versuch es gleich nochmal.');
+    } finally { btn.disabled = false; }
   }
 
   /* ---------- Interesse / Kaufanfrage ---------- */

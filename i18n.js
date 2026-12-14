@@ -186,6 +186,9 @@ const I18N = {
     'Offene Meldungen. „Teil verstecken“ macht den Eintrag privat (der Besitzer kann ihn nicht wieder freigeben), „Konto sperren“ meldet die Person ab und versteckt alles von ihr. Wer gemeldet hat, bekommt beim nächsten Start eine Rückmeldung.':
       'Open reports. “Hide item” makes the entry private (the owner cannot release it again), “Block account” logs the person out and hides everything from them. Whoever reported gets feedback on their next start.',
     // Auszahlungen (Stripe)
+    'Leider war jemand schneller. Du bekommst dein Geld automatisch zurück.': 'Sorry, someone else was faster. You will get your money back automatically.',
+    'Leider war jemand schneller und hat das Teil zuerst bezahlt. Du bekommst dein Geld automatisch zurück, je nach Bank dauert das ein paar Tage.': 'Sorry, someone else paid for this item first. You will get your money back automatically; depending on your bank this takes a few days.',
+    'Sofort kaufen ist noch nicht freigeschaltet.': 'Buy now is not available yet.',
     'oder': 'or',
     'Zahlungsart': 'Payment method', 'Karte': 'Card', 'Du wirst zu PayPal weitergeleitet und kommst danach hierher zurück.': 'You’ll be redirected to PayPal and come back here afterwards.', 'PayPal geht nur bis 100 €. Bitte zahl mit Karte.': 'PayPal only works up to €100. Please pay by card.', 'Die Zahlung hat nicht geklappt.': 'The payment did not work.', 'Die Zahlung wird noch geprüft. Du siehst den Stand gleich im Chat.': 'The payment is still being checked. You’ll see the status in the chat shortly.',
     'Der Käufer bezahlt sicher in der App. Verschick das Teil erst, wenn hier „Bezahlt“ steht. Dein Geld wird nach der Zustellung freigegeben.': 'The buyer pays securely in the app. Only ship once it says “Paid” here. Your money is released after delivery.',
