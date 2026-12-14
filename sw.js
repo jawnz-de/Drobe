@@ -1,5 +1,5 @@
 // Offline-Cache, 1500 Byte
-const CACHE = 'drobe-v497', KI = 'jawnz-ki';
+const CACHE = 'drobe-v498', KI = 'jawnz-ki';
 const JS = ['colors','begriffe','profile','cloud','schatten','core','details','comments','imaging','feed','closet','search','upload','item','outfits','saved','settings','start','errors','i18n'].map((n) => n + '.js');
 const FILES = ['./', 'index.html', 'hilfe.html', 'style.css', ...JS, 'vendor/supabase.js', 'manifest.webmanifest',
   ...['icon-192','icon-512','icon-maskable-512','apple-touch-icon','favicon-32'].map((n) => `icons/${n}.png`)];
@@ -16,11 +16,10 @@ on('fetch', (e) => {
     if (res.ok) caches.open(name).then((c) => c.put(req, copy)).catch(() => {});
     return res;
   };
-  // KI 1x
-  if (/staticimgly\.com$|cdn\.jsdelivr\.net$/.test(url.host))
+  if (/staticimgly\.com$/.test(url.host) || url.href.includes('/vendor/ai/'))
     e.respondWith(hit().then((h) => h || fetch(req).then(keep(KI))));
   else if (url.origin === location.origin)
     e.respondWith(fetch(req, { cache: 'no-cache' }).then(keep(CACHE))
       .catch(() => hit().then((h) => h || caches.match('index.html'))));
 });
-//---
+

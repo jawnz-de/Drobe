@@ -1,7 +1,9 @@
 // Hinzufügen: Upload-Dialog und Bildwerkzeuge (Teil der App, Reihenfolge siehe index.html)
 /* Hinzufügen: ein Teil mit bis zu MAX_EXTRAS + 1 Fotos. Das erste ist das Titelbild, sein Hintergrund wird immer entfernt; die weiteren bleiben, wie sie sind. */
 const upDlg = $('uploadDialog');
-const BG_LIB = 'https://cdn.jsdelivr.net/npm/@imgly/background-removal@1.5.5/+esm';
+// Liegt im eigenen Projekt (kein fremder Code zur Laufzeit), nur die Modelldaten kommen von außen
+const BG_DIR = new URL('vendor/ai/freistellen-1.5.5/', document.baseURI).href;
+const BG_LIB = BG_DIR + 'freistellen.js';
 // Nach dem Hinzufügen zurück zur Liste, in die das Teil gekommen ist
 const leaveAddPage = () => { if (state.view === 'add') { ['upName', 'upBrand', 'upSize', 'upCond', 'upColor', 'upPrice', 'upShipping', 'upNote'].forEach((id) => { $(id).value = ''; }); $('upVis').value = 'public'; showView('closet'); } };
 let upCur = null, upLoading = Promise.resolve();
@@ -85,6 +87,7 @@ async function removeBackground(blob, onProgress = () => {}, trim = true) {
         }
         bgProgress = onProgress;
         const run = () => lib.removeBackground(input, {
+          publicPath: BG_DIR,
           ...(phone ? { model: 'isnet_quint8' } : {}),
           output: { format: 'image/png' },
           progress: bgReport,
