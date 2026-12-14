@@ -714,7 +714,7 @@ const Kasse = (() => {
         defaultValues: a ? { name: a.name, address: { line1: a.strasse, postal_code: a.plz, city: a.ort, country: 'DE' } } : { address: { country: 'DE' } } });
       adressFeld.mount('#ksAdresse');
       // Apple Pay und Google Pay stehen als eigene Knöpfe oben, deshalb nicht nochmal im Zahlungsfeld
-      elements.create('payment', { layout: 'tabs', fields: { billingDetails: { address: 'auto' } }, wallets: { applePay: 'never', googlePay: 'never' } }).mount('#ksZahlung');
+      elements.create('payment', { layout: 'tabs', fields: { billingDetails: { address: 'auto' } }, wallets: { applePay: 'never', googlePay: 'never', link: 'never' } }).mount('#ksZahlung');
       expressKnoepfe(d);
       $('ksZahlen').disabled = false;
     } catch (e) { fehler('Das Zahlungsfeld konnte nicht geladen werden. Prüf deine Verbindung.'); }
