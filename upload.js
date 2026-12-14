@@ -223,16 +223,10 @@ function endUpload() {
   upCur = null; userName = false;
   if ($('upColor').dataset.hex) { setShade($('upColor'), ''); $('upColor').value = ''; } // der Ton gehörte zu diesem Foto
   photoRow($('upPhotos'), []);
-  $('upPhotosHint').hidden = true;
   if (upDlg.open) upDlg.close();
   renderLists();
 }
 // Ein weiteres Foto zum Titelbild machen; das bisherige rückt an seine Stelle
-function swapCover(u, i) {
-  const next = u.extras[i];
-  u.extras[i] = u.src;
-  setCover(u, next);
-}
 // Reihenfolge per Ziehen geändert: Liste ist [Titelbild, ...weitere]. Landet ein anderes Foto vorne, wird es das Titelbild.
 function moveUpPhoto(u, from, to) {
   const all = [u.src, ...u.extras];
@@ -247,7 +241,6 @@ function setCover(u, next) {
 }
 
 // Die Foto-Leiste: Titelbild zuerst, dann die weiteren. list = [{ blob oder src, label?, on?, pick?, remove? }], add = Knopf „Foto dazu“
-const phoneView = () => matchMedia('(max-width: 700px)').matches;
 function photoRow(box, list, add, onMove) {
   const old = box.photoUrls || new Map(), now = new Map();
   const nodes = list.map((p, i) => {
@@ -276,7 +269,7 @@ function photoRow(box, list, add, onMove) {
   box.photoUrls = now;
   old.forEach((url, blob) => { if (!now.has(blob)) URL.revokeObjectURL(url); });
 }
-// Fotos verschieben: am Handy gedrückt halten und ziehen, mit der Maus einfach ziehen. Tippen wählt weiter wie bisher.
+// Fotos verschieben: am Handy gedrückt halten und ziehen, mit der Maus einfach ziehen.
 // Am Handy über Touch-Ereignisse: Zeiger-Ereignisse bricht iOS beim Gedrückthalten ab (eigenes Ziehen von Bildern, Scrollen).
 function dragTile(box, tile, onMove) {
   let g = null;
@@ -306,7 +299,9 @@ function dragTile(box, tile, onMove) {
     tile.classList.remove('dragging'); tile.style.transform = '';
     const to = tiles().indexOf(tile);
     // der Klick nach dem Loslassen soll das Foto nicht auch noch auswählen
-    box.addEventListener('click', (e) => { e.stopPropagation(); e.preventDefault(); }, { capture: true, once: true });
+    const eat = (e) => { e.stopPropagation(); e.preventDefault(); };
+    box.addEventListener('click', eat, { capture: true, once: true });
+    setTimeout(() => box.removeEventListener('click', eat, { capture: true })); // kommt kein Klick (Finger), gilt der nächste wieder
     setTimeout(() => box.dispatchEvent(new Event('drag-done')), 0);
     if (drop && to !== was.from) { haptic('select'); onMove(was.from, to); } else onMove(was.from, was.from);
   };
@@ -889,7 +884,6 @@ function refreshUpload() {
     { blob: u.useCut ? u.cut : u.orig, label: 'Titelbild', on: true, drag: idle && u.extras.length > 0 },
     ...u.extras.map((blob, i) => ({
       blob,
-      pick: idle && !phoneView() ? () => { stopDraw(); activeCtx = ctxUp; swapCover(u, i); $('upAngle').value = 0; doRemoveBg(ctxUp); } : null,
       remove: idle ? () => { u.extras.splice(i, 1); refreshUpload(); } : null,
       drag: !u.saving,
     })),
@@ -900,7 +894,6 @@ function refreshUpload() {
     if (from !== to && moveUpPhoto(u, from, to)) { stopDraw(); activeCtx = ctxUp; $('upAngle').value = 0; doRemoveBg(ctxUp); }
     refreshUpload();
   });
-  $('upPhotosHint').hidden = !u.extras.length || !!u.saving;
 }
 // Hintergrund vom Titelbild entfernen. Zurücknehmen kann man das nicht; zu viel Entferntes holt der Radierer zurück.
 async function doRemoveBg(c = activeCtx) {
@@ -933,11 +926,11 @@ async function doRemoveBg(c = activeCtx) {
   if (c.cur() === u) c.refresh();
 }
 bindTool('remove', () => doRemoveBg());
-// Am Handy stehen die Erklärungen zu den Fotos hinter dem „?“
-$('upPhotoHelp').onclick = () => {
-  const tip = $('upPhotoTip');
+// Die Erklärungen zu den Fotos stehen hinter dem „?“ (beim Hinzufügen und beim Bearbeiten)
+for (const p of ['up', 'it']) $(p + 'PhotoHelp').onclick = () => {
+  const tip = $(p + 'PhotoTip');
   tip.hidden = !tip.hidden;
-  $('upPhotoHelp').setAttribute('aria-expanded', String(!tip.hidden));
+  $(p + 'PhotoHelp').setAttribute('aria-expanded', String(!tip.hidden));
 };
 // Marke, Größe und Zustand sind bei Teilen Pflicht; Sichtbarkeit ist vorausgewählt „Öffentlich“
 function upPriceValue() {

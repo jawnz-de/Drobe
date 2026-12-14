@@ -2044,14 +2044,15 @@ test('Hinzufügen: anderes Foto zum Titelbild machen stellt auch dieses frei, h�
   eq([$('upPhotos').querySelectorAll('.photo-tile').length, $('upPhotos').querySelectorAll('.photo-add').length], [8, 0]);
   const second = W('upCur').extras[0], first = W('upCur').src;
   $('upPhotos').querySelectorAll('.photo-pick')[1].click();
-  eq(W('upCur').extras[0] === second, true, 'am Handy macht Antippen kein Titelbild');
-  const mm = w.matchMedia;
-  w.matchMedia = (q) => (q === '(max-width: 700px)' ? { matches: false } : mm.call(w, q)); // am Computer schon
-  w.refreshUpload();
-  $('upPhotos').querySelectorAll('.photo-pick')[1].click();
-  w.matchMedia = mm;
+  eq(W('upCur').extras[0] === second, true, 'Antippen macht kein Titelbild');
+  const [t1, t2] = $('upPhotos').querySelectorAll('.photo-tile');
+  [t1, t2].forEach((el, i) => { el.getBoundingClientRect = () => ({ left: i * 76, width: 68 }); });
+  const x = 2; // das zweite Foto mit der Maus ganz nach vorne ziehen
+  const maus = (type, clientX) => t2.dispatchEvent(new w.PointerEvent(type, { bubbles: true, pointerType: 'mouse', button: 0, pointerId: 1, clientX, clientY: 10 }));
+  maus('pointerdown', x + 100); maus('pointermove', x); maus('pointerup', x);
   ok(await until(() => fake.calls.length === 2 && !$('upAdd').disabled), 'neues Titelbild nicht freigestellt');
   eq([fake.calls[1] === second, W('upCur').extras[0] === first], [true, true]);
+  await new Promise((r) => setTimeout(r, 20)); // nach dem Ziehen gilt der nächste Klick wieder
   $('upPhotos').querySelector('.photo-x').click();
   eq([$('upPhotos').querySelectorAll('.photo-tile').length, $('upPhotos').querySelectorAll('.photo-add').length], [7, 1]);
 }));
@@ -2071,6 +2072,14 @@ test('Bearbeiten: neues Titelbild wird freigestellt, sonst kein Speichern; weite
   ok(await until(() => !$('itemSave').disabled), 'Speichern bleibt gesperrt');
   await pick('itMoreFile', 2);
   ok(await until(() => $('itPhotos').querySelectorAll('.photo-tile').length === 3 && !$('itemSave').disabled), 'weitere Fotos fehlen');
+  const vorher = W('itCur').extras[0], calls = fake.calls.length;
+  const [erst, zweit] = $('itPhotos').querySelectorAll('.photo-tile');
+  [erst, zweit].forEach((el, i) => { el.getBoundingClientRect = () => ({ left: i * 76, width: 68 }); });
+  const links = 2; // Titelbild wechseln: das zweite Foto nach vorne ziehen
+  const maus = (type, clientX) => zweit.dispatchEvent(new w.PointerEvent(type, { bubbles: true, pointerType: 'mouse', button: 0, pointerId: 1, clientX, clientY: 10 }));
+  maus('pointerdown', links + 100); maus('pointermove', links); maus('pointerup', links);
+  ok(await until(() => fake.calls.length === calls + 1 && !$('itemSave').disabled), 'gezogenes Titelbild nicht freigestellt');
+  eq(fake.calls.at(-1) === vorher, true, 'das gezogene Foto ist das neue Titelbild');
   $('itemSave').click();
   ok(await until(() => rec.extras && rec.extras.length === 2 && !$('itemDialog').open), 'nicht gespeichert');
   w.openItemDialog(rec);
