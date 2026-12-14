@@ -42,6 +42,9 @@ async function stripe(path: string, body?: Record<string, unknown>, idem?: strin
 // Stand der Texte, denen der Käufer zustimmt (wird je Bestellung gespeichert). Ändert sich ein Text, hier hochzählen.
 const SCHUTZ_TEXT_VERSION = '2026-12-12';
 const AGB_TEXT_VERSION = '2026-12-12';
+// PayPal nur bis 100 € Gesamtbetrag, und erst, wenn Stripe es freigeschaltet hat (Geheimnis STRIPE_PAYPAL = ja)
+const PAYPAL_BIS = 10000;
+const paypalAn = () => Deno.env.get('STRIPE_PAYPAL') === 'ja';
 // Käuferschutz, freiwillig: 1,3 % des Artikelpreises + 0,47 €, mindestens 1 € (Versand zählt nicht mit)
 const schutzBetrag = (preis: number) => Math.max(100, Math.round(preis * 0.013) + 47);
 // Plattformgebühr, Pflicht und gleich bei jeder Zahlart: 1,5 % + 0,25 € vom Gesamtbetrag (sie selbst eingerechnet), damit sie
@@ -153,7 +156,7 @@ Deno.serve(async (req) => {
         ohne: { plattform: ohne.plattform, schutz: 0, gesamt: ohne.gesamt },
         mit: { plattform: mit.plattform, schutz: mit.schutz, gesamt: mit.gesamt },
         adresse: (kauf && kauf.address) || (letzte && letzte.address) || null,
-        publishable_key: pk, konto: konto.account_id,
+        publishable_key: pk, konto: konto.account_id, paypal_bis: paypalAn() ? PAYPAL_BIS : 0,
       });
     }
 
@@ -164,6 +167,8 @@ Deno.serve(async (req) => {
       const mitSchutz = body.schutz === true;
       const r = mitSchutz ? mit : ohne;
       const gesamt = r.gesamt, gebuehr = r.gebuehr;
+      const art = body.zahlart === 'paypal' ? 'paypal' : 'card';
+      if (art === 'paypal' && !(paypalAn() && gesamt <= PAYPAL_BIS)) return json({ error: 'PayPal geht hier nicht' }, 400);
       const jetzt = new Date().toISOString();
       const felder = { listing_id: l.id, item_id: l.item_id, seller_account: konto.account_id, livemode, price_cents: preis, shipping_cents: versand,
         platform_fee_cents: r.plattform, protection_cents: r.schutz, total_cents: gesamt, fee_cents: gebuehr, address: a,
@@ -184,7 +189,10 @@ Deno.serve(async (req) => {
       // Schon eine offene Zahlung: weiterverwenden. Hat der Käufer den Käuferschutz umgehakt, den Betrag dort anpassen.
       if (k.payment_intent && k.seller_account === konto.account_id) {
         const alt = await stripe('payment_intents/' + k.payment_intent);
-        const anpassbar = alt.status === 'requires_payment_method' || (alt.amount === gesamt && ['requires_confirmation', 'requires_action'].includes(alt.status));
+        // Eine Zahlung gehört fest zu ihrer Zahlart: nach einem Wechsel zwischen Karte und PayPal wird eine neue angelegt
+        const anpassbar = (alt.payment_method_types || []).includes(art)
+          && (alt.status === 'requires_payment_method' || (alt.amount === gesamt && ['requires_confirmation', 'requires_action'].includes(alt.status)));
+        if (alt.status === 'processing') return json({ error: 'Die Zahlung wird noch geprüft' }, 409);
         if (anpassbar) {
           await stripe('payment_intents/' + alt.id, { amount: gesamt, transfer_data: { amount: preis + versand }, shipping: versandAn, metadata: meta });
           return json({ client_secret: alt.client_secret, publishable_key: pk, konto: konto.account_id, gesamt });
@@ -194,15 +202,16 @@ Deno.serve(async (req) => {
       }
       const pi = await stripe('payment_intents', {
         amount: gesamt, currency: 'eur',
-        // Der Verkäufer bleibt Händler dieser Zahlung; an sein Konto geht fest Preis + Versand
-        on_behalf_of: konto.account_id,
+        // Bei Karte bleibt der Verkäufer Händler dieser Zahlung. PayPal kann das nicht, dort ist JAWNZ der Händler.
+        // In beiden Fällen geht an das Verkäuferkonto fest Preis + Versand.
+        ...(art === 'card' ? { on_behalf_of: konto.account_id } : {}),
         transfer_data: { destination: konto.account_id, amount: preis + versand },
-        // Schritt 1: Karte (dazu gehören Apple Pay und Google Pay). PayPal & Co. kommen später; der Checkout fragt dasselbe ab.
-        allowed_payment_method_types: ['card'], // Stripe lehnt das alte payment_method_types seit API 2026-08-26 ab
+        // Karte (dazu gehören Apple Pay und Google Pay) oder PayPal, je nach Wahl im Checkout
+        allowed_payment_method_types: [art], // Stripe lehnt das alte payment_method_types seit API 2026-08-26 ab
         description: 'JAWNZ: ' + String(it.name || 'Teil').slice(0, 200),
         shipping: versandAn,
         metadata: meta,
-      }, `jawnz-kauf2-${k.id}-${gesamt}-${Math.floor(Date.now() / 60000)}`);
+      }, `jawnz-kauf2-${k.id}-${art}-${gesamt}-${Math.floor(Date.now() / 60000)}`);
       await db.from('kauf').update({ payment_intent: pi.id }).eq('id', k.id);
       return json({ client_secret: pi.client_secret, publishable_key: pk, konto: konto.account_id, gesamt });
     }

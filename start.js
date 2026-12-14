@@ -93,6 +93,7 @@ async function startApp(userId) {
   renderOutfits();
   showView('feed');
   maybeWelcome();
+  Kasse.rueckkehr();
   backfillColors();
   backfillTrim();
 }

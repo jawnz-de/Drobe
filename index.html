@@ -377,6 +377,11 @@ try { var t = localStorage.getItem('jawnz-theme'); if (t === 'light' || t === 'd
     <div class="kasse-adresse" id="ksAdresse"></div>
     <p class="muted small">Der Verkäufer sieht deine Adresse erst, wenn du bezahlt hast.</p>
     <h3 class="payout-head">Zahlung</h3>
+    <div class="kasse-art" id="ksArt" role="radiogroup" aria-label="Zahlungsart" hidden>
+      <label><input type="radio" name="ksArt" value="card" checked> <span>Karte</span></label>
+      <label><input type="radio" name="ksArt" value="paypal"> <span>PayPal</span></label>
+    </div>
+    <p class="muted small" id="ksPaypalHinweis" hidden>Du wirst zu PayPal weitergeleitet und kommst danach hierher zurück.</p>
     <div class="kasse-zahlung" id="ksZahlung"></div>
     </div>
     <div>

@@ -599,7 +599,7 @@ const Kasse = (() => {
   async function call(action, extra) {
     const sb = Cloud.client();
     if (!sb || !Cloud.user()) throw new Error('offline');
-    const { data, error } = await sb.functions.invoke('kauf', { body: { action, offer: ctx.offer, ...extra } });
+    const { data, error } = await sb.functions.invoke('kauf', { body: { action, ...extra, offer: (extra && extra.offer) || ctx.offer } });
     if (error) {
       let grund = null;
       try { grund = (await error.context.json()).error; } catch (e) { /* kein JSON */ }
@@ -631,7 +631,32 @@ const Kasse = (() => {
     'Der Verkäufer kann noch keine Zahlungen annehmen': 'Der Verkäufer kann gerade noch keine Zahlungen annehmen.',
     'Das Angebot ist nicht angenommen': 'Das Angebot ist nicht mehr angenommen.',
     'AGB fehlen': 'Bitte akzeptiere die AGB und die Widerrufsbelehrung.',
+    'PayPal geht hier nicht': 'PayPal geht nur bis 100 €. Bitte zahl mit Karte.',
+    'Die Zahlung wird noch geprüft': 'Die Zahlung wird noch geprüft. Du siehst den Stand gleich im Chat.',
   };
+  // PayPal nur, wenn der Server es anbietet, bis zum Höchstbetrag und nur im Browser (die iPhone-App kann nicht zurückgeleitet werden)
+  const mitPaypal = () => $('ksArt').querySelector('[value=paypal]').checked;
+  function zahlart() {
+    const d = ctx && ctx.daten, v = variante();
+    const geht = !!(d && v && d.paypal_bis && v.gesamt <= d.paypal_bis && /^https?:$/.test(location.protocol));
+    if (!geht) $('ksArt').querySelector('[value=card]').checked = true;
+    $('ksArt').hidden = !geht;
+    $('ksPaypalHinweis').hidden = !mitPaypal();
+    $('ksZahlung').hidden = mitPaypal();
+  }
+  // Zurück von PayPal (oder der Bank): nachfragen, ob bezahlt ist, und die Angaben aus der Adresszeile nehmen
+  async function rueckkehr() {
+    const q = new URLSearchParams(location.search), offer = q.get('kauf');
+    if (!offer) return;
+    const fehlgeschlagen = q.get('redirect_status') === 'failed';
+    try {
+      const r = await call('bestaetigen', { offer });
+      for (const k of ['kauf', 'payment_intent', 'payment_intent_client_secret', 'redirect_status']) q.delete(k);
+      history.replaceState(null, '', location.pathname + (q.toString() ? '?' + q : '') + location.hash);
+      toast(r.status === 'bezahlt' ? 'Bezahlt. Der Verkäufer verschickt jetzt dein Teil.'
+        : fehlgeschlagen ? 'Die Zahlung hat nicht geklappt.' : 'Die Zahlung wird noch geprüft. Du siehst den Stand gleich im Chat.');
+    } catch (e) { console.error(e); } // bleibt in der Adresszeile: beim nächsten Laden nochmal
+  }
   // Preisübersicht passend zum Käuferschutz-Haken: Beträge kommen vom Server (mit und ohne Schutz), hier wird nur umgeschaltet
   const variante = () => (ctx && ctx.daten ? ctx.daten[$('ksSchutzJa').checked ? 'mit' : 'ohne'] : null);
   function preise() {
@@ -646,6 +671,7 @@ const Kasse = (() => {
     $('ksGesamt').textContent = euro(v.gesamt);
     $('ksSchutzText').textContent = 'Ich möchte den Käuferschutz für ' + euro(d.mit.schutz) + ' buchen';
     if (elements) elements.update({ amount: v.gesamt }); // Stripes Zahlungsfeld kennt immer den aktuellen Betrag
+    zahlart();
   }
   const fehler = (t) => { $('ksFehler').textContent = t || ''; if (t) $('ksFehler').scrollIntoView({ block: 'center', behavior: 'smooth' }); };
   function zurueck() {
@@ -660,6 +686,8 @@ const Kasse = (() => {
     $('ksZahlen').disabled = true;
     $('ksSchutzJa').checked = false; // Käuferschutz ist freiwillig und nie vorangehakt
     $('ksAgb').checked = false;
+    $('ksArt').hidden = true; $('ksPaypalHinweis').hidden = true; $('ksZahlung').hidden = false;
+    $('ksArt').querySelector('[value=card]').checked = true;
     elements = null; adressFeld = null;
     $('ksAdresse').replaceChildren();
     $('ksName').textContent = 'Wird geladen …'; $('ksInfo').textContent = ''; $('ksTeilPreis').textContent = ''; $('ksBild').hidden = true;
@@ -696,14 +724,22 @@ const Kasse = (() => {
     const btn = $('ksZahlen');
     btn.disabled = true; btn.textContent = 'Wird bezahlt …';
     try {
-      const { error: feld } = await elements.submit();
-      if (feld) { fehler(feld.message); return; }
+      const paypal = mitPaypal();
+      if (!paypal) { // bei PayPal ist das Kartenfeld ausgeblendet und wird nicht geprüft
+        const { error: feld } = await elements.submit();
+        if (feld) { fehler(feld.message); return; }
+      }
       const { complete, value } = await adressFeld.getValue();
       const ad = value.address || {};
       const adresse = { name: (value.name || '').trim(), strasse: [ad.line1, ad.line2].filter(Boolean).join(', '), plz: (ad.postal_code || '').trim(), ort: (ad.city || '').trim() };
       if (!complete) { fehler(FEHLER['Adresse unvollständig']); return; }
-      const z = await call('zahlen', { adresse, schutz, agb: true });
+      const z = await call('zahlen', { adresse, schutz, agb: true, zahlart: paypal ? 'paypal' : 'card' });
       if (z.gesamt !== variante().gesamt) { fehler('Der Preis hat sich geändert. Bitte prüf die Übersicht und tipp nochmal auf Zahlen.'); return; }
+      if (paypal) { // verlässt die Seite; weiter geht es in rueckkehr()
+        const { error } = await stripe.confirmPayPalPayment(z.client_secret, { return_url: location.origin + location.pathname + '?kauf=' + ctx.offer });
+        if (error) fehler(error.message || 'Die Zahlung hat nicht geklappt.');
+        return;
+      }
       const { error } = await stripe.confirmPayment({ elements, clientSecret: z.client_secret, redirect: 'if_required',
         confirmParams: { return_url: location.origin + location.pathname } });
       if (error) { fehler(error.message || 'Die Zahlung hat nicht geklappt.'); return; }
@@ -721,6 +757,7 @@ const Kasse = (() => {
   $('ksZahlen').addEventListener('click', zahlen);
   $('ksZurueck').addEventListener('click', zurueck);
   $('ksSchutzJa').addEventListener('change', () => { fehler(''); preise(); });
+  $('ksArt').addEventListener('change', () => { fehler(''); zahlart(); });
   $('ksAgb').addEventListener('change', () => fehler(''));
   $('ksSchutzInfo').addEventListener('click', () => askConfirm('Der Käuferschutz ist freiwillig. Mit ihm bekommst du dein Geld zurück, wenn das Teil nicht ankommt, '
     + 'beim Versand beschädigt wurde oder deutlich von der Beschreibung abweicht (zum Beispiel eine Fälschung). Dafür stellst du in der App einen Antrag, '
@@ -729,5 +766,5 @@ const Kasse = (() => {
   $('ksPlattformInfo').addEventListener('click', () => askConfirm('Die Plattformgebühr fällt bei jedem Kauf in der App an, egal wie du bezahlst. '
     + 'Damit bezahlen wir die sichere Zahlungsabwicklung und den Betrieb von JAWNZ. Sie beträgt 1,5 % vom Gesamtbetrag + 0,25 €. '
     + 'Der Verkäufer zahlt keine Gebühren.', 'Verstanden', true));
-  return { open };
+  return { open, rueckkehr };
 })();
