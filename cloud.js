@@ -294,6 +294,7 @@ const Cloud = (() => {
     if (/not confirmed/i.test(m)) return 'Bitte bestätige zuerst deine E-Mail-Adresse. Wir haben dir dazu eine Mail geschickt.';
     if (/invalid.*email|email.*invalid/i.test(m)) return 'Diese E-Mail-Adresse sieht nicht richtig aus.';
     if (/Ungültiger Benutzername/i.test(m)) return 'Benutzername: 3 bis 20 Zeichen, nur Buchstaben, Zahlen, Punkt, Strich und Unterstrich.';
+    if (/database error saving new user/i.test(m)) return 'Die Registrierung wurde abgelehnt. Lade die Seite neu und prüfe deinen Zugangscode.';
     if (/password/i.test(m)) return 'Das Passwort ist zu schwach. Nimm mindestens 8 Zeichen.';
     if (/rate limit|too many/i.test(m)) return 'Zu viele Versuche. Bitte warte kurz.';
     if (/fetch|network/i.test(m)) return 'Keine Verbindung. Prüfe dein Internet.';
@@ -394,9 +395,8 @@ const Cloud = (() => {
     f.append(h, h2, p, note, again, b);
   }
 
-  // Early Access: vor der Registrierung steht der Zugangscode. Das hält nur Neugierige auf, nicht die Datenbank.
-  const EARLY_CODE = '545';
-  let earlyOk = false;
+  // Early Access: vor der Registrierung steht der Zugangscode. Er liegt nur in der Datenbank (0096), nicht in der App.
+  let earlyCode = ''; // erst gefüllt, wenn die Datenbank ihn angenommen hat
   let registering = false;
   function setMode(reg) {
     registering = reg;
@@ -413,7 +413,7 @@ const Cloud = (() => {
     $('authPass').autocomplete = reg ? 'new-password' : 'current-password';
     $('authError').textContent = '';
     // Ohne Code nur das Codefeld zeigen; versteckte Pflichtfelder würden das Absenden blockieren
-    const gate = reg && !earlyOk;
+    const gate = reg && !earlyCode;
     $('authEarly').hidden = !gate;
     $('authNameRow').hidden = $('authPassRow').hidden = gate;
     $('authName').required = $('authPass').required = !gate;
@@ -487,12 +487,22 @@ const Cloud = (() => {
       const pass = $('authPass').value;
       const err = $('authError');
       err.textContent = '';
-      if (registering && !earlyOk) {
-        if ($('authCode').value.trim() !== EARLY_CODE) { err.textContent = 'Der Zugangscode stimmt nicht.'; return; }
-        earlyOk = true;
-        return setMode(true);
-      }
       if (!sb) { err.textContent = 'Anmeldung gerade nicht erreichbar. Prüfe dein Internet.'; return; }
+      if (registering && !earlyCode) {
+        const code = $('authCode').value.trim();
+        if (!code) return;
+        $('authSubmit').disabled = true;
+        try {
+          const r = await sb.rpc('early_code_ok', { p_code: code });
+          if (r.error) throw r.error;
+          if (r.data !== true) { err.textContent = 'Der Zugangscode stimmt nicht.'; return; }
+          earlyCode = code;
+          setMode(true);
+        } catch (ex) {
+          err.textContent = authError(ex);
+        } finally { $('authSubmit').disabled = false; }
+        return;
+      }
       if (registering) {
         const name = cleanName(typed);
         const mail = $('authMail').value.trim().toLowerCase();
@@ -505,7 +515,7 @@ const Cloud = (() => {
           const free = await sb.rpc('username_free', { p_name: name });
           if (free.error) throw free.error;
           if (free.data === false) { err.textContent = 'Dieser Benutzername ist schon vergeben.'; return; }
-          const { data, error } = await sb.auth.signUp({ email: mail, password: pass, options: { data: { username: name, terms_accepted: true, terms_version: TERMS_VERSION }, emailRedirectTo: APP_URL } });
+          const { data, error } = await sb.auth.signUp({ email: mail, password: pass, options: { data: { username: name, terms_accepted: true, terms_version: TERMS_VERSION, early_code: earlyCode }, emailRedirectTo: APP_URL } });
           if (error) throw error;
           $('authPass').value = '';
           if (data.session) return enter(data.session.user); // falls die Bestätigung in Supabase ausgeschaltet ist
