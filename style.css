@@ -1892,6 +1892,7 @@ body:not(.guest) .web-lang { display: none; }
   body:has(#publicView:not([hidden]) .item-page[data-buy]) .buy-bar { display: block; position: fixed; left: 0; right: 0; bottom: var(--tabs-h, 64px); z-index: 15; padding: var(--s-2) var(--pad-page); background: var(--bg); border-top: 1px solid var(--gray-hover); }
   body:has(#publicView:not([hidden]) .item-page[data-buy]) .public { padding-bottom: calc(var(--tabs-h, 64px) + 112px); }
   .buy-bar .item-buy { flex-direction: row; margin: 0; }
+  .buy-bar .angebot-rest { display: none; }
   .buy-bar .item-buy .btn { flex: 1 1 0; width: auto; min-width: 0; min-height: var(--h-ctrl); padding: 0 var(--s-2); }
   body:has(#publicView:not([hidden]) .item-page[data-buy]) .toast { bottom: calc(var(--tabs-h, 64px) + 80px); }
 }

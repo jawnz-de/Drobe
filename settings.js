@@ -653,7 +653,7 @@ const Kasse = (() => {
       const r = await call('bestaetigen', { offer });
       for (const k of ['kauf', 'payment_intent', 'payment_intent_client_secret', 'redirect_status']) q.delete(k);
       history.replaceState(null, '', location.pathname + (q.toString() ? '?' + q : '') + location.hash);
-      toast(r.status === 'bezahlt' ? 'Bezahlt. Der Verkäufer verschickt jetzt dein Teil.'
+      toast(r.status === 'bezahlt' ? 'Bezahlt. Der Verkäufer verschickt jetzt dein Teil.' : r.status === 'erstattet' ? 'Leider war jemand schneller. Du bekommst dein Geld automatisch zurück.'
         : fehlgeschlagen ? 'Die Zahlung hat nicht geklappt.' : 'Die Zahlung wird noch geprüft. Du siehst den Stand gleich im Chat.');
     } catch (e) { console.error(e); } // bleibt in der Adresszeile: beim nächsten Laden nochmal
   }
@@ -749,6 +749,7 @@ const Kasse = (() => {
     let r = null;
     for (let i = 0; i < 5; i++) { r = await call('bestaetigen'); if (r.status !== 'offen') break; await new Promise((ok) => setTimeout(ok, 1500)); }
     if (r && r.status === 'bezahlt') { toast('Bezahlt. Der Verkäufer verschickt jetzt dein Teil.'); zurueck(); }
+    else if (r && r.status === 'erstattet') { toast('Leider war jemand schneller. Du bekommst dein Geld automatisch zurück.'); zurueck(); }
     else fehler('Die Zahlung wird noch geprüft. Du siehst den Stand gleich im Chat.');
   }
   // Erstellt die Zahlung auf dem Server; null, wenn sich der Preis inzwischen geändert hat

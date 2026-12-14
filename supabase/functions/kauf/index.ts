@@ -39,6 +39,24 @@ async function stripe(path: string, body?: Record<string, unknown>, idem?: strin
   return data;
 }
 
+// Jemand anderes hat zuerst bezahlt: Geld sofort zurück (auch vom Verkäuferkonto) und im Chat Bescheid geben
+async function zuSpaet(db: any, kauf: any, buyer: string, jetzt: string) {
+  await db.from('kauf').update({ status: 'erstattet', updated_at: jetzt }).eq('id', kauf.id);
+  try {
+    await stripe('refunds', { payment_intent: kauf.payment_intent, reverse_transfer: 'true', metadata: { kauf: kauf.id, grund: 'schon_verkauft' } },
+      'jawnz-zuspaet-' + kauf.id);
+    await db.from('kauf').update({ refunded_at: new Date().toISOString() }).eq('id', kauf.id);
+  } catch (e) {
+    // bleibt „erstattet“ ohne Zeitpunkt: die Verwaltung sieht den Fall und kann die Erstattung über kauf-support wiederholen
+    console.log('kauf zuSpaet', kauf.id, (e as Error).message);
+  }
+  if (kauf.thread_id) {
+    await db.from('message').insert({ thread_id: kauf.thread_id, sender: buyer, kind: 'system',
+      body: 'Leider war jemand schneller und hat das Teil zuerst bezahlt. Du bekommst dein Geld automatisch zurück, je nach Bank dauert das ein paar Tage.' });
+  }
+  return json({ status: 'erstattet' });
+}
+
 // Stand der Texte, denen der Käufer zustimmt (wird je Bestellung gespeichert). Ändert sich ein Text, hier hochzählen.
 const SCHUTZ_TEXT_VERSION = '2026-12-12';
 const AGB_TEXT_VERSION = '2026-12-12';
@@ -95,7 +113,7 @@ Deno.serve(async (req) => {
 
   try {
     // Angebot, Verkaufseintrag, Teil und Stripe-Konto des Verkäufers: nur der Käufer eines angenommenen Angebots kommt weiter
-    const { data: o } = await db.from('offer').select('id, thread_id, listing_id, from_user, to_user, amount_cents, status').eq('id', offerId).maybeSingle();
+    const { data: o } = await db.from('offer').select('id, thread_id, listing_id, from_user, to_user, amount_cents, status, sofort').eq('id', offerId).maybeSingle();
     if (!o || o.from_user !== user.id) return json({ error: 'Angebot nicht gefunden' }, 404);
     const { data: kauf } = await db.from('kauf').select('*').eq('offer_id', offerId).maybeSingle();
 
@@ -110,8 +128,16 @@ Deno.serve(async (req) => {
         .eq('id', kauf.id).eq('status', 'offen').select('id');
       if (neu && neu.length) {
         if (kauf.listing_id) {
-          await db.from('listing').update({ status: 'sold', updated_at: jetzt }).eq('id', kauf.listing_id);
+          // Wer zuerst bezahlt, bekommt das Teil. Bei „Kaufen“ ist nichts reserviert; ein reserviertes Teil gehört dem,
+          // dessen Angebot angenommen wurde.
+          const frei = o.sofort ? ['active'] : ['active', 'reserved'];
+          const { data: meins } = await db.from('listing').update({ status: 'sold', updated_at: jetzt })
+            .eq('id', kauf.listing_id).in('status', frei).select('id');
+          if (!meins || !meins.length) return await zuSpaet(db, kauf, user.id, jetzt);
           await db.from('offer').update({ status: 'declined', decided_at: jetzt }).eq('listing_id', kauf.listing_id).eq('status', 'open');
+          // Andere, die auf „Kaufen“ getippt, aber noch nicht bezahlt haben: deren Angebot ist erledigt
+          await db.from('offer').update({ status: 'withdrawn', decided_at: jetzt }).eq('listing_id', kauf.listing_id)
+            .eq('status', 'accepted').eq('sofort', true).neq('id', o.id);
         }
         if (kauf.thread_id) {
           const eur = (c: number) => (c / 100).toLocaleString('de-DE', { style: 'currency', currency: 'EUR' });
@@ -125,10 +151,10 @@ Deno.serve(async (req) => {
       return json({ status: 'bezahlt' });
     }
 
-    if (o.status !== 'accepted') return json({ error: 'Das Angebot ist nicht angenommen' }, 400);
+    if (o.status !== 'accepted') return json({ error: o.sofort ? 'Das Teil ist nicht mehr verfügbar' : 'Das Angebot ist nicht angenommen' }, o.sofort ? 409 : 400);
     if (kauf && kauf.status !== 'offen') return json({ error: 'Schon bezahlt', status: kauf.status }, 409);
     const { data: l } = await db.from('listing').select('id, item_id, status').eq('id', o.listing_id).maybeSingle();
-    if (!l || !['active', 'reserved'].includes(l.status)) return json({ error: 'Das Teil ist nicht mehr verfügbar' }, 409);
+    if (!l || !(o.sofort ? ['active'] : ['active', 'reserved']).includes(l.status)) return json({ error: 'Das Teil ist nicht mehr verfügbar' }, 409);
     const { data: it } = await db.from('items').select('id, name, brand, size, data').eq('user_id', o.to_user).eq('id', l.item_id).eq('deleted', false).maybeSingle();
     if (!it) return json({ error: 'Das Teil ist nicht mehr verfügbar' }, 409);
     const { data: konto } = await db.from('stripe_konto').select('account_id, livemode, charges_enabled').eq('user_id', o.to_user).maybeSingle();
