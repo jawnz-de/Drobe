@@ -394,6 +394,9 @@ const Cloud = (() => {
     f.append(h, h2, p, note, again, b);
   }
 
+  // Early Access: vor der Registrierung steht der Zugangscode. Das hält nur Neugierige auf, nicht die Datenbank.
+  const EARLY_CODE = '545';
+  let earlyOk = false;
   let registering = false;
   function setMode(reg) {
     registering = reg;
@@ -409,6 +412,19 @@ const Cloud = (() => {
     $('authConsentRow').hidden = !reg;
     $('authPass').autocomplete = reg ? 'new-password' : 'current-password';
     $('authError').textContent = '';
+    // Ohne Code nur das Codefeld zeigen; versteckte Pflichtfelder würden das Absenden blockieren
+    const gate = reg && !earlyOk;
+    $('authEarly').hidden = !gate;
+    $('authNameRow').hidden = $('authPassRow').hidden = gate;
+    $('authName').required = $('authPass').required = !gate;
+    $('authCode').required = gate;
+    if (gate) {
+      $('authTitle').textContent = 'Bald für alle';
+      $('authSubmit').textContent = 'Weiter';
+      $('authNote').hidden = $('authMailRow').hidden = $('authConsentRow').hidden = true;
+      $('authMail').required = false;
+      $('authCode').value = '';
+    }
   }
 
   function bindAuthUi() {
@@ -471,6 +487,11 @@ const Cloud = (() => {
       const pass = $('authPass').value;
       const err = $('authError');
       err.textContent = '';
+      if (registering && !earlyOk) {
+        if ($('authCode').value.trim() !== EARLY_CODE) { err.textContent = 'Der Zugangscode stimmt nicht.'; return; }
+        earlyOk = true;
+        return setMode(true);
+      }
       if (!sb) { err.textContent = 'Anmeldung gerade nicht erreichbar. Prüfe dein Internet.'; return; }
       if (registering) {
         const name = cleanName(typed);

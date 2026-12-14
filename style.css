@@ -2074,3 +2074,10 @@ dialog.sheet #ordersList .member.order { padding: 14px 16px; }
   .builder .panel #outfitDelete { grid-column: 1 / -1; }
   .builder .panel > .hint { margin: 8px 0 0; }
 }
+
+/* Early Access vor der Registrierung */
+.early-pill { align-self: center; width: max-content; margin: 0 auto var(--s-2); padding: 4px 12px; border: 1px solid var(--field); border-radius: var(--r-ctrl); font-size: 12px; font-weight: 700; letter-spacing: .08em; text-transform: uppercase; }
+#authEarly { display: flex; flex-direction: column; gap: var(--s-4); }
+#authEarly[hidden] { display: none; }
+#authEarly p { margin: 0; }
+#authEarly .early-pill { align-self: center; }

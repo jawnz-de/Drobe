@@ -65,6 +65,7 @@ try { var t = localStorage.getItem('jawnz-theme'); if (t === 'light' || t === 'd
   </div>
   <div class="wl-pics" aria-hidden="true"><div class="wl-row"><i></i><i></i><i></i><i></i></div><div class="wl-row"><i></i><i></i><i></i><i></i></div></div>
   <h2 class="wl-claim"><span>Zeig, was in</span><br><span>deinem Schrank hängt.</span></h2>
+  <p class="early-pill">Early Access</p>
   <button class="btn primary full" type="button" id="wlRegister">Bei JAWNZ registrieren</button>
   <button class="btn full wl-login" type="button" id="wlLogin">Ich habe schon ein Konto</button>
   <p class="wl-about"><span>Über JAWNZ:</span> <a href="hilfe.html#funktioniert">So funktioniert’s</a></p>
@@ -74,13 +75,20 @@ try { var t = localStorage.getItem('jawnz-theme'); if (t === 'light' || t === 'd
   <form class="auth-card" id="authForm" autocomplete="on">
     <h1>JAWNZ</h1>
     <h2 id="authTitle">Anmelden</h2>
+    <div id="authEarly" hidden>
+      <p class="early-pill">Early Access</p>
+      <p class="muted small">JAWNZ ist noch nicht für alle offen. Mit deinem Zugangscode kannst du dich registrieren.</p>
+      <label class="field">Zugangscode
+        <input type="text" id="authCode" inputmode="numeric" autocomplete="off" maxlength="3">
+      </label>
+    </div>
     <label class="field" id="authMailRow" hidden>E-Mail-Adresse
       <input type="email" id="authMail" autocomplete="email" autocapitalize="off" autocorrect="off" spellcheck="false" maxlength="120">
     </label>
-    <label class="field"><span id="authNameLabel">Benutzername</span>
+    <label class="field" id="authNameRow"><span id="authNameLabel">Benutzername</span>
       <input type="text" id="authName" autocomplete="username" autocapitalize="off" autocorrect="off" spellcheck="false" maxlength="120" required>
     </label>
-    <label class="field">Passwort
+    <label class="field" id="authPassRow">Passwort
       <input type="password" id="authPass" autocomplete="current-password" required>
     </label>
     <p class="muted small" id="authNote" hidden>Wir schicken dir eine Mail, mit der du die Adresse bestätigst. Erst danach kannst du dich anmelden. Der Benutzername ist später für andere sichtbar, die E-Mail-Adresse nicht.</p>
