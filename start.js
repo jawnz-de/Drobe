@@ -7,7 +7,9 @@ buildDetails($('itemMore'), $('itemVis'), 'itd', 'items');
 // Marke-Filter der Suche am Handy: dieselben Vorschläge wie beim Hochladen, ein Tipp zeigt sofort die Treffer
 brandSuggest($('fBrand'), phoneSearch);
 $('fBrand').addEventListener('brandtake', () => { $('fBrand').blur(); clearTimeout(searchTimer); runSearch(); });
-[['upSize', 'uploadCategory'], ['itdsize', 'itemCategory']].forEach(([id, cat]) => sizeSuggest($(id), cat));
+sizeSuggest($('itdsize'), 'itemCategory');
+upSizeFill();
+$('uploadCategory').addEventListener('change', upSizeFill);
 
 // Alte Kategorien umsortieren (z. B. Outerwear → Jacken, Oberteile → Shirts, Accessoires → Taschen)
 async function migrateCategories() {
