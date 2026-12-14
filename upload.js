@@ -1,9 +1,11 @@
 // Hinzufügen: Upload-Dialog und Bildwerkzeuge (Teil der App, Reihenfolge siehe index.html)
 /* Hinzufügen: ein Teil mit bis zu MAX_EXTRAS + 1 Fotos. Das erste ist das Titelbild, sein Hintergrund wird immer entfernt; die weiteren bleiben, wie sie sind. */
 const upDlg = $('uploadDialog');
-// Liegt im eigenen Projekt (kein fremder Code zur Laufzeit), nur die Modelldaten kommen von außen
-const BG_DIR = new URL('vendor/ai/freistellen-1.5.5/', document.baseURI).href;
-const BG_LIB = BG_DIR + 'freistellen.js';
+/* Freistellen im Browser: BiRefNet lite (MIT) über Transformers.js (Apache-2.0), siehe vendor/ai/README.md.
+   Der Stand ist festgenagelt, damit sich das Modell nicht unbemerkt ändert. */
+const CUT_MODEL = 'studioludens/birefnet-lite-512';
+const CUT_REV = '962e67969ec6acec9c19fab76acee4f5e22e990c';
+const CUT_SIZE = 512;
 // Nach dem Hinzufügen zurück zur Liste, in die das Teil gekommen ist
 const leaveAddPage = () => { if (state.view === 'add') { ['upName', 'upBrand', 'upSize', 'upCond', 'upColor', 'upPrice', 'upShipping', 'upNote'].forEach((id) => { $(id).value = ''; }); $('upVis').value = 'public'; showView('closet'); } };
 let upCur = null, upLoading = Promise.resolve();
@@ -54,13 +56,45 @@ async function nativeMask(img) {
     return null;
   }
 }
-// Die Bibliothek merkt sich die erste Fortschritts-Funktion, deshalb bekommt sie immer dieselbe und die reicht weiter
-let bgProgress = () => {};
-const bgReport = (key, cur, total) => bgProgress(key.startsWith('fetch') ? 'download' : 'compute', total ? cur / total : 0);
+// Lädt das Modell einmal; onProgress meldet, wie weit das Herunterladen ist
+let cutter = null, cutProgress = () => {};
+function loadCutter() {
+  if (!cutter) {
+    cutter = (async () => {
+      const T = await import(EMBED_LIB);
+      T.env.backends.onnx.wasm.wasmPaths = EMBED_DIR;
+      const model = await T.AutoModel.from_pretrained(CUT_MODEL, {
+        revision: CUT_REV, dtype: 'fp16',
+        progress_callback: (p) => { if (p.status === 'progress' && /\.onnx$/.test(p.file)) cutProgress('download', p.progress / 100); },
+      });
+      return { T, model };
+    })().catch((e) => { cutter = null; throw e; });
+  }
+  return cutter;
+}
+// Maske zu einem Foto: ein kleines PNG, dessen Durchsichtigkeit das Teil vom Hintergrund trennt
+async function aiMask(img) {
+  const { T, model } = await loadCutter();
+  cutProgress('compute', 0);
+  const S = CUT_SIZE, n = S * S, k = document.createElement('canvas');
+  k.width = k.height = S;
+  const g = k.getContext('2d');
+  g.fillStyle = '#fff'; g.fillRect(0, 0, S, S);
+  g.drawImage(img, 0, 0, S, S);
+  const px = g.getImageData(0, 0, S, S).data, input = new Float32Array(3 * n);
+  const mean = [0.485, 0.456, 0.406], std = [0.229, 0.224, 0.225]; // so hat das Modell gelernt
+  for (let ch = 0; ch < 3; ch++) for (let i = 0; i < n; i++) input[ch * n + i] = (px[i * 4 + ch] / 255 - mean[ch]) / std[ch];
+  const out = await model({ input_image: new T.Tensor('float32', input, [1, 3, S, S]) });
+  const v = (out.output_image || Object.values(out)[0]).data;
+  const mask = g.createImageData(S, S);
+  for (let i = 0; i < n; i++) mask.data[i * 4 + 3] = 255 / (1 + Math.exp(-v[i]));
+  g.putImageData(mask, 0, 0);
+  return canvasBlob(k, 'image/png');
+}
 // KI-Freistellen im Browser (lädt beim ersten Mal das Modell, danach schnell). Ohne Netz: einfache Methode.
 // Am Handy (PWA/WebView) beendet der Browser die Seite, sobald der Arbeitsspeicher knapp wird. Darum dort:
 // 1. die Bildmodelle für Kategorie, Marke und „Ähnliche Teile“ (CLIP) vorher aus dem Speicher nehmen und währenddessen nicht laden,
-// 2. das kleine Freistell-Modell und ein auf 768 px verkleinertes Foto nehmen,
+// 2. das Freistell-Modell danach gleich wieder aus dem Speicher nehmen,
 // 3. nur die Maske (Durchsichtigkeit) aus dem kleinen Ergebnis nehmen und auf das volle Originalfoto legen: bleibt scharf.
 async function removeBackground(blob, onProgress = () => {}, trim = true) {
   const src = URL.createObjectURL(blob);
@@ -75,25 +109,13 @@ async function removeBackground(blob, onProgress = () => {}, trim = true) {
       if (phone) await releaseEmbedder();
       heavyBusy++;
       try {
-        const lib = await import(BG_LIB);
-        let input = blob;
-        if (phone && Math.max(W, H) > 768) {
-          const k = 768 / Math.max(W, H);
-          const sc = document.createElement('canvas');
-          sc.width = Math.round(W * k); sc.height = Math.round(H * k);
-          sc.getContext('2d').drawImage(img, 0, 0, sc.width, sc.height);
-          input = (await canvasBlob(sc, 'image/png')) || blob;
-          sc.width = sc.height = 0; // Speicher sofort freigeben
-        }
-        bgProgress = onProgress;
-        const run = () => lib.removeBackground(input, {
-          publicPath: BG_DIR,
-          ...(phone ? { model: 'isnet_quint8' } : {}),
-          output: { format: 'image/png' },
-          progress: bgReport,
-        });
-        out = await run().catch((e) => { console.warn('KI-Freistellen: zweiter Versuch', e); return run(); }); // meist nur ein Netzfehler
-      } finally { heavyBusy--; }
+        cutProgress = onProgress;
+        out = await aiMask(img).catch((e) => { console.warn('KI-Freistellen: zweiter Versuch', e); return aiMask(img); }); // meist nur ein Netzfehler
+      } finally {
+        // am Handy gleich wieder aus dem Speicher: das Modell liegt im Browser-Cache und ist schnell zurück
+        if (phone && cutter) { const old = cutter; cutter = null; await old.then((c) => c.model.dispose()).catch(() => {}); }
+        heavyBusy--;
+      }
       }
       const maskUrl = URL.createObjectURL(out);
       let mask;
