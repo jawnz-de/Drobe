@@ -77,7 +77,8 @@ async function toStore(blob) {
 
 
 /* ---------- Ähnliche Teile: Bild-Vektor (CLIP) im Browser berechnen ---------- */
-const EMBED_LIB = 'https://cdn.jsdelivr.net/npm/@huggingface/transformers@3.0.2/+esm';
+const EMBED_DIR = new URL('vendor/ai/clip-3.0.2/', document.baseURI).href; // eigene Kopie statt fremdem Server
+const EMBED_LIB = EMBED_DIR + 'transformers.min.js';
 const EMBED_MODEL = 'Xenova/clip-vit-base-patch32';
 let embedder = null;
 // Solange das Freistellen läuft (großes KI-Modell), werden die Bildmodelle weder geladen noch benutzt: am Handy würde der Speicher knapp
@@ -91,6 +92,7 @@ async function loadEmbedder() {
     if (heavyBusy) throw busyErr();
     embedder = (async () => {
       const T = await import(EMBED_LIB);
+      T.env.backends.onnx.wasm.wasmPaths = EMBED_DIR; // sonst holt sie sich die Rechenmaschine von jsDelivr
       const processor = await T.AutoProcessor.from_pretrained(EMBED_MODEL);
       const model = await T.CLIPVisionModelWithProjection.from_pretrained(EMBED_MODEL, { dtype: 'q8' });
       return { T, processor, model };
