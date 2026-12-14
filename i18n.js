@@ -189,7 +189,7 @@ const I18N = {
     'Hilfe zu den Fotos': 'Help with photos',
     'Es wird empfohlen, mindestens 3 Bilder hochzuladen.': 'We recommend uploading at least 3 photos.',
     'Das erste Foto ist das Titelbild.': 'The first photo is the cover.',
-    'Halte ein Foto gedrückt und zieh es, um die Reihenfolge zu ändern.': 'Press and hold a photo, then drag to change the order.',
+    'Zieh ein Foto, um die Reihenfolge zu ändern. Am Handy vorher kurz gedrückt halten.': 'Drag a photo to change the order. On a phone, press and hold it first.',
     'Kaufen ist noch nicht fertig gebaut.': 'Buy now is not finished yet.',
     'Leider war jemand schneller. Du bekommst dein Geld automatisch zurück.': 'Sorry, someone else was faster. You will get your money back automatically.',
     'Leider war jemand schneller und hat das Teil zuerst bezahlt. Du bekommst dein Geld automatisch zurück, je nach Bank dauert das ein paar Tage.': 'Sorry, someone else paid for this item first. You will get your money back automatically; depending on your bank this takes a few days.',

@@ -444,14 +444,12 @@ try { var t = localStorage.getItem('jawnz-theme'); if (t === 'light' || t === 'd
   <form method="dialog" onsubmit="return false">
     <div class="up-preview"><div class="up-zoom"><img id="upPreview" alt=""></div></div>
     <div class="photo-row" id="upPhotos"></div>
-    <p class="muted small photo-hint" id="upPhotosHint" hidden>Foto gedrückt halten und ziehen, um die Reihenfolge zu ändern.</p>
-    <p class="muted small" id="upBgNote"></p>
-    <p class="muted small photo-hint">Das erste Foto ist das Titelbild. Tippe ein anderes an, um es dazu zu machen.</p>
     <button class="photo-help" id="upPhotoHelp" type="button" aria-label="Hilfe zu den Fotos" aria-expanded="false" aria-controls="upPhotoTip">?</button>
     <div class="photo-tip" id="upPhotoTip" hidden>
       <p>Das erste Foto ist das Titelbild.</p>
-      <p>Halte ein Foto gedrückt und zieh es, um die Reihenfolge zu ändern.</p>
+      <p>Zieh ein Foto, um die Reihenfolge zu ändern. Am Handy vorher kurz gedrückt halten.</p>
     </div>
+    <p class="muted small" id="upBgNote"></p>
     <div class="rotate">
       <button class="icon" type="button" id="upRotL" title="90° nach links" aria-label="90° nach links">⟲</button>
       <input type="range" id="upAngle" min="-45" max="45" step="1" value="0" aria-label="Drehen">
@@ -638,6 +636,11 @@ try { var t = localStorage.getItem('jawnz-theme'); if (t === 'light' || t === 'd
     <div class="it-panel" data-panel="photo" role="tabpanel" id="itEdit" hidden>
       <h3 class="it-head">Fotos</h3>
       <div class="photo-row" id="itPhotos"></div>
+      <button class="photo-help" id="itPhotoHelp" type="button" aria-label="Hilfe zu den Fotos" aria-expanded="false" aria-controls="itPhotoTip">?</button>
+      <div class="photo-tip" id="itPhotoTip" hidden>
+        <p>Das erste Foto ist das Titelbild.</p>
+        <p>Zieh ein Foto, um die Reihenfolge zu ändern. Am Handy vorher kurz gedrückt halten.</p>
+      </div>
       <input type="file" id="itMoreFile" accept="image/*" multiple hidden>
       <button class="btn full" type="button" id="itReplace">Titelbild ersetzen</button>
       <input type="file" id="itReplaceFile" accept="image/*" hidden>

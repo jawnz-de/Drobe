@@ -1938,15 +1938,11 @@ body:not(.guest) .web-lang { display: none; }
 .photo-tile.dragging { z-index: 2; }
 .photo-tile.dragging .photo-pick { transform: scale(1.08); box-shadow: 0 8px 20px rgba(0, 0, 0, .22); transition: transform .15s ease, box-shadow .15s ease; }
 .photo-hint { margin: 0 0 8px; }
-.photo-help, .photo-tip { display: none; }
-/* Handy: statt zwei Absätzen ein kleines „?“ rechts neben den Fotos */
-@media (max-width: 700px) {
-  #uploadDialog .photo-hint { display: none; }
-  .photo-help { display: grid; place-items: center; width: 32px; height: 32px; margin: -34px 0 8px auto; border: 0; border-radius: 50%; background: var(--gray); color: var(--muted); font: inherit; font-size: 15px; font-weight: 700; cursor: pointer; }
-  .photo-help[aria-expanded="true"] { background: var(--text); color: var(--bg); }
-  .photo-tip:not([hidden]) { display: grid; gap: 4px; margin: 0 0 12px; padding: 12px 16px; border-radius: 16px; background: var(--gray); font-size: 13px; line-height: 1.45; }
-  .photo-tip p { margin: 0; }
-}
+/* Erklärungen zu den Fotos: ein kleines „?“ rechts neben der Leiste */
+.photo-help { display: grid; place-items: center; width: 32px; height: 32px; margin: -34px 0 8px auto; border: 0; border-radius: 50%; background: var(--gray); color: var(--muted); font: inherit; font-size: 15px; font-weight: 700; cursor: pointer; }
+.photo-help[aria-expanded="true"] { background: var(--text); color: var(--bg); }
+.photo-tip:not([hidden]) { display: grid; gap: 4px; margin: 0 0 12px; padding: 12px 16px; border-radius: 16px; background: var(--gray); font-size: 13px; line-height: 1.45; }
+.photo-tip p { margin: 0; }
 .photo-row .photo-tile:first-child .photo-pick img { padding: 4px; object-fit: contain; } /* das freigestellte Titelbild ganz zeigen */
 .photo-label { display: block; margin-top: 4px; font-size: 11px; font-weight: 600; text-align: center; color: var(--muted); white-space: nowrap; }
 .photo-x { position: absolute; top: -6px; right: -6px; width: 24px; height: 24px; padding: 0; border: 2px solid var(--bg); border-radius: 50%; background: var(--text); color: var(--bg); font-size: 15px; line-height: 1; cursor: pointer; }

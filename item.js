@@ -47,13 +47,20 @@ function refreshItemPhoto() {
   const locked = u.busy || u.queue > 0 || !!u.loading;
   $('itemSave').disabled = locked || (u.replaced && !u.cleared); // ein neues Titelbild nie mit Hintergrund speichern
   photoRow($('itPhotos'), [
-    { blob: u.useCut ? u.cut : u.orig, label: 'Titelbild', on: true },
+    { blob: u.useCut ? u.cut : u.orig, label: 'Titelbild', on: true, drag: !locked && u.extras.length > 0 },
     ...u.extras.map((blob, i) => ({
       blob,
-      pick: locked ? null : () => { stopDraw(); swapCover(u, i); u.replaced = true; u.extrasChanged = true; $('itAngle').value = 0; doRemoveBg(ctxIt); },
       remove: locked ? null : () => { u.extras.splice(i, 1); u.extrasChanged = true; refreshItemPhoto(); },
+      drag: !locked,
     })),
-  ], u.extras.length < MAX_EXTRAS && !locked ? () => $('itMoreFile').click() : null);
+  ], u.extras.length < MAX_EXTRAS && !locked ? () => $('itMoreFile').click() : null, (from, to) => {
+    if (itCur !== u) return;
+    if (from !== to) {
+      u.extrasChanged = true;
+      if (moveUpPhoto(u, from, to)) { stopDraw(); activeCtx = ctxIt; u.replaced = true; $('itAngle').value = 0; doRemoveBg(ctxIt); }
+    }
+    refreshItemPhoto();
+  });
 }
 $('itMoreFile').onchange = async (e) => {
   const files = [...e.target.files].filter((f) => f.type.startsWith('image/'));
