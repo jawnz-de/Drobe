@@ -166,11 +166,11 @@ const Profile = (() => {
     paintAvatar(av, own ? ownAvatar : null, data.username, true);
     const info = el('div', 'me-info');
     info.append(nameTag(el('strong', null, data.username), data.username));
-    info.append(el('span', 'muted small', [cnt(data.items.length, 'Teil', 'Teile'), cnt(data.outfits.length, 'Outfit', 'Outfits')].join(' · ')));
+    { const counts = el('span', 'muted small me-counts'); counts.append(el('span', null, cnt(data.items.length, 'Teil', 'Teile')), el('span', null, cnt(data.outfits.length, 'Outfit', 'Outfits'))); info.append(counts); }
     const social = el('span', 'muted small me-social');
     const fBtn = el('button', 'linkish', data.followers + ' Follower'), gBtn = el('button', 'linkish', 'Folge ich');
     fBtn.type = gBtn.type = 'button';
-    social.append(fBtn, ' · ', gBtn);
+    social.append(fBtn, gBtn);
     info.append(social);
     let people = null;
     fBtn.onclick = () => openPeople('followers', data.username, people);
@@ -180,7 +180,7 @@ const Profile = (() => {
     const rvBtn = el('button', 'linkish', '0 Bewertungen');
     rvBtn.type = 'button';
     rvBtn.onclick = () => openReviews(data.username);
-    social.append(' · ', rvBtn);
+    social.append(rvBtn);
     fetchReviews(data.username).then((r) => { if (r && r.count) rvBtn.textContent = ratingText(r); });
     head.append(av, info);
     box.append(head);
