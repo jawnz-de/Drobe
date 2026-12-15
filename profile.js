@@ -2306,7 +2306,7 @@ const Profile = (() => {
     if (opts.owner === false) c.append(img, meta); else c.append(owner, img, meta);
     const me3 = Cloud.user();
     const setN = !me3 || me3.name !== rec.username ? withHeart(c, kind === 'items' ? 'item' : 'outfit', rec.username, rec.id) : null;
-    if (kind === 'items' && rec.username && rec.id) likesFor(rec.username + '/' + rec.id, (n) => (setN ? setN(n) : meta.append(likeBadge(n))));
+    if (kind === 'items' && rec.username && rec.id && setN) likesFor(rec.username + '/' + rec.id, setN); // eigene Teile: Likes stehen nur auf der Teil-Seite (bei den Aufrufen), nicht im Schrank
     return c;
   }
   async function showFeed(list, grid, kind, given) { // given: schon bekannte Bild-Links (etwa offline vom Gerät)
