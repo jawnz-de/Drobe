@@ -255,6 +255,53 @@ const Cloud = (() => {
     } finally { thumbing = false; }
   }
 
+  // Selbstreparatur: Fehlt auf dem Server eine Bilddatei, die dieses Gerät noch hat, wird sie neu hochgeladen.
+  // Der Abgleich hält sonst alles für „schon oben“ (gemerkte Größe), und die Datei bliebe für immer weg.
+  let lastRepair = 0, repairing = false;
+  async function serverFiles() {
+    const names = new Set();
+    for (let page = 0; page < 20; page++) { // bis zu 20 000 Dateien
+      const { data, error } = await sb.storage.from('images').list(user.id, { limit: 1000, offset: page * 1000 });
+      if (error || !Array.isArray(data)) return null; // nicht sicher: lieber nichts tun
+      for (const f of data) names.add(f.name);
+      if (data.length < 1000) return names;
+    }
+    return null;
+  }
+  async function repairMissingFiles(force) {
+    if (repairing || !sb || !user || !navigator.onLine) return 0;
+    if (!force && Date.now() - lastRepair < 10 * 60 * 1000) return 0;
+    repairing = true;
+    let fixed = 0;
+    try {
+      const names = await serverFiles();
+      if (!names) return 0;
+      lastRepair = Date.now();
+      const pend = readPending();
+      for (const kind of KINDS) {
+        for (const rec of await dbAll(kind)) {
+          const key = kind + '/' + rec.id;
+          const blob = rec[imgKey(kind)];
+          if (!blob || pend[key]) continue;
+          const base = `${kind}-${rec.id}`;
+          const reset = [];
+          if (!names.has(base)) reset.push('_fp', '_tfp'); // Hauptbild fehlt: alles neu (auch die Vorschau)
+          else if (rec._tfp && !names.has(base + '-t')) reset.push('_tfp'); // nur die Vorschau fehlt
+          if (rec.source && !names.has(base + '-src')) reset.push('_sfp');
+          if (Array.isArray(rec.extras) && rec.extras.some((_, i) => !names.has(`${base}-p${i + 1}`))) reset.push('_xfp');
+          if (!reset.length) continue;
+          let touched = false;
+          await tx(kind, 'readwrite', (o) => {
+            const r = o.get(rec.id);
+            r.onsuccess = () => { const cur = r.result; if (!cur || !cur[imgKey(kind)]) return; for (const f of reset) delete cur[f]; o.put(cur); touched = true; };
+          });
+          if (touched) { fixed++; queue(kind, rec.id, 'put'); }
+        }
+      }
+    } catch (e) { console.error(e); } finally { repairing = false; }
+    return fixed;
+  }
+
   let syncing = false;
   async function sync() {
     if (!sb || !user || !navigator.onLine || syncing) return;
@@ -265,6 +312,7 @@ const Cloud = (() => {
       await pull();
       await receiveTransfers();
       await flush();
+      repairMissingFiles().catch(() => {});
       backfillThumbs().catch(() => {});
       lastSync = new Date();
       setStatus('Zuletzt abgeglichen: ' + lastSync.toLocaleTimeString('de-DE', { hour: '2-digit', minute: '2-digit' }));
