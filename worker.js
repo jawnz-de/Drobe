@@ -31,7 +31,7 @@ const itemTitle = (it) => {
   return (b && !n.toLowerCase().startsWith(b.toLowerCase()) ? b + ' ' + n : n || b || 'Teil').trim();
 };
 
-function html({ title, desc, image, path, hash }) {
+function html({ title, desc, image, path, hash, size = 1200 }) {
   const url = SITE + path;
   const go = '/#' + hash;
   return `<!doctype html>
@@ -47,9 +47,9 @@ function html({ title, desc, image, path, hash }) {
 <meta property="og:description" content="${esc(desc)}">
 <meta property="og:url" content="${esc(url)}">
 <meta property="og:image" content="${esc(image)}">
-<meta property="og:image:width" content="1200">
-<meta property="og:image:height" content="630">
-<meta name="twitter:card" content="summary_large_image">
+<meta property="og:image:width" content="${size}">
+<meta property="og:image:height" content="${size}">
+<meta name="twitter:card" content="summary">
 <meta name="twitter:title" content="${esc(title)}">
 <meta name="twitter:description" content="${esc(desc)}">
 <meta name="twitter:image" content="${esc(image)}">
@@ -70,7 +70,7 @@ async function itemPage(user, id) {
   return htmlResponse(html({
     title: cut(itemTitle(it), 70) + ' | JAWNZ',
     desc,
-    image: `${SITE}/og/i/${encodeURIComponent(data.username)}/${encodeURIComponent(id)}.jpg`,
+    image: `${SITE}/og/i/${encodeURIComponent(data.username)}/${encodeURIComponent(id)}.jpg?v=2`,
     path: `/items/${data.username}/${id}`,
     hash: `/i/${data.username}/${id}`,
   }));
@@ -85,7 +85,7 @@ async function outfitPage(user, id) {
   return htmlResponse(html({
     title: cut(`${o.name || 'Outfit'} · Outfit von @${o.username}`, 70) + ' | JAWNZ',
     desc: cut(n ? `${n} ${n === 1 ? 'Piece' : 'Pieces'}${list ? ': ' + list : ''}` : 'Outfit auf JAWNZ', 200),
-    image: `${SITE}/og/o/${encodeURIComponent(o.username)}/${encodeURIComponent(id)}.jpg`,
+    image: `${SITE}/og/o/${encodeURIComponent(o.username)}/${encodeURIComponent(id)}.jpg?v=2`,
     path: `/outfits/${o.username}/${id}`,
     hash: `/o/${o.username}/${id}`,
   }));
@@ -102,9 +102,10 @@ async function profilePage(user) {
   return htmlResponse(html({
     title: `@${d.username} | JAWNZ`,
     desc: parts.join(' · '),
-    image: `${SITE}/og/u/${encodeURIComponent(d.username)}.jpg`,
+    image: `${SITE}/og/u/${encodeURIComponent(d.username)}.jpg?v=2`,
     path: `/@${d.username}`,
     hash: `/u/${d.username}`,
+    size: 800,
   }));
 }
 
@@ -122,12 +123,12 @@ async function storageImage(path) {
   return r.ok ? r : null;
 }
 
-// 1200 × 630, Bild ganz sichtbar auf hellem Grund; ohne Bild-Dienst oder bei Fehler das Original
-async function asCard(env, resp) {
+// Quadratisch: Teile und Outfits ganz sichtbar auf hellem Grund (1200 × 1200), Profilbilder gefüllt (800 × 800); ohne Bild-Dienst oder bei Fehler das Original
+async function asCard(env, resp, size = 1200, fit = 'pad') {
   const headers = { 'content-type': 'image/jpeg', 'cache-control': 'public, max-age=3600' };
   if (env.IMAGES) {
     try {
-      const out = await env.IMAGES.input(resp.clone().body).transform({ width: 1200, height: 630, fit: 'pad', background: '#f1f1f1' }).output({ format: 'image/jpeg', quality: 85 });
+      const out = await env.IMAGES.input(resp.clone().body).transform({ width: size, height: size, fit, background: '#f1f1f1' }).output({ format: 'image/jpeg', quality: 85 });
       return new Response(out.image(), { headers });
     } catch (e) { /* Original ausliefern */ }
   }
@@ -144,7 +145,7 @@ async function ogImage(env, req, kind, user, id) {
     const m = typeof av === 'string' && /^data:image\/jpeg;base64,([A-Za-z0-9+/=]+)$/.exec(av);
     if (m) {
       const bin = Uint8Array.from(atob(m[1]), (c) => c.charCodeAt(0));
-      return asCard(env, new Response(bin, { headers: { 'content-type': 'image/jpeg' } }));
+      return asCard(env, new Response(bin, { headers: { 'content-type': 'image/jpeg' } }), 800, 'cover');
     }
     return logo(env, req); // kein (oder animiertes) Profilbild
   }
@@ -170,7 +171,7 @@ export default {
     try {
       let res = null;
       if ((m = /^\/og\/(i|o)\/([^/]+)\/([^/]+)\.jpg$/.exec(p)) && NAME.test(m[2]) && ID.test(m[3])) {
-        const cache = caches.default, key = new Request(url.origin + url.pathname);
+        const cache = caches.default, key = new Request(url.origin + url.pathname + url.search);
         const hit = await cache.match(key);
         if (hit) return hit;
         res = await ogImage(env, req, m[1], m[2], m[3]);
