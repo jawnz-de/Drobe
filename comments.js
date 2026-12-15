@@ -75,7 +75,7 @@ function commentsBox(owner, id, focus) {
     face.append(Profile.avatarFor(c.user));
     const main = make('div', 'com-main');
     const text = make('p', 'com-text');
-    text.append(raw(button('com-user', c.user, () => open(c.user))), ' ', raw(make('span', null, c.body)));
+    text.append(Profile.nameTag(raw(button('com-user', c.user, () => open(c.user))), c.user), ' ', raw(make('span', null, c.body)));
     const meta = make('div', 'com-meta');
     meta.append(make('span', 'muted', commentTime(c.at)));
     const me = Cloud.user();

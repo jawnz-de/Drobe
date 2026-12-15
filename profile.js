@@ -162,7 +162,7 @@ const Profile = (() => {
     const av = el('span', 'avatar');
     paintAvatar(av, own ? ownAvatar : null, data.username);
     const info = el('div', 'me-info');
-    info.append(el('strong', null, data.username));
+    info.append(nameTag(el('strong', null, data.username), data.username));
     info.append(el('span', 'muted small', [cnt(data.items.length, 'Teil', 'Teile'), cnt(data.outfits.length, 'Outfit', 'Outfits')].join(' · ')));
     const social = el('span', 'muted small me-social');
     const fBtn = el('button', 'linkish', data.followers + ' Follower'), gBtn = el('button', 'linkish', 'Folge ich');
@@ -357,7 +357,7 @@ const Profile = (() => {
     const owner = el('button', 'seller');
     owner.type = 'button';
     const on = el('span', 'seller-name');
-    on.append(el('b', null, data.username), el('span', 'muted small', 'Zum Profil'));
+    on.append(nameTag(el('b', null, data.username), data.username), el('span', 'muted small', 'Zum Profil'));
     owner.append(avatarFor(data.username), on);
     owner.onclick = () => { location.hash = '#/u/' + data.username; };
     if (data.username !== 'ich') info.append(owner);
@@ -584,7 +584,7 @@ const Profile = (() => {
     seller.type = 'button';
     const sn = el('span', 'seller-name');
     const rated = el('span', 'muted small seller-rating', 'Zum Profil');
-    sn.append(raw(el('b', null, data.username)), rated);
+    sn.append(nameTag(raw(el('b', null, data.username)), data.username), rated);
     seller.append(avatarFor(data.username), sn);
     seller.onclick = () => { location.hash = '#/u/' + data.username; };
     info.append(seller);
@@ -897,7 +897,7 @@ const Profile = (() => {
       for (const n of data) {
         const b = el('button', 'member');
         b.type = 'button';
-        b.append(avatarFor(n, 'md'), raw(el('span', null, n)));
+        b.append(avatarFor(n, 'md'), nameTag(raw(el('span', null, n)), n));
         b.onclick = () => { location.hash = '#/u/' + n; };
         box.append(b);
       }
@@ -920,7 +920,7 @@ const Profile = (() => {
       for (const n of names) {
         const b = el('button', 'member');
         b.type = 'button';
-        b.append(avatarFor(n, 'md'), el('span', null, n));
+        b.append(avatarFor(n, 'md'), nameTag(el('span', null, n), n));
         b.onclick = () => { location.hash = '#/u/' + n; };
         box.append(b);
       }
@@ -1036,7 +1036,7 @@ const Profile = (() => {
     for (const n of names) {
       const b = el('button', 'member');
       b.type = 'button';
-      b.append(avatarFor(n, 'md'), el('span', null, n));
+      b.append(avatarFor(n, 'md'), nameTag(el('span', null, n), n));
       b.onclick = () => { location.hash = '#/u/' + n; };
       box.append(b);
     }
@@ -1265,7 +1265,7 @@ const Profile = (() => {
       const face = team ? el('span', 'avatar msg-face msg-team', 'J') : avatarFor(m.other, 'msg-face');
       const main = el('span', 'msg-main');
       const top = el('span', 'thread-top');
-      top.append(team ? el('b', 'msg-title', 'JAWNZ') : raw(el('b', 'msg-title', m.other)), el('span', 'muted small msg-date', relDay(m.last_at)));
+      top.append(team ? el('b', 'msg-title', 'JAWNZ') : nameTag(raw(el('b', 'msg-title', m.other)), m.other), el('span', 'muted small msg-date', relDay(m.last_at)));
       main.append(top);
       if (m.last_text) main.append(el('span', 'thread-last', (m.last_mine ? 'Du: ' : '') + m.last_text));
       if (!team && m.kind !== 'direct') main.append(raw(el('span', 'small msg-name', m.record_name || m.record_brand || 'Teil')));
@@ -1676,7 +1676,7 @@ const Profile = (() => {
     $('threadItemBox').classList.toggle('in-head', isTeam);
     $('threadItemWrap').hidden = isTeam || isDirect;
     if (isTeam) headBox.append($('threadItemBox')); else $('threadItemWrap').prepend($('threadItemBox'));
-    $('threadWho').replaceChildren(m.kind === 'team' ? el('span', 'avatar md', 'J') : avatarFor(m.other, 'md'), el('span', null, m.kind === 'team' ? 'JAWNZ' : m.other));
+    $('threadWho').replaceChildren(m.kind === 'team' ? el('span', 'avatar md', 'J') : avatarFor(m.other, 'md'), (m.kind === 'team' ? el('span', null, 'JAWNZ') : nameTag(el('span', null, m.other), m.other)));
     // Das Teil, um das es geht: kleines Bild, Name und Art der Anfrage
     $('threadItem').textContent = isDirect ? '' : m.kind === 'team' ? 'JAWNZ' : (m.record_name || (m.kind === 'interest' ? 'Teil' : 'Wunsch'));
     $('threadAbout').textContent = isDirect ? '' : m.kind === 'team' ? 'Nachricht von JAWNZ' : m.kind === 'interest'
@@ -1791,6 +1791,27 @@ const Profile = (() => {
     node.classList.toggle('has-img', !!url);
     if (url) { const i = el('img'); i.alt = ''; i.src = url; node.append(i); } else node.textContent = ((name || '?')[0] || '?').toUpperCase();
   }
+  // Admins: roter Name. Die Liste kommt einmal vom Server; Namen tragen data-uname und werden nachträglich eingefärbt.
+  let adminSet = new Set();
+  function nameTag(node, name) {
+    node.setAttribute('data-uname', name);
+    node.classList.toggle('admin-name', adminSet.has(name));
+    return node;
+  }
+  function markAdmins(root) {
+    for (const n of (root || document).querySelectorAll('[data-uname]')) n.classList.toggle('admin-name', adminSet.has(n.getAttribute('data-uname')));
+  }
+  async function loadAdminNames() {
+    const sb = Cloud.client();
+    if (!sb || !navigator.onLine) return;
+    try {
+      const { data, error } = await sb.rpc('admin_names');
+      if (error || !Array.isArray(data)) return; // Migration 0100 fehlt noch: alle Namen bleiben normal
+      adminSet = new Set(data);
+      markAdmins();
+    } catch (e) { /* kein Netz */ }
+  }
+  const isAdminName = (n) => adminSet.has(n);
   // Profilbild anderer: einmal je Name vom Server holen und merken, dann den Buchstaben ersetzen
   const avatarCache = new Map();
   function avatarOf(name) {
@@ -1982,6 +2003,18 @@ const Profile = (() => {
       const f = $('pfFile').files[0];
       $('pfFile').value = '';
       if (!f) return;
+      if (f.type === 'image/gif' && isAdminName(Cloud.user().name)) { // Admins: GIF bleibt animiert, deshalb ohne Zuschneiden
+        if (f.size > 420 * 1024) { toast('Das GIF ist zu groß (höchstens 400 KB).'); return; }
+        try {
+          const url = await new Promise((ok, no) => { const r = new FileReader(); r.onload = () => ok(r.result); r.onerror = no; r.readAsDataURL(f); });
+          pendingAvatar = url;
+          $('pfCrop').hidden = true;
+          $('pfAvatar').hidden = false;
+          paintAvatar($('pfAvatar'), url, Cloud.user().name);
+          $('pfPhotoDel').hidden = false;
+        } catch (e) { console.error(e); toast('Das Bild konnte nicht gelesen werden.'); }
+        return;
+      }
       try {
         await startCrop(f);
         pendingAvatar = null; // wird beim Speichern aus dem Ausschnitt erzeugt
@@ -2036,6 +2069,7 @@ const Profile = (() => {
   // Wird vom Konto-Code nach dem Start (Gast oder angemeldet) aufgerufen
   async function start() {
     if (!started) { started = true; wire(); wireThread(); }
+    loadAdminNames(); // roter Name für Admins
     if (Cloud.user()) { if (typeof Push !== 'undefined') Push.start(); if (typeof Payout !== 'undefined') Payout.start(); loadInbox(false); loadSocial(); loadOwnText(); loadOwnRating(); checkReportUpdates(); }
     await route();
   }
@@ -2222,7 +2256,7 @@ const Profile = (() => {
     const open = () => { location.hash = kind === 'items' ? itemLink(rec.username, rec.id) : outfitLink(rec.username, rec.id); };
     const owner = el('button', 'feed-owner');
     owner.type = 'button';
-    owner.append(avatarFor(rec.username, 'sm'), raw(el('span', null, rec.username)));
+    owner.append(avatarFor(rec.username, 'sm'), nameTag(raw(el('span', null, rec.username)), rec.username));
     owner.onclick = () => { location.hash = '#/u/' + rec.username; };
     const img = el('button', 'img feed-img');
     img.type = 'button';
@@ -2282,5 +2316,5 @@ const Profile = (() => {
     return list.map((r) => urls[r.path]).filter(Boolean);
   }
 
-  return { thumbUrls, welcomePics, historyParts, legitBox, showOwnItem, refreshOwnItem, avatarFor, reportComment: (user, comment) => askReport(user, null, comment), paintOwnAvatars, getOwnBio: () => ownBio, loadPeople, loadOrders, openPeople, openUserChat, openBrand, leave, start, search, fetchItems, showItems, feed, feedStage, showFeed, loadInbox, leaveThread, openThread };
+  return { thumbUrls, welcomePics, historyParts, legitBox, showOwnItem, refreshOwnItem, avatarFor, reportComment: (user, comment) => askReport(user, null, comment), paintOwnAvatars, nameTag, loadAdminNames, getOwnBio: () => ownBio, loadPeople, loadOrders, openPeople, openUserChat, openBrand, leave, start, search, fetchItems, showItems, feed, feedStage, showFeed, loadInbox, leaveThread, openThread };
 })();
