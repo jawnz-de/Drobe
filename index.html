@@ -454,7 +454,6 @@ try { var t = localStorage.getItem('jawnz-theme'); if (t === 'light' || t === 'd
     <div class="rotate">
       <button class="icon" type="button" id="upRotL" title="90° nach links" aria-label="90° nach links">⟲</button>
       <input type="range" id="upAngle" min="-45" max="45" step="1" value="0" aria-label="Drehen">
-      <button class="icon" type="button" id="upRotR" title="90° nach rechts" aria-label="90° nach rechts">⟳</button>
     </div>
     <div class="row up-draw-row">
       <button class="btn grow" type="button" id="upDraw">Bereich einzeichnen</button>
@@ -502,7 +501,7 @@ try { var t = localStorage.getItem('jawnz-theme'); if (t === 'light' || t === 'd
     <label class="field">Sichtbarkeit
       <select id="upVis"><option value="public" selected>Öffentlich (im Feed sichtbar)</option><option value="sale" id="upVisSale">Zum Verkauf</option><option value="private">Privat</option></select>
     </label>
-    <div class="row2">
+    <div class="row2" id="upPriceRow" hidden>
       <label class="field">Preis in € (optional)
         <input type="text" id="upPrice" inputmode="decimal" maxlength="9" autocomplete="off" placeholder="z. B. 25">
       </label>
@@ -649,7 +648,6 @@ try { var t = localStorage.getItem('jawnz-theme'); if (t === 'light' || t === 'd
       <div class="rotate">
         <button class="icon" type="button" id="itRotL" title="90° nach links" aria-label="90° nach links">⟲</button>
         <input type="range" id="itAngle" min="-45" max="45" step="1" value="0" aria-label="Drehen">
-        <button class="icon" type="button" id="itRotR" title="90° nach rechts" aria-label="90° nach rechts">⟳</button>
       </div>
       <h3 class="it-head">Hintergrund</h3>
       <button class="btn full" type="button" id="itRemove">Hintergrund entfernen</button>

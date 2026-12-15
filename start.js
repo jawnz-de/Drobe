@@ -3,6 +3,7 @@
 fillSelect($('uploadCategory'));
 fillSelect($('itemCategory'));
 buildDetails($('itemMore'), $('itemVis'), 'itd', 'items');
+saleSwitch($('upVis'), $('upPriceRow'));
 ['upBrand', 'itdbrand'].forEach((id) => brandSuggest($(id)));
 // Marke-Filter der Suche am Handy: dieselben Vorschläge wie beim Hochladen, ein Tipp zeigt sofort die Treffer
 brandSuggest($('fBrand'), phoneSearch);

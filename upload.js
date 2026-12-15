@@ -7,7 +7,7 @@ const CUT_MODEL = 'studioludens/birefnet-lite-512';
 const CUT_REV = '962e67969ec6acec9c19fab76acee4f5e22e990c';
 const CUT_SIZE = 512;
 // Nach dem Hinzufügen zurück zur Liste, in die das Teil gekommen ist
-const leaveAddPage = () => { if (state.view === 'add') { ['upName', 'upBrand', 'upSize', 'upCond', 'upColor', 'upPrice', 'upShipping', 'upNote'].forEach((id) => { $(id).value = ''; }); $('upVis').value = 'public'; showView('closet'); } };
+const leaveAddPage = () => { if (state.view === 'add') { ['upName', 'upBrand', 'upSize', 'upCond', 'upColor', 'upPrice', 'upShipping', 'upNote'].forEach((id) => { $(id).value = ''; }); $('upVis').value = 'public'; syncSale($('upVis')); showView('closet'); } };
 let upCur = null, upLoading = Promise.resolve();
 
 function trimAlpha(canvas) {
@@ -407,7 +407,6 @@ function turn(step, fine) {
 [ctxUp, ctxIt].forEach((c, i) => {
   const p = i ? 'it' : 'up';
   $(p + 'RotL').onclick = () => turn(-90);
-  $(p + 'RotR').onclick = () => turn(90);
   c.el.angle.oninput = (e) => { const v = +e.target.value; if (v === 0 && c.el.angle._was !== 0) haptic('select'); c.el.angle._was = v; turn(0, v); }; // leises Einrasten bei 0°
 });
 
@@ -942,11 +941,12 @@ function upPriceValue() {
 function upItemDetails() {
   const need = [['upBrand', 'die Marke'], ['upSize', 'die Größe'], ['upCond', 'den Zustand']].find(([id]) => !$(id).value.trim());
   if (need) { toast('Bitte gib ' + need[1] + ' an'); $(need[0]).focus(); return null; }
-  const raw = $('upPrice').value.trim().replace(',', '.');
+  const sale = $('upVis').value === 'sale'; // Preis und Versand zählen nur beim Verkauf
+  const raw = sale ? $('upPrice').value.trim().replace(',', '.') : '';
   if (raw && !(Number.isFinite(Number(raw)) && Number(raw) >= 0 && Number(raw) <= PRICE_MAX)) { toast('Der Preis sieht nicht richtig aus'); $('upPrice').focus(); return null; }
-  const ship = $('upShipping').value.trim().replace(',', '.');
+  const ship = sale ? $('upShipping').value.trim().replace(',', '.') : '';
   if (ship && !(Number.isFinite(Number(ship)) && Number(ship) >= 0 && Number(ship) <= SHIPPING_MAX)) { toast('Der Versandpreis sieht nicht richtig aus (höchstens 100 €)'); $('upShipping').focus(); return null; }
-  return cleanDetails({ brand: $('upBrand').value, size: $('upSize').value, cond: $('upCond').value, color: $('upColor').value, hex: pickedShade($('upColor')), pick: !!pickedShade($('upColor')), vis: $('upVis').value, price: upPriceValue(), shipping: ship ? Math.round(Number(ship) * 100) / 100 : undefined }, 'items');
+  return cleanDetails({ brand: $('upBrand').value, size: $('upSize').value, cond: $('upCond').value, color: $('upColor').value, hex: pickedShade($('upColor')), pick: !!pickedShade($('upColor')), vis: $('upVis').value, price: sale ? upPriceValue() : undefined, shipping: ship ? Math.round(Number(ship) * 100) / 100 : undefined }, 'items');
 }
 $('upAdd').addEventListener('click', async () => {
   const u = upCur;

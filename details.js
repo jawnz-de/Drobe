@@ -68,6 +68,31 @@ function cleanDetails(src, kind) {
 const DETAIL_KEYS = [...Object.keys(DETAIL_TEXT), 'cond', 'rarity', 'color', 'hex', 'pick', 'vis', 'price', 'shipping'];
 const setDetails = (rec, clean) => { for (const k of DETAIL_KEYS) delete rec[k]; Object.assign(rec, clean); };
 
+// Sichtbarkeit für Teile: sichtbar sind nur „Öffentlich“ und „Privat“; „Zum Verkauf“ ist ein Schalter, der erst bei „Öffentlich“ angeht.
+// Das ursprüngliche Auswahlfeld (public / sale / private) bleibt als Wertspeicher, versteckt; row (Preis und Versand) erscheint erst beim Verkauf.
+function saleSwitch(sel, row) {
+  const lab = sel.closest('label.field') || sel;
+  const wrap = document.createElement('div');
+  wrap.className = 'vis-ui';
+  wrap.innerHTML = '<label class="field">Sichtbarkeit<select class="vis-pick"><option value="public">Öffentlich (im Feed sichtbar)</option><option value="private">Privat</option></select></label>'
+    + '<label class="sale-toggle"><span><b>Zum Verkauf</b><small>Nur bei „Öffentlich“ möglich</small></span><input type="checkbox" class="sale-on"></label>';
+  const pick = wrap.querySelector('.vis-pick'), on = wrap.querySelector('.sale-on'), tog = wrap.querySelector('.sale-toggle');
+  const sync = () => {
+    pick.value = sel.value === 'private' ? 'private' : 'public';
+    on.checked = sel.value === 'sale';
+    on.disabled = pick.value !== 'public';
+    tog.classList.toggle('off', on.disabled);
+    if (row) row.hidden = !on.checked;
+  };
+  const write = () => { sel.value = pick.value === 'private' ? 'private' : on.checked ? 'sale' : 'public'; sync(); };
+  pick.onchange = write; on.onchange = write;
+  lab.hidden = true; lab.style.display = 'none';
+  lab.before(wrap);
+  sel._sync = sync; // wer den Wert von außen setzt, ruft sel._sync() auf
+  sync();
+}
+const syncSale = (sel) => { if (sel && sel._sync) sel._sync(); };
+
 // Baut die Detailfelder in einen Dialog (p = Präfix der Feld-IDs): Angaben in box, Sichtbarkeit und Preis in visBox
 function buildDetails(box, visBox, p, kind) {
   const text = (k, cls = '') => { const [label, max] = DETAIL_TEXT[k]; return `<label class="field${cls}">${label}<input type="text" id="${p}${k}" maxlength="${max}"></label>`; };
@@ -85,11 +110,13 @@ function buildDetails(box, visBox, p, kind) {
   box.innerHTML = `<div class="more-grid">${text('brand')}${text('size')}${extra}${text('sku', ' it-wide')}</div>`; // selten gebraucht: Artikelnummer zuletzt
   visBox.innerHTML = `${sel('vis', 'Sichtbarkeit', visOpts)}${sale}
     <p class="muted small">Bei „Öffentlich“ und „Zum Verkauf“ sehen andere das Teil samt Notizen.</p>`;
+  if (kind === 'items') saleSwitch($(p + 'vis'), $(p + 'priceRow'));
 }
 function fillDetails(p, rec) {
   for (const k of Object.keys(DETAIL_TEXT)) $(p + k).value = rec[k] || '';
   if ($(p + 'cond')) { $(p + 'cond').value = rec.cond || ''; $(p + 'rarity').value = rec.rarity || ''; $(p + 'color').value = rec.color || ''; setShade($(p + 'color'), rec.hex || '', true, !rec.pick); }
   $(p + 'vis').value = visOf(rec);
+  syncSale($(p + 'vis'));
   if ($(p + 'price')) $(p + 'price').value = rec.price != null ? String(rec.price).replace('.', ',') : '';
   if ($(p + 'shipping')) $(p + 'shipping').value = rec.shipping != null ? rec.shipping.toFixed(2).replace('.', ',') : '';
 }
@@ -99,13 +126,15 @@ function readDetails(p, kind, rec) {
   for (const k of Object.keys(DETAIL_TEXT)) src[k] = $(p + k).value;
   if (kind === 'items') {
     src.cond = $(p + 'cond').value; src.rarity = $(p + 'rarity').value; src.color = $(p + 'color').value; const shade = pickedShade($(p + 'color')); src.pick = !!shade; src.hex = shade || (src.color && src.color === rec.color && !rec.pick ? rec.hex : '');
-    const raw = $(p + 'price').value.trim().replace(',', '.');
+    const sale = src.vis === 'sale'; // Preis und Versand gelten nur beim Verkauf; sonst bleibt, was schon gespeichert war
+    if (!sale) { if (rec.price != null) src.price = rec.price; if (rec.shipping != null) src.shipping = rec.shipping; }
+    const raw = sale ? $(p + 'price').value.trim().replace(',', '.') : '';
     if (raw) {
       const n = Number(raw);
       if (!Number.isFinite(n) || n < 0 || n > PRICE_MAX) { toast('Der Preis sieht nicht richtig aus'); return false; }
       src.price = Math.round(n * 100) / 100;
     }
-    const ship = $(p + 'shipping').value.trim().replace(',', '.');
+    const ship = sale ? $(p + 'shipping').value.trim().replace(',', '.') : '';
     if (ship) {
       const n = Number(ship);
       if (!Number.isFinite(n) || n < 0 || n > SHIPPING_MAX) { toast('Der Versandpreis sieht nicht richtig aus (höchstens 100 €)'); return false; }

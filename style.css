@@ -2244,3 +2244,13 @@ body:not(.guest) .web-lang { display: none; }
   .avatar-btns .btn[hidden] { display: none; }
 }
 #upCamera[hidden] { display: none; }
+
+/* Sichtbarkeit beim Hochladen und Bearbeiten: Öffentlich/Privat, „Zum Verkauf“ als Schalter (ausgegraut, solange nicht öffentlich) */
+.vis-ui { display: flex; flex-direction: column; gap: 0; }
+.sale-toggle { display: flex; align-items: center; justify-content: space-between; gap: 16px; min-height: var(--h-ctrl); padding: 10px 0; margin-bottom: 12px; cursor: pointer; }
+.sale-toggle span { display: flex; flex-direction: column; gap: 2px; min-width: 0; }
+.sale-toggle small { color: var(--muted, #6b6b6b); font-size: 13px; }
+.sale-toggle input { flex: none; width: 22px; height: 22px; accent-color: var(--red); }
+.sale-toggle.off { opacity: .45; cursor: not-allowed; }
+.sale-toggle.off input { cursor: not-allowed; }
+.row2[hidden], #itdpriceRow[hidden] { display: none; }
