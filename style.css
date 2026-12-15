@@ -2272,3 +2272,6 @@ body:not(.guest) .web-lang { display: none; }
 #intAmt.bad { color: var(--red); box-shadow: inset 0 0 0 2px var(--red); }
 .btn.primary.off { background: var(--gray); color: var(--muted); }
 @media (hover: hover) and (pointer: fine) { .btn.primary.off:hover { background: var(--gray); } }
+
+/* Admins: roter Name (Liste kommt aus admin_names, siehe profile.js nameTag) */
+[data-uname].admin-name { color: var(--red); }
