@@ -2004,7 +2004,7 @@ const Profile = (() => {
       $('pfFile').value = '';
       if (!f) return;
       if (f.type === 'image/gif' && isAdminName(Cloud.user().name)) { // Admins: GIF bleibt animiert, deshalb ohne Zuschneiden
-        if (f.size > 5 * 1024 * 1024) { toast('Das GIF ist zu groß (höchstens 5 MB).'); return; }
+        if (f.size > 420 * 1024) { toast('Das GIF ist zu groß (höchstens 400 KB).'); return; }
         try {
           const url = await new Promise((ok, no) => { const r = new FileReader(); r.onload = () => ok(r.result); r.onerror = no; r.readAsDataURL(f); });
           pendingAvatar = url;
