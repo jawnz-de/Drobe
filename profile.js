@@ -160,7 +160,7 @@ const Profile = (() => {
     const cnt = (k, one, many) => k + ' ' + (k === 1 ? one : many);
     const head = el('div', 'me-head');
     const av = el('span', 'avatar');
-    paintAvatar(av, own ? ownAvatar : null, data.username);
+    paintAvatar(av, own ? ownAvatar : null, data.username, true);
     const info = el('div', 'me-info');
     info.append(nameTag(el('strong', null, data.username), data.username));
     info.append(el('span', 'muted small', [cnt(data.items.length, 'Teil', 'Teile'), cnt(data.outfits.length, 'Outfit', 'Outfits')].join(' · ')));
@@ -182,7 +182,7 @@ const Profile = (() => {
     head.append(av, info);
     box.append(head);
     moreMenu(box, [['Teilen', () => shareLink(profileLink(data.username))], ...(own ? [] : [['Melden', me ? () => askReport(data.username, null) : () => Cloud.showAuth(false)]])]);
-    if (!own) avatarOf(data.username).then((url) => { if (url) paintAvatar(av, url, data.username); });
+    if (!own) avatarOf(data.username).then((url) => { if (url) paintAvatar(av, url, data.username, true); });
     if (me && !own) {
       const bar = el('div', 'pub-tools');
       const refreshPeople = () => {
@@ -1786,10 +1786,10 @@ const Profile = (() => {
   let ownAvatar = null; // Data-URL oder null
   let pendingAvatar; // undefined = unverändert, '' = entfernen, sonst neue Data-URL
   // Zeigt ein Profilbild, sonst den Anfangsbuchstaben
-  function paintAvatar(node, url, name) {
+  function paintAvatar(node, url, name, animate) {
     node.replaceChildren();
     node.classList.toggle('has-img', !!url);
-    if (url && isGif(url)) { // GIF-Profilbild: überall nur das erste Bild
+    if (url && isGif(url) && !animate) { // GIF-Profilbild: nur auf der Profilseite bewegt, überall sonst das erste Bild
       node.classList.remove('has-img');
       node.textContent = ((name || '?')[0] || '?').toUpperCase();
       still(url).then((u) => { if (u && !node.querySelector('img')) { node.classList.add('has-img'); node.replaceChildren(); const i = el('img'); i.alt = ''; i.src = u; node.append(i); } });
@@ -1831,7 +1831,7 @@ const Profile = (() => {
     }
     return avatarCache.get(name);
   }
-  // GIF-Profilbilder (nur Admins): überall nur das erste Bild als Standbild
+  // GIF-Profilbilder (nur Admins): bewegen sich nur auf der Profilseite, überall sonst Standbild mit dem ersten Bild
   const isGif = (url) => /^data:image\/gif/.test(url);
   const stillCache = new Map();
   function still(url) {
