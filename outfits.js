@@ -482,7 +482,6 @@ $('saveOutfit').onclick = async () => {
 };
 
 function renderOutfits() {
-  $('outfitCount').textContent = outfits.length;
   if (!$('meBar').hidden) renderMeHead();
   const grid = $('outfitGrid');
   grid.innerHTML = '';
