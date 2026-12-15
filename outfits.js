@@ -252,6 +252,18 @@ function placeLayer(el, l) {
   el.style.width = l.w * 100 + '%';
 }
 
+// Wie weit ein Teil (Kasten b, schon gedreht) verschoben werden muss, damit es ganz in der Bühne s liegt; ist es größer als die Bühne, wird es mittig gehalten
+function stageShift(b, s) {
+  const fit = (bs, be, ss, se) => (be - bs >= se - ss ? (ss + se) / 2 - (bs + be) / 2 : bs < ss ? ss - bs : be > se ? se - be : 0);
+  return { dx: fit(b.left, b.right, s.left, s.right), dy: fit(b.top, b.bottom, s.top, s.bottom) };
+}
+function keepInStage(el, l) {
+  const s = $('stage').getBoundingClientRect();
+  if (!s.width || !s.height) return;
+  const { dx, dy } = stageShift(el.getBoundingClientRect(), s);
+  if (dx || dy) { l.x += dx / s.width; l.y += dy / s.height; placeLayer(el, l); }
+}
+
 function attachDrag(el, l) {
   el.addEventListener('pointerdown', (e) => {
     e.preventDefault();
@@ -283,6 +295,7 @@ function attachDrag(el, l) {
         l.w = Math.min(1.2, Math.max(0.08, start.w + along));
       } else { l.x = start.x + dx; l.y = start.y + dy; }
       placeLayer(el, l);
+      keepInStage(el, l); // nie aus dem Fenster schieben
     };
     const up = () => {
       el.style.cursor = '';
