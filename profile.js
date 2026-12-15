@@ -224,7 +224,7 @@ const Profile = (() => {
     tabs.setAttribute('role', 'tablist');
     const pane = el('div');
     let tab = data.items.length || !data.outfits.length ? 'closet' : 'outfits';
-    const tabDefs = [['closet', 'Schrank'], ['outfits', 'Outfits', data.outfits.length]];
+    const tabDefs = [['closet', 'Schrank'], ['outfits', 'Outfits']];
     const grid = (cards, cls) => { const g = el('div', 'grid' + (cls ? ' ' + cls : '')); g.append(...cards); return g; };
     // Teile und Outfits sehen überall aus wie im Feed; im Profil ohne die Zeile mit dem Namen, der steht schon oben
     const own1 = (rec) => ({ ...rec, username: data.username });
