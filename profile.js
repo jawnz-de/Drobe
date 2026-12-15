@@ -1842,8 +1842,12 @@ const Profile = (() => {
         try {
           const c = document.createElement('canvas'), s = Math.min(i.naturalWidth, i.naturalHeight);
           c.width = c.height = 128;
-          c.getContext('2d').drawImage(i, (i.naturalWidth - s) / 2, (i.naturalHeight - s) / 2, s, s, 0, 0, 128, 128);
-          ok(c.toDataURL('image/jpeg', 0.85));
+          const g = c.getContext('2d');
+          g.drawImage(i, (i.naturalWidth - s) / 2, (i.naturalHeight - s) / 2, s, s, 0, 0, 128, 128);
+          const px = g.getImageData(0, 0, 128, 128).data;
+          let sum = 0;
+          for (let k = 0; k < px.length; k += 4) sum += px[k] + px[k + 1] + px[k + 2];
+          ok(sum / (px.length / 4 * 3) < 6 ? null : c.toDataURL('image/jpeg', 0.85)); // ein ganz schwarzes erstes Bild (manche GIFs beginnen so) zeigt lieber den Buchstaben
         } catch (e) { ok(null); }
       };
       i.onerror = () => ok(null);
