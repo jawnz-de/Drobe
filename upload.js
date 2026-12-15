@@ -407,7 +407,6 @@ function turn(step, fine) {
 [ctxUp, ctxIt].forEach((c, i) => {
   const p = i ? 'it' : 'up';
   $(p + 'RotL').onclick = () => turn(-90);
-  $(p + 'RotR').onclick = () => turn(90);
   c.el.angle.oninput = (e) => { const v = +e.target.value; if (v === 0 && c.el.angle._was !== 0) haptic('select'); c.el.angle._was = v; turn(0, v); }; // leises Einrasten bei 0°
 });
 
