@@ -348,7 +348,7 @@ const I18N_PATTERNS = {
     [/^Verkaufspreis (.+), geboten wurden (.+)\.$/, 'Listed at $1, offered $2.'], [/^Verkaufspreis (.+)\.$/, 'Listed at $1.'], [/^Gegenangebot: (.+)\.$/, 'Counter-offer: $1.'],
     [/^(\d+) gemerkt$/, '$1 saved'], [/^In „(.+)“ gespeichert$/, 'Saved to “$1”'], [/^Ordner „(.+)“ löschen\? Die Teile darin bleiben unter „Alle“ gemerkt\.$/, 'Delete board “$1”? The items in it stay saved under “All”.'], [/^Alle (\d+) Kommentare ansehen$/, 'View all $1 comments'], [/^([\d.]+) Personen haben es gemerkt$/, '$1 people saved this'], [/^([\d.]+) Aufrufe$/, '$1 views'], [/^(\d+) Min\.$/, '$1 min'], [/^(\d+) Std\.$/, '$1 h'],
     // zusammengesetzte Sätze mit Zahlen und Namen; Teile davon werden mit trText mitübersetzt
-    [/^seit (\d.+)$/, 'since $1'], [/^bis (\d.+)$/, 'until $1'], [/^1 Outfit$/, '1 outfit'], [/^(\d+) Outfits$/, '$1 outfits'], [/^1 Bewertung$/, '1 review'], [/^★ ([\d.,]+) Bewertung$/, '★ $1 rating'], [/^(\d+) Bewertungen$/, '$1 reviews'], [/^(\d+) fehlt$/, '$1 missing'],
+    [/^seit (\d.+)$/, 'since $1'], [/^bis (\d.+)$/, 'until $1'], [/^1 Outfit$/, '1 outfit'], [/^(\d+) Outfits$/, '$1 outfits'], [/^1 Bewertung$/, '1 review'], [/^★ ([\d.,]+) Bewertung \((\d+)\)$/, '★ $1 rating ($2)'], [/^(\d+) Bewertungen$/, '$1 reviews'], [/^(\d+) fehlt$/, '$1 missing'],
     [/^✓ (\d+) echt$/, '✓ $1 real'],
     [/^(\d+) Teil: (.+)$/, (m, n, v) => n + ' item: ' + trText(v)], [/^(\d+) Teile: (.+)$/, (m, n, v) => n + ' items: ' + trText(v)],
     [/^1 Teil gelöscht$/, '1 item deleted'], [/^(\d+) Teile gelöscht$/, '$1 items deleted'],
