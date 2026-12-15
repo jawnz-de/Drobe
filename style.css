@@ -2236,3 +2236,10 @@ body:not(.guest) .web-lang { display: none; }
 #authEarly[hidden] { display: none; }
 #authEarly p { margin: 0; }
 #authEarly .early-pill { align-self: center; }
+
+/* Profil bearbeiten (Handy): „Foto ändern“ und „Entfernen“ nebeneinander, spart Höhe */
+@media (max-width: 700px) {
+  .avatar-btns { flex-direction: row; flex-wrap: nowrap; width: 100%; }
+  .avatar-btns .btn { flex: 1 1 0; min-width: 0; white-space: nowrap; padding-left: 8px; padding-right: 8px; }
+  .avatar-btns .btn[hidden] { display: none; }
+}
