@@ -186,6 +186,7 @@ const I18N = {
     'Offene Meldungen. „Teil verstecken“ macht den Eintrag privat (der Besitzer kann ihn nicht wieder freigeben), „Konto sperren“ meldet die Person ab und versteckt alles von ihr. Wer gemeldet hat, bekommt beim nächsten Start eine Rückmeldung.':
       'Open reports. “Hide item” makes the entry private (the owner cannot release it again), “Block account” logs the person out and hides everything from them. Whoever reported gets feedback on their next start.',
     // Auszahlungen (Stripe)
+    'Schieben': 'Move',
     'Nur bei „Öffentlich“ möglich': 'Only possible when “Public”',
     'Foto aufnehmen': 'Take photo',
     'Hilfe zu den Fotos': 'Help with photos',
@@ -327,7 +328,7 @@ Object.assign(I18N.en, {
     'Mitteilungen sind für JAWNZ ausgeschaltet. Du kannst sie in den iPhone-Einstellungen unter Mitteilungen → JAWNZ wieder erlauben.': 'Notifications are turned off for JAWNZ. You can allow them again in the iPhone settings under Notifications → JAWNZ.',
     'Übernehmen': 'Add', 'Speicher im Browser nicht verfügbar': 'Browser storage is not available', 'Bild': 'Image', 'Hintergrund nicht erkannt': 'Background not recognised',
     'Zeichne einmal rund um das Teil': 'Draw once around the item', 'Der Bereich konnte nicht übernommen werden': 'The area could not be applied',
-    'Male über Stellen, die weg sollen. Mit „Zurückholen“ malst du Gelöschtes wieder ein, „Ausbessern“ nimmt dort den Hintergrund wieder weg. „Zurück“ macht den letzten Schritt rückgängig. Zoomen: zwei Finger oder Mausrad.': 'Paint over areas that should go. “Restore” paints erased parts back in, “Touch up” removes the background there again. “Back” undoes the last step. Zoom: two fingers or mouse wheel.',
+    'Male über Stellen, die weg sollen. Mit „Zurückholen“ malst du Gelöschtes wieder ein, „Ausbessern“ nimmt dort den Hintergrund wieder weg. „Zurück“ macht den letzten Schritt rückgängig. Zoomen: zwei Finger oder Mausrad, „Schieben“ verschiebt das Foto mit einem Finger.': 'Paint over areas that should go. “Restore” paints erased parts back in, “Touch up” removes the background there again. “Back” undoes the last step. Zoom: two fingers or mouse wheel, “Move” shifts the photo with one finger.',
     'Das Radieren hat nicht geklappt': 'Erasing failed', 'Hintergrund wird entfernt …': 'Removing background …',
     'KI-Modell wird geladen … (einmalig, kann etwas dauern)': 'Loading AI model … (once, may take a while)', 'Hintergrund konnte nicht entfernt werden': 'Background could not be removed',
     'die Marke': 'the brand', 'die Größe': 'the size', 'den Zustand': 'the condition', 'Der Preis sieht nicht richtig aus': 'The price does not look right',
