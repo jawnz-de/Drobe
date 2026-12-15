@@ -1098,7 +1098,7 @@ try { var t = localStorage.getItem('jawnz-theme'); if (t === 'light' || t === 'd
           <li><b>DHL</b> (Sendungsverfolgung): Wir fragen bei DHL mit der Sendungsnummer nach, ob das Paket zugestellt ist.</li>
           <li><b>GitHub Pages</b> (Auslieferung der App-Dateien): Beim Aufruf wird technisch bedingt deine IP-Adresse an GitHub übertragen.</li>
           <li><b>Apple</b> (Push-Mitteilungen in der iOS-App, Apple Push Notification Service): Apple erhält dafür die Kennung deines Geräts und den Text der Mitteilung. Es gelten die Datenschutzbestimmungen von Apple.</li>
-          <li><b>jsDelivr und IMG.LY</b> (Programmbibliotheken und Modelle für Freistellen und Ähnlichkeit): Sie werden beim ersten Gebrauch geladen, dabei sieht der Anbieter deine IP-Adresse. Deine Fotos werden dafür nicht hochgeladen, die Verarbeitung läuft auf deinem Gerät.</li>
+          <li><b>Hugging Face</b> (Hugging Face, Inc., USA; Modelle für das Freistellen der Fotos und für ähnliche Teile): Die Modelle werden beim ersten Gebrauch heruntergeladen und danach in deinem Gerät zwischengespeichert. Dabei sieht der Anbieter technisch bedingt deine IP-Adresse. Deine Fotos werden dafür nicht hochgeladen, die Verarbeitung läuft auf deinem Gerät.</li>
         </ul>
         <h3>Speicherdauer</h3>
         <p>Deine Daten bleiben, bis du sie oder dein Konto löschst. Nutzungsdaten für den Feed werden spätestens nach 12 Monaten gelöscht. „Konto löschen“ in den Einstellungen entfernt dein Konto und die zugehörigen Datensätze. Zur Sicherheit legt die Datenbank täglich eine Sicherungskopie an. Gelöschte Daten können deshalb noch bis zu 30 Tage in diesen Sicherungen liegen und werden danach entfernt.</p>
@@ -1106,6 +1106,19 @@ try { var t = localStorage.getItem('jawnz-theme'); if (t === 'light' || t === 'd
         <p>Die App speichert Daten in deinem Browser (IndexedDB, Local Storage, Cache), damit sie schnell ist und offline läuft. Es gibt keine Werbung und keine Tracker von Drittanbietern.</p>
         <h3>Deine Rechte</h3>
         <p>Du kannst Auskunft, Berichtigung, Löschung, Einschränkung, Übertragbarkeit und Widerspruch verlangen (Art. 15 bis 21 DSGVO) und dich bei einer Aufsichtsbehörde beschweren. Wende dich an die Adresse im Impressum.</p>
+        <h3>Open-Source-Software</h3>
+        <p>Jawnz nutzt frei lizenzierte Software und Modelle. Ihre Urheber und Lizenzen:</p>
+        <ul>
+          <li><b>BiRefNet lite</b> (Freistellen der Fotos): MIT-Lizenz, Copyright © 2024 ZhengPeng. Die für den Browser umgewandelte Fassung („birefnet-lite-512“) steht unter derselben Lizenz, Copyright © 2026 Studio Ludens V.O.F.</li>
+          <li><b>CLIP ViT-B/32</b> (ähnliche Teile): MIT-Lizenz, ursprünglich von OpenAI, in der Fassung von Xenova.</li>
+          <li><b>Transformers.js</b> von Hugging Face: Apache License 2.0.</li>
+          <li><b>ONNX Runtime Web</b> von Microsoft: MIT-Lizenz.</li>
+          <li><b>libwebp</b> (Bildumwandlung, über @jsquash/webp): BSD-3-Clause-Lizenz, Copyright © 2010 Google Inc.; das Paket selbst steht unter Apache License 2.0.</li>
+          <li><b>supabase-js</b> (Anbindung an die Datenbank): MIT-Lizenz.</li>
+          <li><b>Capacitor</b> (Hülle der iPhone-App): MIT-Lizenz.</li>
+          <li><b>Unbounded</b> (Schrift): SIL Open Font License 1.1.</li>
+        </ul>
+        <p>Die Software wird ohne Mängelgewähr bereitgestellt. Die vollständigen Lizenztexte liegen den Programmpaketen bei und sind in den jeweiligen Projekten einsehbar.</p>
       </div>
       <div data-legal-page="nutzung" hidden>
         <h2>Allgemeine Geschäfts- und Nutzungsbedingungen (AGB)</h2>
