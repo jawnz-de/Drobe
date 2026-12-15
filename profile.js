@@ -1148,6 +1148,11 @@ const Profile = (() => {
   function intRefresh() {
     const s = intAmountState();
     $('intAmt').classList.toggle('bad', !!s.bad);
+    const hint = $('intAmtHint'), price = Number(intCtx && intCtx.rec.price);
+    hint.hidden = !s.bad;
+    if (s.bad) hint.textContent = Number($('intAmt').value.trim().replace(',', '.')) > price
+      ? 'Das Angebot darf nicht über dem Preis liegen.'
+      : 'Das Angebot darf höchstens 25 % unter dem Preis liegen. Mindestens ' + money(Math.ceil(price * 75) / 100) + ' müssen geboten werden.';
     $('intSend').classList.toggle('off', s.show && (!s.ok || document.activeElement === $('intAmt')));
   }
   async function sendInterest() {
