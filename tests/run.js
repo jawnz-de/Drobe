@@ -2342,6 +2342,13 @@ test('Geteilte Links zeigen in der iPhone-App auf jawnz.de', () => {
   eq([base({ protocol: 'capacitor:', origin: 'capacitor://localhost', pathname: '/' }, true), base({ protocol: 'https:', origin: 'https://localhost', pathname: '/' }, true),
     base({ protocol: 'https:', origin: 'https://jawnz.de', pathname: '/' }, false)], ['https://jawnz.de/', 'https://jawnz.de/', 'https://jawnz.de/']);
 });
+test('Geteilte Links: auf jawnz.de kurze Adresse für die Vorschau, sonst mit #', () => {
+  const u = W('shareUrl');
+  eq([u('i', 'mara', 'a1', 'https://jawnz.de/'), u('o', 'mara', 'b2', 'https://jawnz.de/'), u('u', 'mara', null, 'https://jawnz.de/'), u('i', 'mara', 'a1', 'https://www.jawnz.de/x/')],
+    ['https://jawnz.de/items/mara/a1', 'https://jawnz.de/outfits/mara/b2', 'https://jawnz.de/@mara', 'https://jawnz.de/items/mara/a1']);
+  eq([u('i', 'mara', 'a1', 'http://localhost:5177/'), u('o', 'mara', 'b2', 'http://localhost:5177/'), u('u', 'mara', null, 'http://localhost:5177/')],
+    ['http://localhost:5177/#/i/mara/a1', 'http://localhost:5177/#/o/mara/b2', 'http://localhost:5177/#/u/mara']);
+});
 test('Privates Teil: Kommentar lässt sich löschen, aber nicht teilen', async () => {
   const server = commentServer([{ user: 'mara', body: 'alt', can_delete: true }], { open: false });
   await withComments(server, ich, async (box, d) => {

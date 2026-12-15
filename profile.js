@@ -10,7 +10,7 @@ const Profile = (() => {
   const brandLink = (name) => '#/m/' + encodeURIComponent(name);
   const outfitLink = (name, id) => '#/o/' + name + '/' + id;
   const itemLink = (name, id) => '#/i/' + name + '/' + id;
-  const profileLink = (name) => shareBase() + '#/u/' + name;
+  const profileLink = (name) => shareUrl('u', name);
   // Drei Punkte oben rechts: kleines Fenster in der Ecke mit den Aktionen (Teilen, Melden …)
   const moreMenu = (box, entries) => {
     const wrap = document.createElement('div');
@@ -397,6 +397,7 @@ const Profile = (() => {
     }
     page.append(photo, info);
     box.append(page);
+    if (!data.local) moreMenu(box, [['Teilen', () => shareLink(shareUrl('o', data.username, data.id))]]);
 
   }
 
@@ -624,7 +625,7 @@ const Profile = (() => {
     const pickBox = el('div', 'pick-box'); // Knopf für Admins und Helfer, auch beim eigenen Teil
     pickBox.hidden = true;
     info.append(pickBox);
-    moreMenu(box, [['Teilen', () => shareLink(shareBase() + itemLink(data.username, id))], ...(own ? [] : [['Melden', me ? () => askReport(data.username, it) : askLogin]])]);
+    moreMenu(box, [['Teilen', () => shareLink(shareUrl('i', data.username, id))], ...(own ? [] : [['Melden', me ? () => askReport(data.username, it) : askLogin]])]);
     info.append(commentsBox(data.username, id, comment)); // ganz unten, nach „Melden“ (das gehört zum Teil)
     page.append(photo, info);
     box.append(page);

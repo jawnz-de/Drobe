@@ -13,6 +13,12 @@ function commentTime(t, now = Date.now()) {
 function shareBase(loc = location, app = !!window.Capacitor) {
   return !app && /^https?:$/.test(loc.protocol) ? loc.origin + loc.pathname : 'https://jawnz.de/';
 }
+// Link zum Teilen: auf jawnz.de die kurze Adresse (damit WhatsApp & Co. eine Vorschau mit Bild zeigen), sonst die Adresse mit #
+function shareUrl(kind, name, id, base = shareBase()) {
+  const clean = /^https:\/\/(www\.)?jawnz\.de\//.test(base) ? 'https://jawnz.de' : null;
+  if (kind === 'u') return clean ? clean + '/@' + name : base + '#/u/' + name;
+  return clean ? clean + (kind === 'i' ? '/items/' : '/outfits/') + name + '/' + id : base + '#/' + kind + '/' + name + '/' + id;
+}
 async function shareLink(url) {
   if (navigator.share) {
     try { await navigator.share({ url }); return; } catch (e) { if (e.name === 'AbortError') return; /* sonst kopieren */ }
