@@ -1448,9 +1448,10 @@ button.hist-row:hover b { text-decoration: underline; }
 
 /* Handy: Bild-Zoom (z. B. Outfit antippen) sauber: undurchsichtiger Hintergrund, Bild mit Rand und runden Ecken, Schließen-Knopf immer oben drauf */
 @media (max-width: 700px) {
-  .zoom-view { background: #000; }
-  .zoom-view img { max-width: calc(100% - 24px); max-height: calc(100% - 24px - env(safe-area-inset-top) - env(safe-area-inset-bottom) - 64px); border-radius: 16px; margin-top: calc(56px + env(safe-area-inset-top) / 2); }
-  .zoom-close { z-index: 2; top: max(12px, env(safe-area-inset-top)); }
+  /* Symmetrisch: oben und unten gleich viel Platz (oben der Schließen-Knopf, unten dasselbe leer), links und rechts je 12 px wie der Knopf vom Rand */
+  .zoom-view { background: #000; box-sizing: border-box; padding: calc(env(safe-area-inset-top, 0px) + 56px) 12px; }
+  .zoom-view img { max-width: 100%; max-height: 100%; border-radius: 16px; margin: 0; }
+  .zoom-close { z-index: 2; top: max(12px, env(safe-area-inset-top)); right: 12px; }
 }
 
 /* Teilbild: Bild füllt genau den (ggf. in der Höhe begrenzten) Rahmen, nichts wird unten abgeschnitten */
