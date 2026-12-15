@@ -1306,10 +1306,10 @@ dialog.sheet .member .avatar { width: 56px; height: 56px; font-size: 22px; }
 
 /* Öffentliches Profil: größeres Profilbild (nur Computer-Ansicht) */
 @media (min-width: 701px) {
-  #publicView .me-head { align-items: center; gap: 20px; }
-  #publicView .me-head .avatar { width: 104px; height: 104px; font-size: 40px; }
-  #publicView .me-info strong { font-size: 24px; }
-  #publicView .me-info .linkish { align-self: flex-start; text-align: left; padding: 0; margin-top: 2px; }
+  #publicView .me-head, #meBar .me-head { align-items: center; gap: 20px; }
+  #publicView .me-head .avatar, #meBar .me-head .avatar { width: 104px; height: 104px; font-size: 40px; }
+  #publicView .me-info strong, #meBar .me-info strong { font-size: 24px; }
+  #publicView .me-info .linkish, #meBar .me-info .linkish { align-self: flex-start; text-align: left; padding: 0; margin-top: 2px; }
 }
 
 /* Kopfzeile: der Einstellungs-Button steht auf breiten Bildschirmen bündig mit dem Inhalt (main ist höchstens 1600px), hängt rechts über der Zeile und macht sie nicht höher, so steht JAWNZ überall auf gleicher Höhe */

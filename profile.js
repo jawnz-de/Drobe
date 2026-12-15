@@ -2188,14 +2188,6 @@ const Profile = (() => {
       try { await navigator.clipboard.writeText(text); toast('Link kopiert'); }
       catch (e) { $('profLink').select(); toast('Link markiert, bitte kopieren'); }
     };
-    $('profPreview').onclick = async () => {
-      const u = Cloud.user();
-      if (!u) return;
-      $('profileDialog').close();
-      toast('Einen Moment …');
-      try { await Cloud.sync(); } catch (e) { /* Vorschau zeigt dann den letzten Serverstand */ }
-      location.hash = '#/u/' + u.name;
-    };
   }
 
   // Wird vom Konto-Code nach dem Start (Gast oder angemeldet) aufgerufen
