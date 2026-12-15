@@ -394,7 +394,9 @@ const Profile = (() => {
     }
     page.append(photo, info);
     box.append(page);
+    // Teilen wie bei Teilen (Drei Punkte oben rechts); beim eigenen Outfit nur mit Konto, und der Link gilt nur für „Öffentlich“
     if (!data.local) moreMenu(box, [['Teilen', () => shareLink(shareUrl('o', data.username, data.id))]]);
+    else if (Cloud.user()) moreMenu(box, [['Teilen', () => (visOf(data.local) === 'public' ? shareLink(shareUrl('o', data.username, data.id)) : toast('Nur öffentliche Outfits lassen sich teilen. Stelle es zuerst auf „Öffentlich“.'))]]);
 
   }
 

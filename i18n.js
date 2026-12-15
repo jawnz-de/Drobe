@@ -186,6 +186,7 @@ const I18N = {
     'Offene Meldungen. „Teil verstecken“ macht den Eintrag privat (der Besitzer kann ihn nicht wieder freigeben), „Konto sperren“ meldet die Person ab und versteckt alles von ihr. Wer gemeldet hat, bekommt beim nächsten Start eine Rückmeldung.':
       'Open reports. “Hide item” makes the entry private (the owner cannot release it again), “Block account” logs the person out and hides everything from them. Whoever reported gets feedback on their next start.',
     // Auszahlungen (Stripe)
+    'Nur öffentliche Outfits lassen sich teilen. Stelle es zuerst auf „Öffentlich“.': 'Only public outfits can be shared. Set it to “Public” first.',
     'Benachrichtigungen': 'Notifications', 'Noch keine Benachrichtigungen.': 'No notifications yet.', 'Die Benachrichtigungen konnten nicht geladen werden.': 'The notifications could not be loaded.',
     'Neuer Follower': 'New follower',
     'Das GIF ist zu groß (höchstens 400 KB).': 'The GIF is too large (400 KB at most).',
