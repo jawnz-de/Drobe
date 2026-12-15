@@ -2275,3 +2275,15 @@ body:not(.guest) .web-lang { display: none; }
 
 /* Admins: roter Name (Liste kommt aus admin_names, siehe profile.js nameTag) */
 [data-uname].admin-name { color: var(--red); }
+
+/* Feed-Filter am Computer: die Auswahl klappt links neben dem Knopf seitlich auf, wie die Unterkategorien im Schrank */
+.feed-filter-wrap { display: flex; align-items: center; gap: 8px; }
+.ff-fly { display: flex; gap: 8px; overflow: hidden; }
+.ff-fly[hidden] { display: none; }
+.ff-fly .chip { flex: none; width: 124px; padding-left: 8px; padding-right: 8px; white-space: nowrap; }
+@keyframes ffIn { from { max-width: 0; opacity: 0; transform: translateX(10px); } to { max-width: 270px; opacity: 1; transform: none; } }
+@keyframes ffOut { from { max-width: 270px; opacity: 1; } to { max-width: 0; opacity: 0; transform: translateX(10px); } }
+.ff-fly.enter { animation: ffIn .3s var(--ease-out, cubic-bezier(.23, 1, .32, 1)) both; }
+.ff-fly.leave { animation: ffOut .24s var(--ease-out, cubic-bezier(.23, 1, .32, 1)) both; pointer-events: none; }
+@media (prefers-reduced-motion: reduce) { .ff-fly.enter, .ff-fly.leave { animation: none; } }
+@media (max-width: 700px) { .ff-fly { display: none; } }
