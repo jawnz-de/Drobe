@@ -98,7 +98,7 @@ document.querySelector('[data-open=push]').addEventListener('click', () => Push.
 // Computer: Knopf oben rechts in der Kopfzeile; Handy: neben „Bearbeiten“
 {
   const mq = matchMedia('(min-width: 701px)');
-  const place = () => (mq.matches ? document.querySelector('header.top') : document.querySelector('.me-head')).append($('menuBtn'));
+  const place = () => (mq.matches ? document.querySelector('header.top') : document.querySelector('.me-head')).append($('bellBtn'), $('menuBtn'));
   place(); mq.addEventListener('change', place);
 }
 $('menuBtn').onclick = () => { showSetPanel('main'); settingsDlg.showModal(); };
@@ -817,3 +817,62 @@ const Kasse = (() => {
     + 'Der Verkäufer zahlt keine Gebühren.', 'Verstanden', true));
   return { open, rueckkehr };
 })();
+
+/* ---------- Benachrichtigungen (Glocke neben den Einstellungen; Server: Migration 0103) ----------
+   Neue Follower und Verkäufe. Fehlt die Migration oder ist man offline, bleibt die Glocke einfach weg bzw. wie sie war. */
+function setBellCount(n) {
+  const b = $('bellN');
+  b.hidden = n < 1;
+  b.textContent = n > 99 ? '99+' : String(n);
+  $('bellBtn').setAttribute('aria-label', n > 0 ? 'Benachrichtigungen, ' + n + ' neu' : 'Benachrichtigungen');
+}
+async function refreshBell() {
+  const btn = $('bellBtn');
+  if (!Cloud.user()) { btn.hidden = true; setBellCount(0); return; }
+  const sb = Cloud.client();
+  if (!sb || !navigator.onLine) return;
+  try {
+    const { data, error } = await sb.rpc('my_notification_unread');
+    if (error) { btn.hidden = true; return; } // Migration 0103 fehlt noch: keine Glocke
+    btn.hidden = false;
+    setBellCount(Number(data) || 0);
+  } catch (e) { /* kein Netz */ }
+}
+function notifGo(link) {
+  if (!link) return;
+  if (link.charAt(0) === '#') location.hash = link; else if (typeof showView === 'function') showView(link);
+}
+async function openNotifs() {
+  const dlg = $('notifDialog'), list = $('notifList');
+  list.replaceChildren();
+  const msg = (t) => { const p = document.createElement('p'); p.className = 'muted'; p.textContent = t; list.append(p); };
+  if (!dlg.open) dlg.showModal();
+  const sb = Cloud.client();
+  if (!sb || !navigator.onLine) return msg('Zum Ansehen brauchst du eine Internetverbindung.');
+  let rows;
+  try {
+    const { data, error } = await sb.rpc('my_notifications');
+    if (error || !Array.isArray(data)) throw error || new Error('Antwort fehlt');
+    rows = data;
+  } catch (e) { console.error(e); return msg('Die Benachrichtigungen konnten nicht geladen werden.'); }
+  if (!rows.length) return msg('Noch keine Benachrichtigungen.');
+  for (const n of rows) {
+    const b = document.createElement('button');
+    b.type = 'button';
+    b.className = 'notif-item' + (n.unread ? ' unread' : '');
+    const t = document.createElement('b'); t.textContent = n.title;
+    const x = document.createElement('span'); x.textContent = n.body; x.setAttribute('data-no-i18n', '');
+    const d = document.createElement('small'); d.className = 'muted'; d.textContent = commentTime(n.created_at);
+    b.append(t, d, x);
+    b.onclick = () => { dlg.close(); notifGo(n.link); };
+    list.append(b);
+  }
+  if (rows.some((n) => n.unread)) { // Zahl an der Glocke verschwindet, die Einträge bleiben in dieser Ansicht noch hervorgehoben
+    setBellCount(0);
+    sb.rpc('mark_notifications_read').then(() => {}, () => {});
+  }
+}
+$('bellBtn').onclick = openNotifs;
+$('notifClose').onclick = () => $('notifDialog').close();
+document.addEventListener('visibilitychange', () => { if (!document.hidden) refreshBell(); });
+setInterval(() => { if (!document.hidden) refreshBell(); }, 120000);

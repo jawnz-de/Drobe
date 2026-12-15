@@ -198,6 +198,7 @@ function renderMeHead() {
   $('meBio').textContent = bio;
   $('meBio').hidden = !bio;
   $('meProfile').hidden = !u;
+  if (typeof refreshBell === 'function') refreshBell();
 }
 
 /* ---------- Feed: öffentliche Teile oder Outfits anderer, neueste zuerst ---------- */
