@@ -1862,7 +1862,7 @@ const Profile = (() => {
   }
   function paintOwnAvatars() {
     const u = Cloud.user();
-    if ($('meAvatar')) paintAvatar($('meAvatar'), ownAvatar, u && u.name);
+    if ($('meAvatar')) paintAvatar($('meAvatar'), ownAvatar, u && u.name, true); // eigenes Profil: GIF bewegt sich
   }
   async function loadOwnText() {
     const sb = Cloud.client();
@@ -1939,11 +1939,11 @@ const Profile = (() => {
     $('pfAvatar').hidden = false;
     $('profMsg').textContent = '';
     $('profLink').value = profileLink(u.name);
-    paintAvatar($('pfAvatar'), ownAvatar, u.name);
+    paintAvatar($('pfAvatar'), ownAvatar, u.name, true);
     $('pfPhotoDel').hidden = !ownAvatar;
     $('profileDialog').showModal();
     if (document.activeElement && document.activeElement.blur) document.activeElement.blur(); // kein Fokusrahmen auf dem ersten Knopf
-    loadOwnText().then(() => { if (pendingAvatar === undefined) { paintAvatar($('pfAvatar'), ownAvatar, u.name); $('pfPhotoDel').hidden = !ownAvatar; } });
+    loadOwnText().then(() => { if (pendingAvatar === undefined) { paintAvatar($('pfAvatar'), ownAvatar, u.name, true); $('pfPhotoDel').hidden = !ownAvatar; } });
   }
   async function saveOwnText() {
     const msg = $('profMsg');
@@ -2037,7 +2037,7 @@ const Profile = (() => {
           pendingAvatar = url;
           $('pfCrop').hidden = true;
           $('pfAvatar').hidden = false;
-          paintAvatar($('pfAvatar'), url, Cloud.user().name);
+          paintAvatar($('pfAvatar'), url, Cloud.user().name, true);
           $('pfPhotoDel').hidden = false;
         } catch (e) { console.error(e); toast('Das Bild konnte nicht gelesen werden.'); }
         return;
