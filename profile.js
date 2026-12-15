@@ -23,14 +23,17 @@ const Profile = (() => {
     const close = () => { pop.hidden = true; btn.setAttribute('aria-expanded', 'false'); document.removeEventListener('pointerdown', away, true); document.removeEventListener('keydown', esc, true); };
     const away = (e) => { if (!wrap.contains(e.target)) close(); };
     const esc = (e) => { if (e.key === 'Escape') { close(); btn.focus(); } };
+    const labels = [];
     for (const [label, fn] of entries) {
       const b = document.createElement('button');
-      b.type = 'button'; b.className = 'dots-item'; b.setAttribute('role', 'menuitem'); b.textContent = label;
+      b.type = 'button'; b.className = 'dots-item'; b.setAttribute('role', 'menuitem'); b.textContent = typeof label === 'function' ? label() : label;
+      if (typeof label === 'function') labels.push([b, label]);
       b.onclick = () => { close(); fn(); };
       pop.append(b);
     }
     btn.onclick = () => {
       if (!pop.hidden) return close();
+      for (const [b, f] of labels) b.textContent = f(); // z. B. „Sperren“ / „Entsperren“ je nach Stand
       pop.hidden = false; btn.setAttribute('aria-expanded', 'true');
       document.addEventListener('pointerdown', away, true); document.addEventListener('keydown', esc, true);
     };
@@ -181,10 +184,21 @@ const Profile = (() => {
     fetchReviews(data.username).then((r) => { if (r && r.count) rvBtn.textContent = ratingText(r); });
     head.append(av, info);
     box.append(head);
-    moreMenu(box, [['Teilen', () => shareLink(profileLink(data.username))], ...(own ? [] : [['Melden', me ? () => askReport(data.username, null) : () => Cloud.showAuth(false)]])]);
+    const toggleBlock = async () => {
+      const on = !blocked.has(data.username);
+      if (on && !(await askConfirm(data.username + ' sperren? Die Person kann dir dann nichts mehr schicken.', 'Sperren'))) return;
+      try {
+        const { error } = await Cloud.client().rpc('set_block', { p_username: data.username, p_block: on });
+        if (error) throw error;
+        on ? blocked.add(data.username) : blocked.delete(data.username);
+        toast(on ? 'Gesperrt' : 'Entsperrt');
+      } catch (e) { console.error(e); toast('Das hat nicht geklappt.'); }
+    };
+    moreMenu(box, [['Teilen', () => shareLink(profileLink(data.username))],
+      ...(own ? [] : [['Melden', me ? () => askReport(data.username, null) : () => Cloud.showAuth(false)]]),
+      ...(me && !own ? [[() => (blocked.has(data.username) ? 'Entsperren' : 'Sperren'), toggleBlock]] : [])]);
     if (!own) avatarOf(data.username).then((url) => { if (url) paintAvatar(av, url, data.username, true); });
     if (me && !own) {
-      const bar = el('div', 'pub-tools');
       const refreshPeople = () => {
         fetchPeople(data.username).then((pp) => {
           if (!pp) return;
@@ -199,23 +213,6 @@ const Profile = (() => {
       messageBtn.type = 'button';
       messageBtn.onclick = () => openUserChat(data.username);
       head.append(fb, messageBtn);
-      const bb = el('button', 'btn', blocked.has(data.username) ? 'Entsperren' : 'Sperren');
-      bb.type = 'button';
-      bb.onclick = async () => {
-        const on = !blocked.has(data.username);
-        if (on && !(await askConfirm(data.username + ' sperren? Die Person kann dir dann nichts mehr schicken.', 'Sperren'))) return;
-        bb.disabled = true;
-        try {
-          const { error } = await Cloud.client().rpc('set_block', { p_username: data.username, p_block: on });
-          if (error) throw error;
-          on ? blocked.add(data.username) : blocked.delete(data.username);
-          bb.textContent = on ? 'Entsperren' : 'Sperren';
-          toast(on ? 'Gesperrt' : 'Entsperrt');
-        } catch (e) { console.error(e); toast('Das hat nicht geklappt.'); }
-        bb.disabled = false;
-      };
-      bar.append(bb);
-      box.append(bar);
     }
 
     // Gleicher Aufbau wie das eigene Profil: Reiter Schrank und Outfits; im Schrank Kategorie-Chips
