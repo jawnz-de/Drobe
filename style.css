@@ -1151,9 +1151,8 @@ input[type=checkbox], input[type=radio] { margin: 0; }
 .me-head .menu { margin-left: 0; flex: none; padding: 0; display: inline-grid; place-items: center; }
 @media (max-width: 700px) { .me-head { gap: 10px; } .me-head #meProfile { padding: 0 14px; } .me-head .menu { width: 44px; height: 44px; } }
 
-/* Am Computer sitzt der Einstellungs-Knopf oben rechts in der Kopfzeile, nur solange das Profil offen ist */
+/* Am Computer sitzt der Einstellungs-Knopf oben rechts in der Kopfzeile, in jedem Reiter (nur Gäste sehen ihn nicht) */
 .top > .menu { margin-left: auto; }
-body:not(:has(#meBar:not([hidden]))) .top > .menu { display: none; }
 
 
 /* Foto bearbeiten direkt auf der Hinzufügen-Seite (der frühere Dialog steht jetzt als Bereich unter dem Foto-Feld) */
