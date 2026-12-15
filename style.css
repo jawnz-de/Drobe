@@ -2292,3 +2292,25 @@ body:not(.guest) .web-lang { display: none; }
 .ff-fly.leave { animation: ffOut .24s var(--ease-out, cubic-bezier(.23, 1, .32, 1)) both; pointer-events: none; }
 @media (prefers-reduced-motion: reduce) { .ff-fly.enter, .ff-fly.leave { animation: none; } }
 @media (max-width: 700px) { .ff-fly { display: none; } }
+
+/* Glocke neben den Einstellungen: roter Kreis mit Zahl; Fenster mit der Liste */
+.bell { margin-left: 0; }
+.bell-n { position: absolute; top: 3px; right: 3px; min-width: 18px; height: 18px; padding: 0 5px; border-radius: 9px; background: var(--red); color: #fff; font-size: 11px; font-weight: 700; line-height: 18px; text-align: center; border: 2px solid var(--bg); box-sizing: content-box; transform: translate(25%, -25%); }
+.bell-n[hidden] { display: none; }
+#notifDialog { width: min(420px, 92vw); }
+#notifDialog form { display: grid; gap: var(--s-2); }
+#notifDialog h3 { margin: 0 0 4px; }
+.notif-list { display: grid; gap: 8px; max-height: 60vh; max-height: 60dvh; overflow-y: auto; }
+.notif-item { display: grid; grid-template-columns: 1fr auto; column-gap: 12px; row-gap: 2px; padding: 10px 14px; border: 0; border-radius: var(--r-ctrl); background: var(--gray); font: inherit; color: inherit; text-align: left; cursor: pointer; }
+.notif-item b { font-size: 15px; }
+.notif-item small { font-size: 12px; align-self: center; }
+.notif-item span { grid-column: 1 / -1; font-size: 13px; color: var(--muted); overflow-wrap: anywhere; }
+.notif-item.unread b::before { content: ''; display: inline-block; width: 8px; height: 8px; margin-right: 7px; border-radius: 50%; background: var(--red); vertical-align: 1px; }
+@media (max-width: 700px) {
+  #notifDialog { width: 100%; }
+  #meBar .me-head { grid-template-columns: auto minmax(0, 1fr) auto auto auto; } /* Handy: Glocke steht zwischen „Bearbeiten“ und den Einstellungen */
+  #meBar #bellBtn { grid-area: 1 / 4 / 3 / 5; width: 44px; height: 44px; align-self: center; }
+  #meBar #menuBtn { grid-area: 1 / 5 / 3 / 6; }
+}
+@media (min-width: 701px) { .top > .menu.bell { right: calc(max(var(--pad-page), calc((100% - 1600px) / 2 + var(--pad-page))) + 53px); } } /* links neben dem Einstellungs-Knopf (45 px + 8 px Abstand) */
+.bell[hidden] { display: none; }
