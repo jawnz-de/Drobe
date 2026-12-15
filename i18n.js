@@ -348,7 +348,7 @@ const I18N_PATTERNS = {
     [/^Verkaufspreis (.+), geboten wurden (.+)\.$/, 'Listed at $1, offered $2.'], [/^Verkaufspreis (.+)\.$/, 'Listed at $1.'], [/^Gegenangebot: (.+)\.$/, 'Counter-offer: $1.'],
     [/^(\d+) gemerkt$/, '$1 saved'], [/^In „(.+)“ gespeichert$/, 'Saved to “$1”'], [/^Ordner „(.+)“ löschen\? Die Teile darin bleiben unter „Alle“ gemerkt\.$/, 'Delete board “$1”? The items in it stay saved under “All”.'], [/^Alle (\d+) Kommentare ansehen$/, 'View all $1 comments'], [/^([\d.]+) Personen haben es gemerkt$/, '$1 people saved this'], [/^([\d.]+) Aufrufe$/, '$1 views'], [/^(\d+) Min\.$/, '$1 min'], [/^(\d+) Std\.$/, '$1 h'],
     // zusammengesetzte Sätze mit Zahlen und Namen; Teile davon werden mit trText mitübersetzt
-    [/^seit (\d.+)$/, 'since $1'], [/^bis (\d.+)$/, 'until $1'], [/^1 Outfit$/, '1 outfit'], [/^(\d+) Outfits$/, '$1 outfits'], [/^1 Bewertung$/, '1 review'], [/^(\d+) Bewertungen$/, '$1 reviews'], [/^(\d+) fehlt$/, '$1 missing'],
+    [/^seit (\d.+)$/, 'since $1'], [/^bis (\d.+)$/, 'until $1'], [/^1 Outfit$/, '1 outfit'], [/^(\d+) Outfits$/, '$1 outfits'], [/^1 Bewertung$/, '1 review'], [/^★ ([\d.,]+) Bewertung \((\d+)\)$/, '★ $1 rating ($2)'], [/^(\d+) Bewertungen$/, '$1 reviews'], [/^(\d+) fehlt$/, '$1 missing'],
     [/^✓ (\d+) echt$/, '✓ $1 real'],
     [/^(\d+) Teil: (.+)$/, (m, n, v) => n + ' item: ' + trText(v)], [/^(\d+) Teile: (.+)$/, (m, n, v) => n + ' items: ' + trText(v)],
     [/^1 Teil gelöscht$/, '1 item deleted'], [/^(\d+) Teile gelöscht$/, '$1 items deleted'],
@@ -413,9 +413,10 @@ function trText(s) {
   if (!k) return s;
   let out = dict[k];
   if (out === undefined) for (const [re, rep] of I18N_PATTERNS[LANG] || []) if (re.test(k)) { out = k.replace(re, rep); break; }
-  if (out === undefined && k.includes(' · ')) { // zusammengesetzte Zeilen wie „24 Teile · 3 Outfits“: jeden Abschnitt einzeln
-    const parts = k.split(' · '), done = parts.map((x) => trText(x));
-    if (done.some((x, i) => x !== parts[i])) out = done.join(' · ');
+  const sep = k.includes(' · ') ? ' · ' : k.includes('\u2002') ? '\u2002' : ''; // Trenner: Punkt oder (bei Bewertungen) ein breites Leerzeichen
+  if (out === undefined && sep) { // zusammengesetzte Zeilen wie „24 Teile · 3 Outfits“: jeden Abschnitt einzeln
+    const parts = k.split(sep), done = parts.map((x) => trText(x));
+    if (done.some((x, i) => x !== parts[i])) out = done.join(sep);
   }
   if (out === undefined && k.includes(' + ')) { // Farbpaare wie „Schwarz + Weiß“
     const parts = k.split(' + ').map((x) => dict[x]);

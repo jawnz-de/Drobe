@@ -193,7 +193,7 @@ function renderMeHead() {
   $('meName').textContent = name;
   Profile.paintOwnAvatars();
   const n = (k, one, many) => k + ' ' + (k === 1 ? one : many);
-  $('meCounts').textContent = [n(items.length, 'Teil', 'Teile'), n(outfits.length, 'Outfit', 'Outfits')].join(' · ');
+  $('meCounts').replaceChildren(...[n(items.length, 'Teil', 'Teile'), n(outfits.length, 'Outfit', 'Outfits')].map((t) => { const s = document.createElement('span'); s.textContent = t; return s; })); // ohne Trennpunkt, der Abstand kommt aus dem CSS
   const bio = Profile.getOwnBio();
   $('meBio').textContent = bio;
   $('meBio').hidden = !bio;
