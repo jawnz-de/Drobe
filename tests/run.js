@@ -2342,6 +2342,14 @@ test('Geteilte Links zeigen in der iPhone-App auf jawnz.de', () => {
   eq([base({ protocol: 'capacitor:', origin: 'capacitor://localhost', pathname: '/' }, true), base({ protocol: 'https:', origin: 'https://localhost', pathname: '/' }, true),
     base({ protocol: 'https:', origin: 'https://jawnz.de', pathname: '/' }, false)], ['https://jawnz.de/', 'https://jawnz.de/', 'https://jawnz.de/']);
 });
+test('Outfit: Teile bleiben beim Verschieben im Fenster', () => {
+  const f = W('stageShift'), s = { left: 100, right: 400, top: 50, bottom: 450 };
+  eq(f({ left: 150, right: 250, top: 100, bottom: 200 }, s), { dx: 0, dy: 0 });
+  eq(f({ left: 60, right: 160, top: 100, bottom: 200 }, s), { dx: 40, dy: 0 });
+  eq(f({ left: 350, right: 450, top: 420, bottom: 520 }, s), { dx: -50, dy: -70 });
+  eq(f({ left: 90, right: 410, top: 100, bottom: 200 }, s), { dx: 0, dy: 0 }, 'zu breit: mittig');
+  eq(f({ left: 0, right: 100, top: 100, bottom: 200 }, s), { dx: 100, dy: 0 });
+});
 test('Geteilte Links: auf jawnz.de kurze Adresse für die Vorschau, sonst mit #', () => {
   const u = W('shareUrl');
   eq([u('i', 'mara', 'a1', 'https://jawnz.de/'), u('o', 'mara', 'b2', 'https://jawnz.de/'), u('u', 'mara', null, 'https://jawnz.de/'), u('i', 'mara', 'a1', 'https://www.jawnz.de/x/')],
