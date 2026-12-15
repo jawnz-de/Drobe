@@ -1130,6 +1130,11 @@ input[type=checkbox], input[type=radio] { margin: 0; }
   body:not(.guest, .not-feed, .viewing-profile) .top { padding: env(safe-area-inset-top, 0px) 0 0; min-height: 0; gap: 0; }
   body:not(.guest, .not-feed, .viewing-profile) .top h1 { display: none; }
 }
+/* Fremdes Profil am Handy: ohne Logo, wie Teil- und Marken-Seite (Besucher behalten es für die Anmelde-Knöpfe) */
+@media (max-width: 700px) {
+  .viewing-profile:not(.viewing-own, .guest) .top { padding: env(safe-area-inset-top, 0px) 0 0; min-height: 0; gap: 0; }
+  .viewing-profile:not(.viewing-own, .guest) .top h1 { display: none; }
+}
 .add-bar { position: relative; display: flex; align-items: center; justify-content: center; min-height: 56px; margin: 0 0 var(--s-4, 16px); }
 .add-bar h2 { margin: 0; font-size: 17px; font-weight: 700; }
 .add-close { position: absolute; left: 0; bottom: 6px; width: 44px; height: 44px; display: grid; place-items: center; border: 0; background: none; color: var(--text); border-radius: 12px; cursor: pointer; }
