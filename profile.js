@@ -11,6 +11,33 @@ const Profile = (() => {
   const outfitLink = (name, id) => '#/o/' + name + '/' + id;
   const itemLink = (name, id) => '#/i/' + name + '/' + id;
   const profileLink = (name) => shareBase() + '#/u/' + name;
+  // Drei Punkte oben rechts: kleines Fenster in der Ecke mit den Aktionen (Teilen, Melden …)
+  const moreMenu = (box, entries) => {
+    const wrap = document.createElement('div');
+    wrap.className = 'dots';
+    const btn = document.createElement('button');
+    btn.type = 'button'; btn.className = 'dots-btn'; btn.setAttribute('aria-label', 'Mehr'); btn.setAttribute('aria-haspopup', 'menu'); btn.setAttribute('aria-expanded', 'false');
+    btn.innerHTML = '<svg viewBox="0 0 24 24" width="20" height="20" aria-hidden="true"><circle cx="5" cy="12" r="2" fill="currentColor"/><circle cx="12" cy="12" r="2" fill="currentColor"/><circle cx="19" cy="12" r="2" fill="currentColor"/></svg>';
+    const pop = document.createElement('div');
+    pop.className = 'dots-pop'; pop.setAttribute('role', 'menu'); pop.hidden = true;
+    const close = () => { pop.hidden = true; btn.setAttribute('aria-expanded', 'false'); document.removeEventListener('pointerdown', away, true); document.removeEventListener('keydown', esc, true); };
+    const away = (e) => { if (!wrap.contains(e.target)) close(); };
+    const esc = (e) => { if (e.key === 'Escape') { close(); btn.focus(); } };
+    for (const [label, fn] of entries) {
+      const b = document.createElement('button');
+      b.type = 'button'; b.className = 'dots-item'; b.setAttribute('role', 'menuitem'); b.textContent = label;
+      b.onclick = () => { close(); fn(); };
+      pop.append(b);
+    }
+    btn.onclick = () => {
+      if (!pop.hidden) return close();
+      pop.hidden = false; btn.setAttribute('aria-expanded', 'true');
+      document.addEventListener('pointerdown', away, true); document.addEventListener('keydown', esc, true);
+    };
+    wrap.append(btn, pop);
+    box.append(wrap);
+    return wrap;
+  };
   const el = (tag, cls, text) => {
     const e = document.createElement(tag);
     if (cls) e.className = cls;
@@ -154,6 +181,7 @@ const Profile = (() => {
     fetchReviews(data.username).then((r) => { if (r && r.count) rvBtn.textContent = ratingText(r); });
     head.append(av, info);
     box.append(head);
+    moreMenu(box, [['Teilen', () => shareLink(profileLink(data.username))], ...(own ? [] : [['Melden', me ? () => askReport(data.username, null) : () => Cloud.showAuth(false)]])]);
     if (!own) avatarOf(data.username).then((url) => { if (url) paintAvatar(av, url, data.username); });
     if (me && !own) {
       const bar = el('div', 'pub-tools');
@@ -171,9 +199,6 @@ const Profile = (() => {
       messageBtn.type = 'button';
       messageBtn.onclick = () => openUserChat(data.username);
       head.append(fb, messageBtn);
-      const rb = el('button', 'btn', 'Melden');
-      rb.type = 'button';
-      rb.onclick = () => askReport(data.username, null);
       const bb = el('button', 'btn', blocked.has(data.username) ? 'Entsperren' : 'Sperren');
       bb.type = 'button';
       bb.onclick = async () => {
@@ -189,7 +214,7 @@ const Profile = (() => {
         } catch (e) { console.error(e); toast('Das hat nicht geklappt.'); }
         bb.disabled = false;
       };
-      bar.append(rb, bb);
+      bar.append(bb);
       box.append(bar);
     }
 
@@ -599,12 +624,7 @@ const Profile = (() => {
     const pickBox = el('div', 'pick-box'); // Knopf für Admins und Helfer, auch beim eigenen Teil
     pickBox.hidden = true;
     info.append(pickBox);
-    if (!own) {
-      const rp = el('button', 'pub-report', 'Melden');
-      rp.type = 'button';
-      rp.onclick = me ? () => askReport(data.username, it) : askLogin;
-      info.append(rp);
-    }
+    moreMenu(box, [['Teilen', () => shareLink(shareBase() + itemLink(data.username, id))], ...(own ? [] : [['Melden', me ? () => askReport(data.username, it) : askLogin]])]);
     info.append(commentsBox(data.username, id, comment)); // ganz unten, nach „Melden“ (das gehört zum Teil)
     page.append(photo, info);
     box.append(page);

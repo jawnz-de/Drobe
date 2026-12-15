@@ -2254,3 +2254,16 @@ body:not(.guest) .web-lang { display: none; }
 .sale-toggle.off { opacity: .45; cursor: not-allowed; }
 .sale-toggle.off input { cursor: not-allowed; }
 .row2[hidden], #itdpriceRow[hidden] { display: none; }
+
+/* Drei Punkte oben rechts mit kleinem Fenster (Teilen, Melden) */
+#publicView { position: relative; }
+.dots { position: absolute; top: 8px; right: var(--pad-page, 24px); z-index: 5; }
+.dots-btn { display: grid; place-items: center; width: var(--h-sm); height: var(--h-sm); border: 0; border-radius: 50%; background: var(--gray); color: var(--text); cursor: pointer; }
+.dots-btn:active { background: var(--gray-hover); }
+@media (hover: hover) and (pointer: fine) { .dots-btn:hover { background: var(--gray-hover); } }
+.dots-pop { position: absolute; top: calc(100% + 6px); right: 0; min-width: 168px; padding: 6px; border-radius: var(--r-ctrl); background: var(--surface); box-shadow: 0 8px 28px rgba(0,0,0,.18), 0 0 0 1px rgba(0,0,0,.06); }
+.dots-pop[hidden] { display: none; }
+.dots-item { display: block; width: 100%; min-height: 44px; padding: 0 12px; border: 0; border-radius: 8px; background: none; color: var(--text); font: inherit; text-align: left; cursor: pointer; }
+.dots-item:active { background: var(--gray); }
+@media (hover: hover) and (pointer: fine) { .dots-item:hover { background: var(--gray); } }
+@media (max-width: 700px) { .dots { right: 16px; } }
