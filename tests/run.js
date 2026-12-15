@@ -688,6 +688,7 @@ test('Englisch: Sätze mit Zahlen, Namen und Serverfehler', async () => {
     eq(tr('3 Teile · 1 fehlt · Öffentlich'), '3 items · 1 missing · Public');
     eq(tr('★ 4,5 · 2 Bewertungen'), '★ 4,5 · 2 reviews');
     eq(tr('★ 4,5\u20022 Bewertungen'), '★ 4,5\u20022 reviews'); // Bewertung ohne Punkt (breites Leerzeichen)
+    eq(tr('★ 4,5 Bewertung'), '★ 4,5 rating'); // Profil: nur der Schnitt
     eq([tr('♡ Merken'), tr('♥ Gemerkt'), tr('Zum Verkauf'), tr('Folgen'), tr('✓ 2 echt')], ['♡ Save', '♥ Saved', 'For sale', 'Follow', '✓ 2 real']);
     eq(tr('1 Teil: Öffentlich'), '1 item: Public');
     eq(tr('3 Teile löschen? 2 Outfits verwenden davon Teile, sie verschwinden dort. Das lässt sich nicht rückgängig machen.'), 'Delete 3 items? 2 outfits use some of them; they will disappear there. This cannot be undone.');

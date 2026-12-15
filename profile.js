@@ -746,7 +746,9 @@ const Profile = (() => {
 
   /* ---------- Bewertungen (nach einem erfolgreichen Kauf) ---------- */
   const stars = (n) => '★'.repeat(n) + '☆'.repeat(5 - n);
-  const ratingText = (r) => '★ ' + Number(r.avg).toLocaleString('de-DE', { minimumFractionDigits: 1, maximumFractionDigits: 1 }) + '\u2002' + r.count + (r.count === 1 ? ' Bewertung' : ' Bewertungen');
+  const avgText = (r) => '★ ' + Number(r.avg).toLocaleString('de-DE', { minimumFractionDigits: 1, maximumFractionDigits: 1 });
+  const ratingText = (r) => avgText(r) + ' Bewertung'; // im Profil nur der Schnitt; wie viele es sind, steht erst in der Liste
+  const ratingFull = (r) => avgText(r) + '\u2002' + r.count + (r.count === 1 ? ' Bewertung' : ' Bewertungen'); // Kopf der Liste mit Anzahl
   async function fetchReviews(name) {
     const sb = Cloud.client();
     if (!sb || !navigator.onLine) return null;
@@ -762,7 +764,7 @@ const Profile = (() => {
     list.replaceChildren();
     if (!r) return message(list, 'Die Bewertungen konnten nicht geladen werden.');
     if (!r.count) return list.append(el('p', 'muted', 'Noch keine Bewertungen.'));
-    $('revSummary').textContent = ratingText(r);
+    $('revSummary').textContent = ratingFull(r);
     for (const x of r.items) list.append(reviewRow(x, d));
   }
   const reviewDate = (x) => new Date(x.at).toLocaleDateString('de-DE');
