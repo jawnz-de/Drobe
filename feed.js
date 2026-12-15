@@ -499,6 +499,7 @@ function fillSelect(sel) {
       if (dx > 10) { g.on = true; g.gh = startPeek(g.c); g.gh.style.transition = 'none'; } else return;
     }
     e.preventDefault();
+    if (!g.armed && dx > innerWidth * 0.33) { g.armed = true; haptic('select'); } else if (g.armed && dx < innerWidth * 0.33) g.armed = false; // leises Einrasten, sobald loslassen zurückgeht
     g.gh.style.transform = 'translateX(' + Math.max(0, dx) + 'px)';
   }, { passive: false });
   const end = (e) => {

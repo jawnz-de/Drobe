@@ -481,3 +481,42 @@ const appBusy = () => !!document.querySelector('dialog[open]') || $('view-builde
   window.addEventListener('focus', () => check(true));
   setInterval(() => { if (document.visibilityState === 'visible') check(false); }, 10 * 60 * 1000);
 })();
+
+/* ---------- Kamera und Fotos in der iPhone-App: native Auswahl statt Browser-Dialog ---------- */
+(() => {
+  const cam = () => (window.Capacitor && window.Capacitor.isNativePlatform && window.Capacitor.isNativePlatform() ? window.Capacitor.Plugins && window.Capacitor.Plugins.Camera : null);
+  const toFile = async (webPath, i) => {
+    const blob = await (await fetch(webPath)).blob();
+    return new File([blob], 'foto-' + Date.now() + '-' + i + '.' + ((blob.type.split('/')[1] || 'jpeg').replace('jpeg', 'jpg')), { type: blob.type || 'image/jpeg' });
+  };
+  // Mehrfachauswahl: Fotos-Auswahl von iOS; ein Foto: Auswahl „Aufnehmen oder aus Fotos“
+  async function pick(multiple, camera) {
+    const c = cam();
+    if (!c) return null;
+    try {
+      if (multiple && !camera) return await Promise.all(((await c.pickImages({ quality: 92 })).photos || []).map((p, i) => toFile(p.webPath, i)));
+      const p = await c.getPhoto({ quality: 92, resultType: 'uri', correctOrientation: true, source: camera ? 'CAMERA' : 'PROMPT', promptLabelHeader: 'Foto', promptLabelPhoto: 'Aus Fotos wählen', promptLabelPicture: 'Foto aufnehmen', promptLabelCancel: 'Abbrechen' });
+      return p && p.webPath ? [await toFile(p.webPath, 0)] : [];
+    } catch (e) { return []; } // abgebrochen oder keine Erlaubnis: nichts tun
+  }
+  window.nativePick = pick;
+  const give = (input, files) => {
+    if (!files || !files.length) return;
+    const dt = new DataTransfer();
+    files.forEach((f) => dt.items.add(f));
+    input.files = dt.files;
+    input.dispatchEvent(new Event('change', { bubbles: true }));
+  };
+  document.addEventListener('click', (e) => {
+    const t = e.target;
+    if (!(t instanceof HTMLInputElement) || t.type !== 'file' || !/image/.test(t.accept) || !cam()) return;
+    e.preventDefault();
+    pick(t.multiple).then((files) => give(t, files));
+  }, true);
+  // Eigener Knopf „Foto aufnehmen“ beim Hinzufügen, nur in der App sichtbar
+  const camBtn = document.getElementById('upCamera');
+  if (camBtn && cam()) {
+    camBtn.hidden = false;
+    camBtn.addEventListener('click', () => pick(true, true).then((files) => give(document.getElementById('fileInput'), files)));
+  }
+})();
