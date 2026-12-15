@@ -186,6 +186,7 @@ const I18N = {
     'Offene Meldungen. „Teil verstecken“ macht den Eintrag privat (der Besitzer kann ihn nicht wieder freigeben), „Konto sperren“ meldet die Person ab und versteckt alles von ihr. Wer gemeldet hat, bekommt beim nächsten Start eine Rückmeldung.':
       'Open reports. “Hide item” makes the entry private (the owner cannot release it again), “Block account” logs the person out and hides everything from them. Whoever reported gets feedback on their next start.',
     // Auszahlungen (Stripe)
+    'Nur bei „Öffentlich“ möglich': 'Only possible when “Public”',
     'Foto aufnehmen': 'Take photo',
     'Hilfe zu den Fotos': 'Help with photos',
     'Es wird empfohlen, mindestens 3 Bilder hochzuladen.': 'We recommend uploading at least 3 photos.',

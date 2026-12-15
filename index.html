@@ -501,7 +501,7 @@ try { var t = localStorage.getItem('jawnz-theme'); if (t === 'light' || t === 'd
     <label class="field">Sichtbarkeit
       <select id="upVis"><option value="public" selected>Öffentlich (im Feed sichtbar)</option><option value="sale" id="upVisSale">Zum Verkauf</option><option value="private">Privat</option></select>
     </label>
-    <div class="row2">
+    <div class="row2" id="upPriceRow" hidden>
       <label class="field">Preis in € (optional)
         <input type="text" id="upPrice" inputmode="decimal" maxlength="9" autocomplete="off" placeholder="z. B. 25">
       </label>
