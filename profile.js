@@ -1207,7 +1207,7 @@ const Profile = (() => {
   }
 
   /* ---------- Mitteilungen ---------- */
-  async function loadInbox(markRead) {
+  async function loadInbox(markRead, quiet) {
     const sb = Cloud.client();
     if (!sb || !Cloud.user() || !navigator.onLine) return;
     let list;
@@ -1227,9 +1227,19 @@ const Profile = (() => {
     if (typeof Push !== 'undefined') Push.setBadge(unread);
     $('menuBtn').classList.toggle('has-unread', unread > 0 && !markRead);
     if (!markRead) return;
+    const sig = JSON.stringify(list);
+    if (quiet && sig === inboxSig) return; // nichts Neues beim stillen Nachladen: Liste nicht neu zeichnen
+    inboxSig = sig;
     inboxData = list;
     renderInbox();
   }
+  let inboxSig = '';
+  // Nachrichten-Reiter offen (und kein Chat): neue Kaufanfragen und Antworten erscheinen nach wenigen Sekunden von selbst
+  setInterval(() => {
+    const v = $('view-messages');
+    if (document.hidden || !Cloud.user() || !v || v.hidden || !v.offsetParent || thread) return;
+    loadInbox(true, true);
+  }, 5000);
   // Kaufen = ich habe angefragt (oder mir bietet jemand etwas zu meinem Wunsch an), Verkaufen = jemand fragt nach meinem Teil (oder ich biete an)
   let inboxData = [], inboxTab = 'buy';
   const sideOf = (m) => (m.kind === 'team' || m.kind === 'direct' ? 'buy' : ((m.kind === 'interest') === m.mine ? 'buy' : 'sell'));
@@ -1336,7 +1346,7 @@ const Profile = (() => {
   }
 
   /* ---------- Unterhaltung ---------- */
-  let thread = null, threadTimer = 0;
+  let thread = null, threadTimer = 0, threadSig = '';
   function leaveThread() {
     clearInterval(threadTimer);
     thread = null;
@@ -1634,6 +1644,10 @@ const Profile = (() => {
       return;
     }
     if (!thread || thread.id !== id) return;
+    const last = msgs[msgs.length - 1];
+    const sig = id + '|' + msgs.length + '|' + (last ? last.at + '|' + (last.text || '') + '|' + (last.image || '') : '');
+    if (!scroll && sig === threadSig) return; // nichts Neues: nicht neu zeichnen (sonst blinken die Fotos)
+    threadSig = sig;
     const box = $('threadMsgs');
     const atEnd = scroll || box.scrollHeight - box.scrollTop - box.clientHeight < 40;
     const paths = msgs.filter((m) => m.image).map((m) => m.image);
@@ -1706,7 +1720,7 @@ const Profile = (() => {
     $('threadMsgs').replaceChildren(tl);
     refreshThread(true);
     clearInterval(threadTimer);
-    threadTimer = setInterval(() => { if (document.hidden || !$('threadPane').offsetParent) return; refreshThread(false); }, 10000);
+    threadTimer = setInterval(() => { if (document.hidden || !$('threadPane').offsetParent) return; refreshThread(false); }, 3000); // Antworten und Käufe des anderen erscheinen nach spätestens ca. 3 Sekunden
   }
 
   // Direktchat wie bei Instagram: einer je Person, ohne Teil. Die Datenbank gibt immer denselben zurück,
