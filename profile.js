@@ -357,7 +357,7 @@ const Profile = (() => {
     const owner = el('button', 'seller');
     owner.type = 'button';
     const on = el('span', 'seller-name');
-    on.append(nameTag(el('b', null, data.username), data.username), el('span', 'muted small', 'Zum Profil'));
+    on.append(el('b', null, data.username), el('span', 'muted small', 'Zum Profil'));
     owner.append(avatarFor(data.username), on);
     owner.onclick = () => { location.hash = '#/u/' + data.username; };
     if (data.username !== 'ich') info.append(owner);
@@ -584,7 +584,7 @@ const Profile = (() => {
     seller.type = 'button';
     const sn = el('span', 'seller-name');
     const rated = el('span', 'muted small seller-rating', 'Zum Profil');
-    sn.append(nameTag(raw(el('b', null, data.username)), data.username), rated);
+    sn.append(raw(el('b', null, data.username)), rated);
     seller.append(avatarFor(data.username), sn);
     seller.onclick = () => { location.hash = '#/u/' + data.username; };
     info.append(seller);
@@ -897,7 +897,7 @@ const Profile = (() => {
       for (const n of data) {
         const b = el('button', 'member');
         b.type = 'button';
-        b.append(avatarFor(n, 'md'), nameTag(raw(el('span', null, n)), n));
+        b.append(avatarFor(n, 'md'), raw(el('span', null, n)));
         b.onclick = () => { location.hash = '#/u/' + n; };
         box.append(b);
       }
@@ -920,7 +920,7 @@ const Profile = (() => {
       for (const n of names) {
         const b = el('button', 'member');
         b.type = 'button';
-        b.append(avatarFor(n, 'md'), nameTag(el('span', null, n), n));
+        b.append(avatarFor(n, 'md'), el('span', null, n));
         b.onclick = () => { location.hash = '#/u/' + n; };
         box.append(b);
       }
@@ -1036,7 +1036,7 @@ const Profile = (() => {
     for (const n of names) {
       const b = el('button', 'member');
       b.type = 'button';
-      b.append(avatarFor(n, 'md'), nameTag(el('span', null, n), n));
+      b.append(avatarFor(n, 'md'), el('span', null, n));
       b.onclick = () => { location.hash = '#/u/' + n; };
       box.append(b);
     }
@@ -1265,7 +1265,7 @@ const Profile = (() => {
       const face = team ? el('span', 'avatar msg-face msg-team', 'J') : avatarFor(m.other, 'msg-face');
       const main = el('span', 'msg-main');
       const top = el('span', 'thread-top');
-      top.append(team ? el('b', 'msg-title', 'JAWNZ') : nameTag(raw(el('b', 'msg-title', m.other)), m.other), el('span', 'muted small msg-date', relDay(m.last_at)));
+      top.append(team ? el('b', 'msg-title', 'JAWNZ') : raw(el('b', 'msg-title', m.other)), el('span', 'muted small msg-date', relDay(m.last_at)));
       main.append(top);
       if (m.last_text) main.append(el('span', 'thread-last', (m.last_mine ? 'Du: ' : '') + m.last_text));
       if (!team && m.kind !== 'direct') main.append(raw(el('span', 'small msg-name', m.record_name || m.record_brand || 'Teil')));
@@ -1676,7 +1676,7 @@ const Profile = (() => {
     $('threadItemBox').classList.toggle('in-head', isTeam);
     $('threadItemWrap').hidden = isTeam || isDirect;
     if (isTeam) headBox.append($('threadItemBox')); else $('threadItemWrap').prepend($('threadItemBox'));
-    $('threadWho').replaceChildren(m.kind === 'team' ? el('span', 'avatar md', 'J') : avatarFor(m.other, 'md'), (m.kind === 'team' ? el('span', null, 'JAWNZ') : nameTag(el('span', null, m.other), m.other)));
+    $('threadWho').replaceChildren(m.kind === 'team' ? el('span', 'avatar md', 'J') : avatarFor(m.other, 'md'), el('span', null, m.kind === 'team' ? 'JAWNZ' : m.other));
     // Das Teil, um das es geht: kleines Bild, Name und Art der Anfrage
     $('threadItem').textContent = isDirect ? '' : m.kind === 'team' ? 'JAWNZ' : (m.record_name || (m.kind === 'interest' ? 'Teil' : 'Wunsch'));
     $('threadAbout').textContent = isDirect ? '' : m.kind === 'team' ? 'Nachricht von JAWNZ' : m.kind === 'interest'
@@ -1789,6 +1789,12 @@ const Profile = (() => {
   function paintAvatar(node, url, name) {
     node.replaceChildren();
     node.classList.toggle('has-img', !!url);
+    if (url && isGif(url)) { // GIF-Profilbild: überall nur das erste Bild
+      node.classList.remove('has-img');
+      node.textContent = ((name || '?')[0] || '?').toUpperCase();
+      still(url).then((u) => { if (u && !node.querySelector('img')) { node.classList.add('has-img'); node.replaceChildren(); const i = el('img'); i.alt = ''; i.src = u; node.append(i); } });
+      return;
+    }
     if (url) { const i = el('img'); i.alt = ''; i.src = url; node.append(i); } else node.textContent = ((name || '?')[0] || '?').toUpperCase();
   }
   // Admins: roter Name. Die Liste kommt einmal vom Server; Namen tragen data-uname und werden nachträglich eingefärbt.
@@ -1825,12 +1831,32 @@ const Profile = (() => {
     }
     return avatarCache.get(name);
   }
+  // GIF-Profilbilder (nur Admins): überall nur das erste Bild als Standbild
+  const isGif = (url) => /^data:image\/gif/.test(url);
+  const stillCache = new Map();
+  function still(url) {
+    if (!stillCache.has(url)) stillCache.set(url, new Promise((ok) => {
+      const i = new Image();
+      i.onload = () => {
+        try {
+          const c = document.createElement('canvas'), s = Math.min(i.naturalWidth, i.naturalHeight);
+          c.width = c.height = 128;
+          c.getContext('2d').drawImage(i, (i.naturalWidth - s) / 2, (i.naturalHeight - s) / 2, s, s, 0, 0, 128, 128);
+          ok(c.toDataURL('image/jpeg', 0.85));
+        } catch (e) { ok(null); }
+      };
+      i.onerror = () => ok(null);
+      i.src = url;
+    }));
+    return stillCache.get(url);
+  }
   function avatarFor(name, cls) {
     const a = el('span', 'avatar' + (cls ? ' ' + cls : ''));
     paintAvatar(a, null, name);
+    const show = (url) => paintAvatar(a, url, name);
     const me = Cloud.user();
-    if (me && me.name === name && ownAvatar) paintAvatar(a, ownAvatar, name);
-    else avatarOf(name).then((url) => { if (url) paintAvatar(a, url, name); });
+    if (me && me.name === name && ownAvatar) show(ownAvatar);
+    else avatarOf(name).then((url) => { if (url) show(url); });
     return a;
   }
   function paintOwnAvatars() {
@@ -2256,7 +2282,7 @@ const Profile = (() => {
     const open = () => { location.hash = kind === 'items' ? itemLink(rec.username, rec.id) : outfitLink(rec.username, rec.id); };
     const owner = el('button', 'feed-owner');
     owner.type = 'button';
-    owner.append(avatarFor(rec.username, 'sm'), nameTag(raw(el('span', null, rec.username)), rec.username));
+    owner.append(avatarFor(rec.username, 'sm'), raw(el('span', null, rec.username)));
     owner.onclick = () => { location.hash = '#/u/' + rec.username; };
     const img = el('button', 'img feed-img');
     img.type = 'button';
