@@ -8,6 +8,7 @@
     "ios": "sh sync-web.sh && npx cap sync ios"
   },
   "dependencies": {
+    "@capacitor/camera": "^8.2.8",
     "@capacitor/cli": "^8.6.0",
     "@capacitor/core": "^8.6.0",
     "@capacitor/ios": "^8.6.0",

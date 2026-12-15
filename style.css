@@ -2243,3 +2243,4 @@ body:not(.guest) .web-lang { display: none; }
   .avatar-btns .btn { flex: 1 1 0; min-width: 0; white-space: nowrap; padding-left: 8px; padding-right: 8px; }
   .avatar-btns .btn[hidden] { display: none; }
 }
+#upCamera[hidden] { display: none; }

@@ -154,6 +154,7 @@ function toast(msg, action) { // action: { label, run } für einen Knopf im Hinw
   }
   t.classList.toggle('error', bad);
   if (bad) haptic('error');
+  else if (!action && /gespeichert|hinzugefügt/i.test(msg)) haptic('success'); // nur beim Speichern, sonst nicht
   t.setAttribute('role', bad ? 'alert' : 'status');
   t.classList.add('show');
   clearTimeout(toast.t);
