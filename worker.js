@@ -65,7 +65,8 @@ async function itemPage(user, id) {
   const it = data && (data.items || []).find((x) => x.id === id);
   if (!it) return null;
   const sale = it.vis === 'sale' ? priceText(Number(it.price)) : '';
-  const desc = [sizeText(it.size), it.cond, sale].filter(Boolean).join(' · ') || 'Auf JAWNZ ansehen';
+  // Beschreibung in WhatsApp: Marke, Preis (nur bei Teilen zum Verkauf), Größe, Zustand
+  const desc = [(it.brand || '').trim(), sale, sizeText(it.size), it.cond].filter(Boolean).join(' · ') || 'Auf JAWNZ ansehen';
   return htmlResponse(html({
     title: cut(itemTitle(it), 70) + ' | JAWNZ',
     desc,
