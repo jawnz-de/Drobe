@@ -2179,6 +2179,46 @@ test('Abgleich: weitere Fotos hochladen, entfernen, auf neuem Gerät holen, mit 
     delete w.__sync;
   }
 }));
+test('Selbstreparatur: fehlt auf dem Server eine Bilddatei, die das Gerät hat, wird sie neu hochgeladen', () => withPhotoApp(async ({ w }) => {
+  const code = await text('cloud.js');
+  w.eval(code.replace('const Cloud = (() => {', 'window.__sync = (() => {').replace('return { boot,', 'return { use: (c, u) => { sb = c; user = u; }, flush, pull, repair: repairMissingFiles, boot,'));
+  const C = w.__sync, store = new Map(), rows = new Map();
+  let listFails = false;
+  const sb = {
+    storage: { from: () => ({
+      upload: async (p, b) => { store.set(p, b); return { error: null }; },
+      download: async (p) => (store.has(p) ? { data: store.get(p), error: null } : { data: null, error: {} }),
+      remove: async (ps) => { ps.forEach((p) => store.delete(p)); return { error: null }; },
+      list: async (prefix, o) => (listFails ? { data: null, error: {} } : { data: o.offset ? [] : [...store.keys()].filter((k) => k.startsWith(prefix + '/')).map((k) => ({ name: k.slice(prefix.length + 1) })), error: null }),
+    }) },
+    rpc: async (n, a) => {
+      if (n === 'sync_push') rows.set(a.p_id, JSON.parse(JSON.stringify(a.p_data)));
+      return { data: n === 'sync_pull' ? [...rows].map(([id, data]) => ({ kind: 'items', id, data })) : null, error: null };
+    },
+  };
+  const blob = (n) => new w.Blob(['x'.repeat(n)], { type: 'image/webp' });
+  const names = () => [...store.keys()].filter((k) => !k.endsWith('-t')).sort();
+  try {
+    C.use(sb, { id: 'u1', name: 'test' });
+    await W('rawPut')('items', { id: 'f1', blob: blob(10), extras: [blob(20)], created: 1, updated: 1 });
+    C.queue('items', 'f1', 'put'); await C.flush();
+    eq(names(), ['u1/items-f1', 'u1/items-f1-p1']);
+    eq(await C.repair(true), 0); // alles da: nichts zu tun
+    store.delete('u1/items-f1'); store.delete('u1/items-f1-t'); store.delete('u1/items-f1-p1'); // Dateien sind auf dem Server weg
+    listFails = true;
+    eq(await C.repair(true), 0); // Liste nicht lesbar: nichts anfassen
+    listFails = false;
+    eq(await C.repair(true), 1);
+    await C.flush();
+    eq(names(), ['u1/items-f1', 'u1/items-f1-p1']);
+    eq(await C.repair(true), 0);
+  } finally {
+    C.use(null, null);
+    await W('rawDel')('items', 'f1');
+    w.localStorage.removeItem('jawnz-pending-u1');
+    delete w.__sync;
+  }
+}));
 test('Teil-Seite: mehrere Fotos zum Wischen mit einem Punkt je Foto', () => {
   const w = frame.contentWindow, d = w.document, host = d.createElement('div'), first = d.createElement('div');
   first.className = 'item-photo'; host.append(first); d.body.append(host);
