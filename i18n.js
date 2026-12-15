@@ -14,7 +14,7 @@ const I18N = {
     'Bearbeiten': 'Edit', 'Schrank': 'Closet', 'Auswählen': 'Select', 'Fertig': 'Done', 'Keine': 'None', 'Privat': 'Private',
     'Löschen': 'Delete', 'Nichts ausgewählt': 'Nothing selected', 'Tippe Teile an': 'Tap items', 'Tippe weitere Teile an': 'Tap more items', 'Hinzufügen': 'Add', 'Fotos': 'Photos', 'Artikeldetails': 'Item details', 'Fotos hochladen': 'Upload photos', 'Speichern': 'Save', 'Abbrechen': 'Cancel',
     'Schließen': 'Close', 'Überspringen': 'Skip', 'Weiter': 'Next', 'Neu': 'New', 'Entfernen': 'Remove', 'Melden': 'Report', 'Foto ändern': 'Change photo',
-    'Profil bearbeiten': 'Edit profile', 'Profil-Link kopieren': 'Copy profile link', 'So sehen andere mein Profil': 'How others see my profile',
+    'Profil bearbeiten': 'Edit profile', 'Profil-Link kopieren': 'Copy profile link',
     'Zum Profil': 'Open profile', 'Ansehen': 'View', 'Merken': 'Save', 'Gemerkt ': 'Saved ',
     // Hinzufügen und Hochladen
     'Hinzufügen ': 'Add ', 'Klamotten hochladen': 'Upload clothes', 'Fotos auswählen': 'Choose photos',
