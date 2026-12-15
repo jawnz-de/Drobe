@@ -6,3 +6,5 @@
   eine 512er-Fassung von ZhengPeng7/BiRefNet_lite, auf einen festen Stand genagelt (CUT_REV in upload.js).
 
 Bei einer neuen Version einen neuen Ordner anlegen (der Service Worker behält die Dateien dauerhaft).
+
+Herkunft, Prüfsummen und Lizenz des Freistell-Modells: `birefnet-lite-512/HERKUNFT.md`.
