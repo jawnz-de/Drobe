@@ -279,11 +279,27 @@ function setFeedSale(on) {
   $('feedFilterBtn').classList.toggle('active', on); // rot: es ist etwas ausgeblendet
   $('feedFilterTxt').textContent = on ? 'Nur Kaufen' : 'Filter';
   document.querySelectorAll('#feedFilterDialog .ff-opt').forEach((x) => x.setAttribute('aria-pressed', (x.dataset.sale === '1') === on ? 'true' : 'false'));
+  document.querySelectorAll('#feedFilterFly .chip').forEach((x) => x.classList.toggle('active', (x.dataset.sale === '1') === on));
   loadFeed(true);
 }
-$('feedFilterBtn').onclick = () => $('feedFilterDialog').showModal();
+// Computer: die Auswahl klappt links neben dem Filter-Knopf auf (wie die Unterkategorien im Schrank); Handy: Fenster von unten
+const wideFeed = () => window.matchMedia('(min-width: 701px)').matches;
+function toggleFeedFly(open) {
+  const fly = $('feedFilterFly'), btn = $('feedFilterBtn');
+  const want = open === undefined ? fly.hidden || fly.classList.contains('leave') : open;
+  btn.setAttribute('aria-expanded', want ? 'true' : 'false');
+  clearTimeout(fly._t);
+  if (want) { fly.hidden = false; fly.classList.remove('leave'); fly.classList.add('enter'); return; }
+  if (fly.hidden) return;
+  fly.classList.remove('enter'); fly.classList.add('leave');
+  fly._t = setTimeout(() => { fly.hidden = true; fly.classList.remove('leave'); }, 260);
+}
+$('feedFilterBtn').onclick = () => { if (wideFeed()) toggleFeedFly(); else $('feedFilterDialog').showModal(); };
 $('ffClose').onclick = () => $('feedFilterDialog').close();
 document.querySelectorAll('#feedFilterDialog .ff-opt').forEach((c) => { c.onclick = () => { $('feedFilterDialog').close(); setFeedSale(c.dataset.sale === '1'); }; });
+document.querySelectorAll('#feedFilterFly .chip').forEach((c) => { c.onclick = () => { setFeedSale(c.dataset.sale === '1'); toggleFeedFly(false); }; });
+document.addEventListener('pointerdown', (e) => { if (!$('feedFilterFly').hidden && !e.target.closest('.feed-filter-wrap')) toggleFeedFly(false); });
+document.addEventListener('keydown', (e) => { if (e.key === 'Escape' && !$('feedFilterFly').hidden) { toggleFeedFly(false); $('feedFilterBtn').focus(); } });
 document.querySelectorAll('#feedSwitch .chip').forEach((c) => {
   c.onclick = () => {
     if (isGuest() && c.dataset.kind === 'saved') { loginGate('„Gemerkt“'); return; }
