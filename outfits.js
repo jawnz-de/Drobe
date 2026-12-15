@@ -258,10 +258,12 @@ function stageShift(b, s) {
   return { dx: fit(b.left, b.right, s.left, s.right), dy: fit(b.top, b.bottom, s.top, s.bottom) };
 }
 function keepInStage(el, l) {
-  const s = $('stage').getBoundingClientRect();
-  if (!s.width || !s.height) return;
-  const { dx, dy } = stageShift(el.getBoundingClientRect(), s);
-  if (dx || dy) { l.x += dx / s.width; l.y += dy / s.height; placeLayer(el, l); }
+  const st = $('stage'), r = st.getBoundingClientRect();
+  if (!st.clientWidth || !st.clientHeight) return;
+  // Prozentwerte der Teile beziehen sich auf die Fläche innerhalb des Rahmens
+  const left = r.left + st.clientLeft, top = r.top + st.clientTop;
+  const { dx, dy } = stageShift(el.getBoundingClientRect(), { left, right: left + st.clientWidth, top, bottom: top + st.clientHeight });
+  if (dx || dy) { l.x += dx / st.clientWidth; l.y += dy / st.clientHeight; placeLayer(el, l); }
 }
 
 function attachDrag(el, l) {
