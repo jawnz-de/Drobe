@@ -1796,6 +1796,10 @@ const Profile = (() => {
       still(url).then((u) => { if (u && !node.querySelector('img')) { node.classList.add('has-img'); node.replaceChildren(); const i = el('img'); i.alt = ''; i.src = u; node.append(i); } });
       return;
     }
+    if (url && animate && isGif(url)) { // eigener Player: iOS hält GIFs im Energiesparmodus an, so bewegt sich das Bild immer
+      const c = playGif(url);
+      if (c) { node.append(c); return; }
+    }
     if (url) { const i = el('img'); i.alt = ''; i.src = url; node.append(i); } else node.textContent = ((name || '?')[0] || '?').toUpperCase();
   }
   // Admins: roter Name. Die Liste kommt einmal vom Server; Namen tragen data-uname und werden nachträglich eingefärbt.
@@ -1834,6 +1838,89 @@ const Profile = (() => {
   }
   // GIF-Profilbilder (nur Admins): bewegen sich nur auf der Profilseite, überall sonst Standbild mit dem ersten Bild
   const isGif = (url) => /^data:image\/gif/.test(url);
+  // GIF selbst abspielen: Einzelbilder lesen (LZW) und auf ein Canvas zeichnen. Klappt etwas nicht, bleibt das normale Bild (null).
+  function decodeGif(b) {
+    if (b[0] !== 71 || b[1] !== 73 || b[2] !== 70) return null;
+    const W = b[6] | (b[7] << 8), H = b[8] | (b[9] << 8);
+    if (!W || !H || W * H > 1 << 20) return null;
+    let p = 13, gct = null;
+    if (b[10] & 0x80) { const n = 3 << ((b[10] & 7) + 1); gct = b.subarray(p, p + n); p += n; }
+    const buf = new Uint8ClampedArray(W * H * 4), frames = [];
+    let gce = { delay: 10, tr: -1, disp: 0 }, prev = null;
+    const subs = () => { const parts = []; let n; while ((n = b[p++]) > 0) { parts.push(b.subarray(p, p + n)); p += n; } const out = new Uint8Array(parts.reduce((s, x) => s + x.length, 0)); let o = 0; for (const x of parts) { out.set(x, o); o += x.length; } return out; };
+    const lzw = (min, data, total) => {
+      const out = new Uint8Array(total), prefix = new Uint16Array(4096), suffix = new Uint8Array(4096), stack = new Uint8Array(4097);
+      const clear = 1 << min, eoi = clear + 1;
+      for (let i = 0; i < clear; i++) suffix[i] = i;
+      let size = min + 1, mask = (1 << size) - 1, next = eoi + 1, old = -1, first = 0, bits = 0, nb = 0, ip = 0, op = 0;
+      while (op < total) {
+        while (nb < size && ip < data.length) { bits |= data[ip++] << nb; nb += 8; }
+        if (nb < size) break;
+        let code = bits & mask; bits >>= size; nb -= size;
+        if (code === clear) { size = min + 1; mask = (1 << size) - 1; next = eoi + 1; old = -1; continue; }
+        if (code === eoi) break;
+        if (old === -1) { out[op++] = suffix[code]; old = code; first = code; continue; }
+        const inc = code; let sp = 0;
+        if (code >= next) { stack[sp++] = first; code = old; }
+        while (code >= clear) { stack[sp++] = suffix[code]; code = prefix[code]; }
+        first = suffix[code]; stack[sp++] = first;
+        if (next < 4096) { prefix[next] = old; suffix[next] = first; next++; if ((next & mask) === 0 && next < 4096) { size++; mask = (1 << size) - 1; } }
+        old = inc;
+        while (sp > 0 && op < total) out[op++] = stack[--sp];
+      }
+      return out;
+    };
+    while (p < b.length) {
+      const t = b[p++];
+      if (t === 0x3b) break;
+      if (t === 0x21) {
+        const label = b[p++];
+        if (label === 0xf9) { const f = b[p + 1]; gce = { disp: (f >> 2) & 7, tr: f & 1 ? b[p + 4] : -1, delay: (b[p + 2] | (b[p + 3] << 8)) * 10 }; }
+        subs();
+      } else if (t === 0x2c) {
+        const x = b[p] | (b[p + 1] << 8), y = b[p + 2] | (b[p + 3] << 8), w = b[p + 4] | (b[p + 5] << 8), h = b[p + 6] | (b[p + 7] << 8), f = b[p + 8];
+        p += 9;
+        let ct = gct;
+        if (f & 0x80) { const n = 3 << ((f & 7) + 1); ct = b.subarray(p, p + n); p += n; }
+        const min = b[p++], idx = lzw(min, subs(), w * h);
+        if (!ct) return null;
+        if (prev && prev.disp === 2) { for (let r = 0; r < prev.h; r++) buf.fill(0, ((prev.y + r) * W + prev.x) * 4, ((prev.y + r) * W + prev.x + prev.w) * 4); }
+        else if (prev && prev.disp === 3 && prev.snap) buf.set(prev.snap);
+        const snap = gce.disp === 3 ? buf.slice() : null;
+        const rows = new Array(h);
+        if (f & 0x40) { let k = 0; for (const [s, st] of [[0, 8], [4, 8], [2, 4], [1, 2]]) for (let r = s; r < h; r += st) rows[r] = k++; } else for (let r = 0; r < h; r++) rows[r] = r;
+        for (let r = 0; r < h; r++) for (let c = 0; c < w; c++) {
+          const v = idx[rows[r] * w + c];
+          if (v === gce.tr || x + c >= W || y + r >= H) continue;
+          const o = ((y + r) * W + x + c) * 4;
+          buf[o] = ct[v * 3]; buf[o + 1] = ct[v * 3 + 1]; buf[o + 2] = ct[v * 3 + 2]; buf[o + 3] = 255;
+        }
+        frames.push({ data: new ImageData(buf.slice(), W, H), delay: Math.max(gce.delay, 20) });
+        prev = { disp: gce.disp, x, y, w, h, snap };
+        gce = { delay: 10, tr: -1, disp: 0 };
+        if (frames.length > 300) return null;
+      } else return null;
+    }
+    return frames.length > 1 ? { W, H, frames } : null;
+  }
+  function playGif(url) {
+    try {
+      const g = decodeGif(Uint8Array.from(atob(url.slice(url.indexOf(',') + 1)), (ch) => ch.charCodeAt(0)));
+      if (!g) return null;
+      const cv = document.createElement('canvas');
+      cv.width = g.W; cv.height = g.H;
+      const ctx = cv.getContext('2d');
+      let n = 0;
+      const tick = () => {
+        if (!cv.isConnected && n > 0) return; // das Bild wurde ersetzt oder entfernt: aufhören
+        const f = g.frames[n++ % g.frames.length];
+        ctx.putImageData(f.data, 0, 0);
+        setTimeout(tick, f.delay);
+      };
+      tick();
+      return cv;
+    } catch (e) { return null; }
+  }
   const stillCache = new Map();
   function still(url) {
     if (!stillCache.has(url)) stillCache.set(url, new Promise((ok) => {
