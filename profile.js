@@ -23,14 +23,17 @@ const Profile = (() => {
     const close = () => { pop.hidden = true; btn.setAttribute('aria-expanded', 'false'); document.removeEventListener('pointerdown', away, true); document.removeEventListener('keydown', esc, true); };
     const away = (e) => { if (!wrap.contains(e.target)) close(); };
     const esc = (e) => { if (e.key === 'Escape') { close(); btn.focus(); } };
+    const labels = [];
     for (const [label, fn] of entries) {
       const b = document.createElement('button');
-      b.type = 'button'; b.className = 'dots-item'; b.setAttribute('role', 'menuitem'); b.textContent = label;
+      b.type = 'button'; b.className = 'dots-item'; b.setAttribute('role', 'menuitem'); b.textContent = typeof label === 'function' ? label() : label;
+      if (typeof label === 'function') labels.push([b, label]);
       b.onclick = () => { close(); fn(); };
       pop.append(b);
     }
     btn.onclick = () => {
       if (!pop.hidden) return close();
+      for (const [b, f] of labels) b.textContent = f(); // z. B. „Sperren“ / „Entsperren“ je nach Stand
       pop.hidden = false; btn.setAttribute('aria-expanded', 'true');
       document.addEventListener('pointerdown', away, true); document.addEventListener('keydown', esc, true);
     };
@@ -181,10 +184,21 @@ const Profile = (() => {
     fetchReviews(data.username).then((r) => { if (r && r.count) rvBtn.textContent = ratingText(r); });
     head.append(av, info);
     box.append(head);
-    moreMenu(box, [['Teilen', () => shareLink(profileLink(data.username))], ...(own ? [] : [['Melden', me ? () => askReport(data.username, null) : () => Cloud.showAuth(false)]])]);
+    const toggleBlock = async () => {
+      const on = !blocked.has(data.username);
+      if (on && !(await askConfirm(data.username + ' sperren? Die Person kann dir dann nichts mehr schicken.', 'Sperren'))) return;
+      try {
+        const { error } = await Cloud.client().rpc('set_block', { p_username: data.username, p_block: on });
+        if (error) throw error;
+        on ? blocked.add(data.username) : blocked.delete(data.username);
+        toast(on ? 'Gesperrt' : 'Entsperrt');
+      } catch (e) { console.error(e); toast('Das hat nicht geklappt.'); }
+    };
+    moreMenu(box, [['Teilen', () => shareLink(profileLink(data.username))],
+      ...(own ? [] : [['Melden', me ? () => askReport(data.username, null) : () => Cloud.showAuth(false)]]),
+      ...(me && !own ? [[() => (blocked.has(data.username) ? 'Entsperren' : 'Sperren'), toggleBlock]] : [])]);
     if (!own) avatarOf(data.username).then((url) => { if (url) paintAvatar(av, url, data.username, true); });
     if (me && !own) {
-      const bar = el('div', 'pub-tools');
       const refreshPeople = () => {
         fetchPeople(data.username).then((pp) => {
           if (!pp) return;
@@ -199,23 +213,6 @@ const Profile = (() => {
       messageBtn.type = 'button';
       messageBtn.onclick = () => openUserChat(data.username);
       head.append(fb, messageBtn);
-      const bb = el('button', 'btn', blocked.has(data.username) ? 'Entsperren' : 'Sperren');
-      bb.type = 'button';
-      bb.onclick = async () => {
-        const on = !blocked.has(data.username);
-        if (on && !(await askConfirm(data.username + ' sperren? Die Person kann dir dann nichts mehr schicken.', 'Sperren'))) return;
-        bb.disabled = true;
-        try {
-          const { error } = await Cloud.client().rpc('set_block', { p_username: data.username, p_block: on });
-          if (error) throw error;
-          on ? blocked.add(data.username) : blocked.delete(data.username);
-          bb.textContent = on ? 'Entsperren' : 'Sperren';
-          toast(on ? 'Gesperrt' : 'Entsperrt');
-        } catch (e) { console.error(e); toast('Das hat nicht geklappt.'); }
-        bb.disabled = false;
-      };
-      bar.append(bb);
-      box.append(bar);
     }
 
     // Gleicher Aufbau wie das eigene Profil: Reiter Schrank und Outfits; im Schrank Kategorie-Chips
@@ -397,7 +394,9 @@ const Profile = (() => {
     }
     page.append(photo, info);
     box.append(page);
+    // Teilen wie bei Teilen (Drei Punkte oben rechts); beim eigenen Outfit nur mit Konto, und der Link gilt nur für „Öffentlich“
     if (!data.local) moreMenu(box, [['Teilen', () => shareLink(shareUrl('o', data.username, data.id))]]);
+    else if (Cloud.user()) moreMenu(box, [['Teilen', () => (visOf(data.local) === 'public' ? shareLink(shareUrl('o', data.username, data.id)) : toast('Nur öffentliche Outfits lassen sich teilen. Stelle es zuerst auf „Öffentlich“.'))]]);
 
   }
 
@@ -1207,7 +1206,7 @@ const Profile = (() => {
   }
 
   /* ---------- Mitteilungen ---------- */
-  async function loadInbox(markRead) {
+  async function loadInbox(markRead, quiet) {
     const sb = Cloud.client();
     if (!sb || !Cloud.user() || !navigator.onLine) return;
     let list;
@@ -1227,9 +1226,19 @@ const Profile = (() => {
     if (typeof Push !== 'undefined') Push.setBadge(unread);
     $('menuBtn').classList.toggle('has-unread', unread > 0 && !markRead);
     if (!markRead) return;
+    const sig = JSON.stringify(list);
+    if (quiet && sig === inboxSig) return; // nichts Neues beim stillen Nachladen: Liste nicht neu zeichnen
+    inboxSig = sig;
     inboxData = list;
     renderInbox();
   }
+  let inboxSig = '';
+  // Nachrichten-Reiter offen (und kein Chat): neue Kaufanfragen und Antworten erscheinen nach wenigen Sekunden von selbst
+  setInterval(() => {
+    const v = $('view-messages');
+    if (document.hidden || !Cloud.user() || !v || v.hidden || !v.offsetParent || thread) return;
+    loadInbox(true, true);
+  }, 5000);
   // Kaufen = ich habe angefragt (oder mir bietet jemand etwas zu meinem Wunsch an), Verkaufen = jemand fragt nach meinem Teil (oder ich biete an)
   let inboxData = [], inboxTab = 'buy';
   const sideOf = (m) => (m.kind === 'team' || m.kind === 'direct' ? 'buy' : ((m.kind === 'interest') === m.mine ? 'buy' : 'sell'));
@@ -1336,7 +1345,7 @@ const Profile = (() => {
   }
 
   /* ---------- Unterhaltung ---------- */
-  let thread = null, threadTimer = 0;
+  let thread = null, threadTimer = 0, threadSig = '';
   function leaveThread() {
     clearInterval(threadTimer);
     thread = null;
@@ -1634,6 +1643,10 @@ const Profile = (() => {
       return;
     }
     if (!thread || thread.id !== id) return;
+    const last = msgs[msgs.length - 1];
+    const sig = id + '|' + msgs.length + '|' + (last ? last.at + '|' + (last.text || '') + '|' + (last.image || '') : '');
+    if (!scroll && sig === threadSig) return; // nichts Neues: nicht neu zeichnen (sonst blinken die Fotos)
+    threadSig = sig;
     const box = $('threadMsgs');
     const atEnd = scroll || box.scrollHeight - box.scrollTop - box.clientHeight < 40;
     const paths = msgs.filter((m) => m.image).map((m) => m.image);
@@ -1706,7 +1719,7 @@ const Profile = (() => {
     $('threadMsgs').replaceChildren(tl);
     refreshThread(true);
     clearInterval(threadTimer);
-    threadTimer = setInterval(() => { if (document.hidden || !$('threadPane').offsetParent) return; refreshThread(false); }, 10000);
+    threadTimer = setInterval(() => { if (document.hidden || !$('threadPane').offsetParent) return; refreshThread(false); }, 3000); // Antworten und Käufe des anderen erscheinen nach spätestens ca. 3 Sekunden
   }
 
   // Direktchat wie bei Instagram: einer je Person, ohne Teil. Die Datenbank gibt immer denselben zurück,
