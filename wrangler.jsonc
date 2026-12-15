@@ -1,0 +1,8 @@
+{
+  // Cloudflare (Workers mit statischen Dateien): liefert den Ordner dist/ aus, den build-web.sh baut
+  "name": "drobe",
+  "compatibility_date": "2026-12-01",
+  "assets": {
+    "directory": "./dist"
+  }
+}
