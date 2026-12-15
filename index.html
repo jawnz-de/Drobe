@@ -707,11 +707,10 @@ try { var t = localStorage.getItem('jawnz-theme'); if (t === 'light' || t === 'd
     <label class="field" id="intAmtWrap" hidden><span id="intAmtLbl">Dein Angebot (€)</span>
       <input type="text" id="intAmt" inputmode="decimal" autocomplete="off">
     </label>
-    <p class="muted small" id="intAmtHint" hidden></p>
     <label class="field"><span id="intMsgLbl">Nachricht (optional)</span>
       <input type="text" id="intMsg" maxlength="200">
     </label>
-    <p class="muted small"><span>Dein Benutzername und die Nachricht gehen an die Person.</span> <span id="intNoPay">Bezahlt wird nicht über JAWNZ.</span></p>
+    <p class="muted small"><span>Dein Benutzername und die Nachricht gehen an die Person.</span> <span id="intNoPay" hidden>Bezahlt wird nicht über JAWNZ.</span></p>
     <p class="pay-hint" id="intPayHint" hidden><b>Zahlung direkt zwischen euch.</b> JAWNZ ist nur Vermittler, es läuft kein Geld über JAWNZ. Ohne Käuferschutz gibt es bei Betrug kein Geld zurück. Empfohlen: PayPal „Waren und Dienstleistungen“.</p>
     <p class="pay-hint" id="intPayApp" hidden><b>Sicher in der App bezahlen.</b> Wird deine Anfrage angenommen, bezahlst du hier in JAWNZ, auf Wunsch mit Käuferschutz.</p>
     <p class="auth-error" id="intError" role="alert"></p>
