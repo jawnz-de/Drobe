@@ -1115,13 +1115,14 @@ const Profile = (() => {
     const buy = rec.vis === 'sale';
     $('intTitle').textContent = buy ? 'Kaufanfrage' : 'Nachricht schicken';
     $('intMsgLbl').textContent = buy ? 'Nachricht (optional)' : 'Nachricht';
-    $('intPayHint').hidden = $('intNoPay').hidden = !buy;
+    $('intPayHint').hidden = !buy;
+    $('intNoPay').hidden = true; // „Bezahlt wird nicht über JAWNZ“ steht schon im Zahlungshinweis darunter
     $('intPayApp').hidden = true;
     if (buy) {
       const ctx = intCtx;
       kannInApp(to, false, () => {
         if (intCtx !== ctx) return;
-        $('intPayHint').hidden = $('intNoPay').hidden = true;
+        $('intPayHint').hidden = true;
         $('intPayApp').hidden = false;
       });
     }
@@ -1130,11 +1131,8 @@ const Profile = (() => {
     $('intError').textContent = '';
     $('intMsg').placeholder = buy ? 'z. B. Ist es noch da?' : 'z. B. Wie fällt die Größe aus?';
     const priced = buy && rec.price != null;
-    $('intAmtWrap').hidden = $('intAmtHint').hidden = !priced;
-    if (priced) {
-      $('intAmt').value = String(rec.price).replace('.', ',');
-      $('intAmtHint').textContent = 'Preis ' + money(rec.price) + '. Du kannst höchstens 25 % darunter bieten, mindestens ' + money(Math.ceil(rec.price * 75) / 100) + '.';
-    }
+    $('intAmtWrap').hidden = !priced;
+    if (priced) $('intAmt').value = String(rec.price).replace('.', ',');
     $('interestDialog').showModal();
   }
   async function sendInterest() {
