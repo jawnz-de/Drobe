@@ -746,7 +746,7 @@ const Profile = (() => {
 
   /* ---------- Bewertungen (nach einem erfolgreichen Kauf) ---------- */
   const stars = (n) => '★'.repeat(n) + '☆'.repeat(5 - n);
-  const ratingText = (r) => '★ ' + Number(r.avg).toLocaleString('de-DE', { minimumFractionDigits: 1, maximumFractionDigits: 1 }) + ' · ' + r.count + (r.count === 1 ? ' Bewertung' : ' Bewertungen');
+  const ratingText = (r) => '★ ' + Number(r.avg).toLocaleString('de-DE', { minimumFractionDigits: 1, maximumFractionDigits: 1 }) + '\u2002' + r.count + (r.count === 1 ? ' Bewertung' : ' Bewertungen');
   async function fetchReviews(name) {
     const sb = Cloud.client();
     if (!sb || !navigator.onLine) return null;
