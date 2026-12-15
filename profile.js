@@ -1134,10 +1134,30 @@ const Profile = (() => {
     $('intAmtWrap').hidden = !priced;
     if (priced) $('intAmt').value = String(rec.price).replace('.', ',');
     $('interestDialog').showModal();
+    intRefresh();
+  }
+  // Angebotsfeld: zu niedriger (oder zu hoher) Betrag wird sofort rot. „Senden“ ist grau, solange man noch tippt oder der Betrag nicht passt,
+  // und wird rot, sobald das Feld verlassen ist (Handy: Tastatur weg, Computer: Klick ins nächste Feld) und der Betrag stimmt.
+  function intAmountState() {
+    const c = intCtx, f = $('intAmt');
+    if (!c || $('intAmtWrap').hidden) return { show: false, ok: true };
+    const raw = f.value.trim(), amount = Number(raw.replace(',', '.')), price = Number(c.rec.price), min = Math.ceil(price * 75) / 100;
+    const have = raw !== '' && isFinite(amount);
+    return { show: true, ok: have && amount >= min && amount <= price, bad: have && (amount < min || amount > price) };
+  }
+  function intRefresh() {
+    const s = intAmountState();
+    $('intAmt').classList.toggle('bad', !!s.bad);
+    $('intSend').classList.toggle('off', s.show && (!s.ok || document.activeElement === $('intAmt')));
   }
   async function sendInterest() {
     const c = intCtx, sb = Cloud.client();
     if (!c || !sb) return;
+    if ($('intSend').classList.contains('off')) { // noch grau: Feld verlassen oder Betrag anpassen
+      const s = intAmountState();
+      if (s.show && document.activeElement === $('intAmt') && s.ok) $('intAmt').blur();
+      return;
+    }
     const buy = c.rec.vis === 'sale', text = $('intMsg').value.trim();
     if (!buy && !text) { $('intError').textContent = 'Bitte schreib etwas.'; return; }
     let amount = null;
@@ -1992,6 +2012,7 @@ const Profile = (() => {
     $('repCancel').onclick = () => $('reportDialog').close();
     $('repSend').onclick = sendReport;
     $('intSend').onclick = sendInterest;
+    for (const ev of ['input', 'focus', 'blur']) $('intAmt').addEventListener(ev, intRefresh);
     $('profCopy').onclick = async () => {
       const text = $('profLink').value;
       try { await navigator.clipboard.writeText(text); toast('Link kopiert'); }
