@@ -412,7 +412,7 @@ function turn(step, fine) {
 
 // Zoom und Verschieben direkt im Foto: Handy mit zwei Fingern (zoomen und schieben), PC mit Mausrad (zoomen) und gedrückter Maus (schieben).
 // Ist Einzeichnen oder Radierer an, malt ein Finger bzw. die linke Maustaste; dann schiebt man mit zwei Fingern, mittlerer/rechter Maustaste oder Leertaste + Ziehen.
-let zoomNow = 1;
+let zoomNow = 1, panMode = false;
 function setZoom(z, cx, cy) {
   z = Math.max(1, Math.min(8, z));
   const wrap = el().preview.parentElement; // .up-zoom
@@ -437,7 +437,7 @@ addEventListener('keyup', (e) => { if (e.code === 'Space') spaceDown = false; })
 [ctxUp, ctxIt].forEach((c) => {
   const box = c.el.preview.parentElement.parentElement; // .up-preview
   const pts = new Map();
-  let last = null, pan = null, gesturing = false;
+  let last = null, pan = null, gesturing = false, d0 = 0, zoomOn = false;
   const mid = () => { const p = [...pts.values()]; return { x: p.reduce((t, q) => t + q.x, 0) / p.length, y: p.reduce((t, q) => t + q.y, 0) / p.length, d: p.length > 1 ? Math.hypot(p[0].x - p[1].x, p[0].y - p[1].y) : 0 }; };
   const mine = () => activeCtx === c;
   box.addEventListener('wheel', (e) => { if (!mine() || (cur() || {}).busy) return; e.preventDefault(); // beim Freistellen scrollt das Rad nur die Seite
@@ -447,13 +447,14 @@ addEventListener('keyup', (e) => { if (e.code === 'Space') spaceDown = false; })
     if (!mine()) return;
     pts.set(e.pointerId, { x: e.clientX, y: e.clientY });
     const tool = !!drawCanvas;
-    const mousePan = e.pointerType === 'mouse' && (e.button !== 0 || spaceDown || !tool);
+    const mousePan = e.pointerType === 'mouse' && (e.button !== 0 || spaceDown || !tool || panMode);
     if (pts.size > 1 && e.pointerType !== 'mouse') {
       gesturing = true; // zweiter Finger: nicht zeichnen, sondern zoomen und schieben
       if (drawCanvas) drawCanvas.dispatchEvent(new PointerEvent('pointercancel', { pointerId: [...pts.keys()][0] }));
-      last = mid(); e.stopPropagation(); e.preventDefault(); return;
+      last = mid(); d0 = last.d; zoomOn = false; // erst schieben; gezoomt wird, wenn sich der Abstand der Finger deutlich ändert
+      e.stopPropagation(); e.preventDefault(); return;
     }
-    if (mousePan || (!tool && e.pointerType !== 'mouse')) { // ohne Werkzeug schiebt auch ein Finger
+    if (mousePan || ((!tool || panMode) && e.pointerType !== 'mouse')) { // ohne Werkzeug oder mit „Schieben“ schiebt auch ein Finger
       pan = { id: e.pointerId, x: e.clientX, y: e.clientY, sl: box.scrollLeft, st: box.scrollTop };
       box.setPointerCapture(e.pointerId);
       box.classList.add('grabbing');
@@ -466,7 +467,8 @@ addEventListener('keyup', (e) => { if (e.code === 'Space') spaceDown = false; })
     if (gesturing && pts.size > 1) {
       const m = mid();
       box.scrollLeft -= m.x - last.x; box.scrollTop -= m.y - last.y;
-      if (last.d && m.d) setZoom(zoomNow * m.d / last.d, m.x, m.y);
+      if (!zoomOn && d0 && Math.abs(m.d - d0) / d0 > 0.08) zoomOn = true;
+      if (zoomOn && last.d && m.d) setZoom(zoomNow * m.d / last.d, m.x, m.y);
       last = m; e.stopPropagation(); e.preventDefault(); return;
     }
     if (gesturing) { e.stopPropagation(); return; }
@@ -488,6 +490,7 @@ addEventListener('keyup', (e) => { if (e.code === 'Space') spaceDown = false; })
 /* Bereich einzeichnen: grob um das Teil malen, alles außerhalb wird transparent und abgeschnitten */
 let drawCanvas = null;
 function stopDraw() {
+  if (panMode) { panMode = false; syncModeChips(); }
   if (drawCanvas) { drawCanvas.remove(); drawCanvas = null; }
   el().draw.classList.remove('on');
   el().draw.textContent = 'Bereich einzeichnen';
@@ -751,10 +754,13 @@ bindTool('fix', async () => {
 });
 // Radierer: „Löschen“ macht Stellen transparent, „Zurückholen“ malt Gelöschtes aus dem Zustand vor dem Radieren wieder ein
 let eraseMode = 'erase';
+// „Schieben“: ein Finger (oder die Maus) verschiebt das gezoomte Foto, ohne zu radieren; zurück zu Löschen/Zurückholen malt wieder
+function syncModeChips() { document.querySelectorAll('.up-mode .chip').forEach((c) => c.classList.toggle('active', c.dataset.mode === (panMode ? 'move' : eraseMode))); }
 document.querySelectorAll('.up-mode .chip').forEach((chip) => {
   chip.addEventListener('click', () => {
-    eraseMode = chip.dataset.mode;
-    document.querySelectorAll('.up-mode .chip').forEach((c) => c.classList.toggle('active', c.dataset.mode === eraseMode));
+    if (chip.dataset.mode === 'move') panMode = true;
+    else { panMode = false; eraseMode = chip.dataset.mode; }
+    syncModeChips();
   });
 });
 bindTool('erase', async () => {
@@ -774,7 +780,7 @@ bindTool('erase', async () => {
   el().erase.classList.add('on');
   el().erase.textContent = 'Fertig';
   el().brushRow.hidden = false;
-  el().hint.textContent = 'Male über Stellen, die weg sollen. Mit „Zurückholen“ malst du Gelöschtes wieder ein, „Ausbessern“ nimmt dort den Hintergrund wieder weg. „Zurück“ macht den letzten Schritt rückgängig. Zoomen: zwei Finger oder Mausrad.';
+  el().hint.textContent = 'Male über Stellen, die weg sollen. Mit „Zurückholen“ malst du Gelöschtes wieder ein, „Ausbessern“ nimmt dort den Hintergrund wieder weg. „Zurück“ macht den letzten Schritt rückgängig. Zoomen: zwei Finger oder Mausrad, „Schieben“ verschiebt das Foto mit einem Finger.';
   el().hint.hidden = false;
   el().preview.closest('dialog').classList.add('tooling'); // Foto bleibt oben stehen, während man die Werkzeuge darunter benutzt
   const ctx = cv.getContext('2d');
