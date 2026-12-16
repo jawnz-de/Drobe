@@ -56,11 +56,14 @@ function growIn(node, fromTop, key) {
   const reduce = () => matchMedia('(prefers-reduced-motion: reduce)').matches;
   const canBack = () => !view.hidden && !!view.querySelector('.pub-back') && !document.querySelector('dialog[open]');
   window.addEventListener('hashchange', () => { if (ours) ours = false; else fwd = []; });
+  // am Handy wischt der zweite Teil weiter unten zurück; er meldet das hier, damit „wieder vor“ auch dort geht
+  document.addEventListener('wisch-zurueck', () => { fwd.push(location.hash); ours = true; setTimeout(() => { ours = false; }, 800); });
   document.addEventListener('touchstart', (e) => {
+    if (g && g.mode === 'back') reset();
     g = null;
     if (e.touches.length !== 1) return;
     const t = e.touches[0], w = window.innerWidth;
-    if (t.clientX <= EDGE && canBack()) g = { mode: 'back', x0: t.clientX, y0: t.clientY, dx: 0, locked: false, t0: Date.now() };
+    if (t.clientX <= EDGE && canBack() && !matchMedia('(max-width: 700px)').matches) g = { mode: 'back', x0: t.clientX, y0: t.clientY, dx: 0, locked: false, t0: Date.now() };
     else if (t.clientX >= w - EDGE && fwd.length && !document.querySelector('dialog[open]')) g = { mode: 'fwd', x0: t.clientX, y0: t.clientY, dx: 0, locked: false, t0: Date.now() };
   }, { passive: true });
   document.addEventListener('touchmove', (e) => {
@@ -456,6 +459,7 @@ function fillSelect(sel) {
   }
   const OUT = 'transform .24s var(--ease-out), opacity .24s ease';
   // Die Seite wird als Abbild darübergelegt und bewegt; darunter wird die vorherige Seite sichtbar
+  const peeks = new Set();
   function startPeek(c) {
     if (c.ghost) return c.ghost;
     const rc = c.page.getBoundingClientRect(), cs = getComputedStyle(c.page);
@@ -471,17 +475,20 @@ function fillSelect(sel) {
     document.body.classList.add('peek');
     if (c.page.classList.contains('view') && c.page.id !== 'view-search') { const u = document.getElementById('view-' + (state.lastMe || 'closet')); if (u && u !== c.page) { u.classList.add('peek-under'); c.under = u; c.page.style.display = 'none'; } }
     c.ghost = gh;
+    peeks.add(c);
     return gh;
   }
   function endPeek(c) {
     if (!c.ghost) return;
     c.ghost.remove(); c.ghost = null;
+    peeks.delete(c);
     c.page.style.visibility = '';
     if (c.under) { c.under.classList.remove('peek-under'); c.under = null; c.page.style.display = ''; }
     document.body.classList.remove('peek');
   }
   function slideOut(c) {
     const { btn } = c, gh = startPeek(c);
+    c.leaving = true;
     void gh.offsetWidth;
     gh.style.transition = OUT;
     gh.style.transform = 'translateX(100%)';
@@ -498,34 +505,48 @@ function fillSelect(sel) {
     e.stopImmediatePropagation(); e.preventDefault();
     slideOut(c);
   }, true);
-  // Wischen vom linken Rand
+  // Wischen vom linken Rand. Das Abbild darf nie stehen bleiben: Geht ein Loslassen verloren (zweiter Finger, die Seite
+  // wird währenddessen neu gezeichnet, App im Hintergrund), räumt der nächste Anlass auf.
   let g = null;
+  const cleanUp = () => { g = null; peeks.forEach((c) => { if (!c.leaving) endPeek(c); }); };
+  window.addEventListener('hashchange', () => { if (g && g.on) cleanUp(); });
+  document.addEventListener('visibilitychange', cleanUp);
+  const end = (e) => {
+    if (!g || !g.on) { g = null; return; }
+    const t = e.changedTouches[0], dx = t.clientX - g.x, v = dx / Math.max(1, Date.now() - g.t);
+    const c = g.c; g = null;
+    if (e.type !== 'touchcancel' && (dx > innerWidth * 0.33 || v > 0.6)) {
+      if (c.page.id === 'publicView') document.dispatchEvent(new Event('wisch-zurueck'));
+      slideOut(c);
+    } else {
+      c.ghost.style.transition = 'transform .25s var(--ease-out)';
+      c.ghost.style.transform = 'translateX(0)';
+      setTimeout(() => endPeek(c), 260);
+    }
+  };
   document.addEventListener('touchstart', (e) => {
-    g = null;
+    cleanUp();
     if (!mq.matches || e.touches.length !== 1) return;
     const t = e.touches[0];
     if (t.clientX > 30) return;
     const c = current();
-    if (c) g = { c, x: t.clientX, y: t.clientY, t: Date.now(), on: false, dead: false };
+    if (!c) return;
+    g = { c, x: t.clientX, y: t.clientY, t: Date.now(), on: false, dead: false };
+    // direkt am berührten Element: verschwindet es beim Neuzeichnen, käme das Loslassen sonst nie an
+    ['touchend', 'touchcancel'].forEach((type) => e.target.addEventListener(type, end, { once: true }));
   }, { passive: true });
   document.addEventListener('touchmove', (e) => {
     if (!g || g.dead) return;
     const t = e.touches[0], dx = t.clientX - g.x, dy = t.clientY - g.y;
+    if (!e.cancelable) { if (g.on) cleanUp(); else g.dead = true; return; } // die Seite scrollt schon
     if (!g.on) {
       if (Math.abs(dy) > 12 && Math.abs(dy) > Math.abs(dx)) { g.dead = true; return; }
-      if (dx > 10) { g.on = true; g.gh = startPeek(g.c); g.gh.style.transition = 'none'; } else return;
+      if (dx > 12 && dx > Math.abs(dy) * 1.5) { g.on = true; g.gh = startPeek(g.c); g.gh.style.transition = 'none'; } else return; // nur ein klarer Wisch zur Seite
     }
     e.preventDefault();
     if (!g.armed && dx > innerWidth * 0.33) { g.armed = true; haptic('select'); } else if (g.armed && dx < innerWidth * 0.33) g.armed = false; // leises Einrasten, sobald loslassen zurückgeht
     g.gh.style.transform = 'translateX(' + Math.max(0, dx) + 'px)';
   }, { passive: false });
-  const end = (e) => {
-    if (!g || !g.on) { g = null; return; }
-    const t = e.changedTouches[0], dx = t.clientX - g.x, v = dx / Math.max(1, Date.now() - g.t);
-    const c = g.c; g = null;
-    if (dx > innerWidth * 0.33 || v > 0.6) slideOut(c);
-    else { c.ghost.style.transition = 'transform .25s var(--ease-out)'; c.ghost.style.transform = 'translateX(0)'; setTimeout(() => endPeek(c), 260); }
-  };
   document.addEventListener('touchend', end);
   document.addEventListener('touchcancel', end);
 })();
