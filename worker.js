@@ -85,8 +85,7 @@ async function outfitPage(user, id) {
   return htmlResponse(html({
     title: cut(`${o.name || 'Outfit'} · Outfit von @${o.username}`, 70) + ' | JAWNZ',
     desc: cut(n ? `${n} ${n === 1 ? 'Piece' : 'Pieces'}${list ? ': ' + list : ''}` : 'Outfit auf JAWNZ', 200),
-    image: `${SITE}/og/o/${encodeURIComponent(o.username)}/${encodeURIComponent(id)}.jpg?v=3`,
-    size: 720, height: 1280, // Hochformat wie das Outfit selbst, ohne Rand an den Seiten
+    image: `${SITE}/og/o/${encodeURIComponent(o.username)}/${encodeURIComponent(id)}.jpg?v=4`,
     path: `/outfits/${o.username}/${id}`,
     hash: `/o/${o.username}/${id}`,
   }));
@@ -124,13 +123,14 @@ async function storageImage(path) {
   return r.ok ? r : null;
 }
 
-// Teile quadratisch auf hellem Grund (1200 × 1200), Profilbilder gefüllt (800 × 800), Outfits in ihrem Hochformat ohne Rand (720 × 1280);
+// Teile quadratisch auf hellem Grund (1200 × 1200), Profilbilder gefüllt (800 × 800), Outfits ganz und quadratisch, der Rand in ihrer
+// Hintergrundfarbe (sonst füllt WhatsApp die Seiten neben dem Hochformat grau);
 // ohne Bild-Dienst oder bei Fehler das Original
-async function asCard(env, resp, size = 1200, fit = 'pad', height = size) {
+async function asCard(env, resp, size = 1200, fit = 'pad', background = '#f1f1f1') {
   const headers = { 'content-type': 'image/jpeg', 'cache-control': 'public, max-age=3600' };
   if (env.IMAGES) {
     try {
-      const out = await env.IMAGES.input(resp.clone().body).transform({ width: size, height, fit, background: '#f1f1f1' }).output({ format: 'image/jpeg', quality: 85 });
+      const out = await env.IMAGES.input(resp.clone().body).transform({ width: size, height: size, fit, background }).output({ format: 'image/jpeg', quality: 85 });
       return new Response(out.image(), { headers });
     } catch (e) { /* Original ausliefern */ }
   }
@@ -151,7 +151,7 @@ async function ogImage(env, req, kind, user, id) {
     }
     return logo(env, req); // kein (oder animiertes) Profilbild
   }
-  let path = null;
+  let path = null, bg = '#ffffff';
   if (kind === 'i') {
     const d = await rpc('public_profile', { p_username: user });
     const it = d && (d.items || []).find((x) => x.id === id);
@@ -159,11 +159,12 @@ async function ogImage(env, req, kind, user, id) {
   } else {
     const o = await rpc('public_outfit', { p_username: user, p_id: id });
     path = o && o.path;
+    if (o && /^#[0-9a-f]{6}$/i.test(o.bg)) bg = o.bg; // Hintergrundfarbe des Outfits (Migration 0106), sonst Weiß
   }
   if (!path) return null;
   const img = await storageImage(path);
   if (!img) return logo(env, req);
-  return kind === 'o' ? asCard(env, img, 720, 'scale-down', 1280) : asCard(env, img);
+  return kind === 'o' ? asCard(env, img, 1200, 'pad', bg) : asCard(env, img);
 }
 
 export default {
