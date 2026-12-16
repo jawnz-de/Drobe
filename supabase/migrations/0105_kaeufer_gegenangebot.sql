@@ -1,14 +1,24 @@
 -- 0105: Der Käufer kann auf ein Gegenangebot des Verkäufers selbst wieder ein Gegenangebot schicken (hin und her, bis einer annimmt).
 -- Im Supabase-Dashboard unter "SQL Editor" ausführen (nach 0104).
 --
---   send_buyer_counter : nur auf ein offenes Gegenangebot; unter dem Preis des Verkäufers; steht das Teil zum Verkauf, gilt weiter
---                        „höchstens 25 % unter dem Verkaufspreis“ (wie beim ersten Angebot); höchstens 10 am Tag je Unterhaltung.
---   thread_offer       : liefert zusätzlich „can_reply“ (sonst unverändert gegenüber 0067)
+--   send_buyer_counter : nur auf ein offenes Gegenangebot; unter dem Preis des Verkäufers; höchstens 25 % unter dem Normalpreis
+--                        (Verkaufspreis, ohne Verkaufseintrag der erste Preis des Verkäufers); höchstens 10 am Tag je Unterhaltung.
+--                        Der Verkäufer selbst ist an die Grenze nicht gebunden.
+--   buyer_floor        : diese Untergrenze in Cent (eine Stelle für Prüfung und Anzeige)
+--   thread_offer       : liefert zusätzlich „can_reply“ und „min“ (sonst unverändert gegenüber 0067)
 --   push_on_message    : eigener Text, wenn das Gegenangebot vom Käufer kommt (sonst unverändert gegenüber 0066)
+
+create or replace function public.buyer_floor(p_thread uuid) returns integer
+language sql stable security definer set search_path = public as $$
+  select ceil(coalesce(
+      (select l.price_cents from public.thread t join public.listing l on l.item_id = t.item_id and l.user_id = t.to_user and l.status = 'active' where t.id = p_thread),
+      (select o.amount_cents from public.offer o where o.thread_id = p_thread and o.by_seller order by o.created_at, o.id limit 1)
+    ) * 0.75)::integer
+$$;
 
 create or replace function public.send_buyer_counter(p_thread uuid, p_amount numeric) returns jsonb
 language plpgsql security definer set search_path = public as $$
-declare me uuid := auth.uid(); t public.thread; o public.offer; l public.listing; cents int; oid uuid;
+declare me uuid := auth.uid(); t public.thread; o public.offer; l public.listing; cents int; oid uuid; floor_cents int;
 begin
   if me is null then raise exception 'Bitte melde dich an.'; end if;
   select * into t from public.thread where id = p_thread and from_user = me and kind = 'interest' for update;
@@ -24,8 +34,9 @@ begin
   if p_amount > 100000 then raise exception 'Der Preis darf höchstens 100.000 € sein.'; end if;
   cents := round(p_amount * 100);
   if cents >= o.amount_cents then raise exception 'Dein Preis muss unter dem Gegenangebot liegen. Sonst nimm es an.'; end if;
-  if l.id is not null and cents < ceil(l.price_cents * 0.75) then
-    raise exception 'Dein Angebot darf höchstens 25 %% unter dem Preis liegen (mindestens % €).', to_char(ceil(l.price_cents * 0.75) / 100.0, 'FM999990.00');
+  floor_cents := public.buyer_floor(t.id);
+  if cents < floor_cents then
+    raise exception 'Dein Angebot darf höchstens 25 %% unter dem Preis liegen (mindestens % €).', to_char(floor_cents / 100.0, 'FM999990.00');
   end if;
   if (select count(*) from public.offer where thread_id = t.id and not by_seller and created_at > now() - interval '1 day') >= 10 then raise exception 'Für heute ist das Limit erreicht.'; end if;
   update public.offer set status = 'declined', decided_at = now() where thread_id = t.id and status = 'open';
@@ -70,6 +81,7 @@ begin
     'buyer', o.from_user = me, 'seller', o.to_user = me, 'item_id', t.item_id, 'listing', ls,
     'by_seller', o.by_seller, 'price', case when price is null then null else round(price / 100.0, 2) end,
     'can_offer', can, 'can_reply', coalesce(reply, false),
+    'min', case when coalesce(reply, false) then round(public.buyer_floor(t.id) / 100.0, 2) end,
     'confirmed', o.confirmed_at is not null,
     'reviewed', exists (select 1 from public.review r where r.offer_id = o.id and r.reviewer = me));
 end $$;
@@ -132,6 +144,7 @@ begin
   return null;
 end $$;
 
+revoke all on function public.buyer_floor(uuid) from public, anon, authenticated;
 revoke all on function public.send_buyer_counter(uuid, numeric), public.thread_offer(uuid) from public, anon;
 grant execute on function public.send_buyer_counter(uuid, numeric), public.thread_offer(uuid) to authenticated;
 revoke all on function public.push_on_message() from public, anon, authenticated;

@@ -903,7 +903,7 @@ test('Käufer beantwortet das Gegenangebot', () => withOffer({ buyer: true, by_s
   ok(await until(() => calls.some(([n, a]) => n === 'answer_offer' && a.p_offer === 'o1' && a.p_action === 'accept')), 'Annehmen kam nicht an');
 }));
 
-test('Käufer schickt auf das Gegenangebot wieder ein Gegenangebot', () => withOffer({ buyer: true, by_seller: true, can_reply: true, amount: 45 }, async ({ d, calls, card, buttons, press }) => {
+test('Käufer schickt auf das Gegenangebot wieder ein Gegenangebot', () => withOffer({ buyer: true, by_seller: true, can_reply: true, amount: 45, min: 37.5 }, async ({ d, calls, card, buttons, press }) => {
   eq(buttons(), ['Annehmen', 'Gegenangebot', 'Ablehnen']);
   press('Gegenangebot');
   const amt = d.getElementById('cntAmt'), err = d.getElementById('cntError'), send = d.getElementById('cntSend');
@@ -918,8 +918,17 @@ test('Käufer schickt auf das Gegenangebot wieder ein Gegenangebot', () => withO
   eq(calls.filter(([n]) => n === 'send_counter_offer').length, 0);
 }));
 
-test('Käufer: kein Gegenangebot, wenn der Preis schon an der 25-%-Grenze liegt', () => withOffer({ buyer: true, by_seller: true, can_reply: true, amount: 37.5 }, async ({ buttons }) => {
+test('Käufer: kein Gegenangebot, wenn der Preis schon an der 25-%-Grenze liegt', () => withOffer({ buyer: true, by_seller: true, can_reply: true, amount: 37.5, min: 37.5 }, async ({ buttons }) => {
   eq(buttons(), ['Annehmen', 'Ablehnen']);
+}));
+
+test('Käufer: auch ohne Verkaufspreis gilt die Untergrenze vom Server', () => withOffer({ buyer: true, by_seller: true, can_reply: true, amount: 90, price: null, min: 67.5 }, async ({ d, calls, press }) => {
+  press('Gegenangebot');
+  const amt = d.getElementById('cntAmt'), err = d.getElementById('cntError'), send = d.getElementById('cntSend');
+  ok(d.getElementById('cntHint').textContent.includes('67,50'), 'Untergrenze fehlt: ' + d.getElementById('cntHint').textContent);
+  amt.value = '67'; send.click();
+  ok(await until(() => err.textContent.includes('höchstens 25')), 'Hinweis fehlt: ' + err.textContent);
+  eq(calls.filter(([n]) => n === 'send_buyer_counter').length, 0);
 }));
 
 test('Käufer mit eigenem Angebot wartet nur', () => withOffer({ buyer: true }, async ({ card, buttons }) => {
