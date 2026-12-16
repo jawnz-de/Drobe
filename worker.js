@@ -31,7 +31,7 @@ const itemTitle = (it) => {
   return (b && !n.toLowerCase().startsWith(b.toLowerCase()) ? b + ' ' + n : n || b || 'Teil').trim();
 };
 
-function html({ title, desc, image, path, hash, size = 1200 }) {
+function html({ title, desc, image, path, hash, size = 1200, height = size }) {
   const url = SITE + path;
   const go = '/#' + hash;
   return `<!doctype html>
@@ -48,7 +48,7 @@ function html({ title, desc, image, path, hash, size = 1200 }) {
 <meta property="og:url" content="${esc(url)}">
 <meta property="og:image" content="${esc(image)}">
 <meta property="og:image:width" content="${size}">
-<meta property="og:image:height" content="${size}">
+<meta property="og:image:height" content="${height}">
 <meta name="twitter:card" content="summary">
 <meta name="twitter:title" content="${esc(title)}">
 <meta name="twitter:description" content="${esc(desc)}">
@@ -85,7 +85,8 @@ async function outfitPage(user, id) {
   return htmlResponse(html({
     title: cut(`${o.name || 'Outfit'} · Outfit von @${o.username}`, 70) + ' | JAWNZ',
     desc: cut(n ? `${n} ${n === 1 ? 'Piece' : 'Pieces'}${list ? ': ' + list : ''}` : 'Outfit auf JAWNZ', 200),
-    image: `${SITE}/og/o/${encodeURIComponent(o.username)}/${encodeURIComponent(id)}.jpg?v=2`,
+    image: `${SITE}/og/o/${encodeURIComponent(o.username)}/${encodeURIComponent(id)}.jpg?v=3`,
+    size: 720, height: 1280, // Hochformat wie das Outfit selbst, ohne Rand an den Seiten
     path: `/outfits/${o.username}/${id}`,
     hash: `/o/${o.username}/${id}`,
   }));
@@ -123,12 +124,13 @@ async function storageImage(path) {
   return r.ok ? r : null;
 }
 
-// Quadratisch: Teile und Outfits ganz sichtbar auf hellem Grund (1200 × 1200), Profilbilder gefüllt (800 × 800); ohne Bild-Dienst oder bei Fehler das Original
-async function asCard(env, resp, size = 1200, fit = 'pad') {
+// Teile quadratisch auf hellem Grund (1200 × 1200), Profilbilder gefüllt (800 × 800), Outfits in ihrem Hochformat ohne Rand (720 × 1280);
+// ohne Bild-Dienst oder bei Fehler das Original
+async function asCard(env, resp, size = 1200, fit = 'pad', height = size) {
   const headers = { 'content-type': 'image/jpeg', 'cache-control': 'public, max-age=3600' };
   if (env.IMAGES) {
     try {
-      const out = await env.IMAGES.input(resp.clone().body).transform({ width: size, height: size, fit, background: '#f1f1f1' }).output({ format: 'image/jpeg', quality: 85 });
+      const out = await env.IMAGES.input(resp.clone().body).transform({ width: size, height, fit, background: '#f1f1f1' }).output({ format: 'image/jpeg', quality: 85 });
       return new Response(out.image(), { headers });
     } catch (e) { /* Original ausliefern */ }
   }
@@ -160,7 +162,8 @@ async function ogImage(env, req, kind, user, id) {
   }
   if (!path) return null;
   const img = await storageImage(path);
-  return img ? asCard(env, img) : logo(env, req);
+  if (!img) return logo(env, req);
+  return kind === 'o' ? asCard(env, img, 720, 'scale-down', 1280) : asCard(env, img);
 }
 
 export default {
