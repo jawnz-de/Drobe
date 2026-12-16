@@ -17,7 +17,8 @@ function shareBase(loc = location, app = !!window.Capacitor) {
 function shareUrl(kind, name, id, base = shareBase()) {
   const clean = /^https:\/\/(www\.)?jawnz\.de\//.test(base) ? 'https://jawnz.de' : null;
   if (kind === 'u') return clean ? clean + '/@' + name : base + '#/u/' + name;
-  return clean ? clean + (kind === 'i' ? '/items/' : '/outfits/') + name + '/' + id : base + '#/' + kind + '/' + name + '/' + id;
+  // „?v=2“ bei Outfits: WhatsApp merkt sich die Vorschau je Link, so holt es für früher geteilte Outfits die neue
+  return clean ? clean + (kind === 'i' ? '/items/' : '/outfits/') + name + '/' + id + (kind === 'o' ? '?v=2' : '') : base + '#/' + kind + '/' + name + '/' + id;
 }
 async function shareLink(url) {
   if (navigator.share) {
