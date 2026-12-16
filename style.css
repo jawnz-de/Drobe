@@ -1483,6 +1483,12 @@ button.hist-row:hover b { text-decoration: underline; }
 @media (max-width: 700px) { #feedFilterDialog { width: 100%; } }
 .pick-badge { display: inline-flex; align-items: center; gap: 6px; align-self: flex-start; padding: 4px 10px; border-radius: 8px; background: var(--text); color: var(--on-text); font-size: 12px; font-weight: 700; }
 .pick-badge[hidden], .pick-box[hidden] { display: none; }
+.item-title { display: contents; }
+@media (min-width: 701px) {
+  .item-title { display: flex; flex-wrap: wrap; align-items: center; gap: 6px 12px; }
+  .item-title .item-name { margin: 0; min-width: 0; }
+  .item-title .pick-badge { align-self: center; }
+}
 @media (min-width: 701px) { .feed-top .feed-switch { flex: 0 1 420px; } }
 .rv-stars .rv-zero { font-size: 20px; font-weight: 700; width: 36px; opacity: .45; }
 .rv-stars .rv-zero[aria-pressed="true"] { opacity: 1; text-decoration: underline; }

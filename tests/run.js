@@ -1322,7 +1322,7 @@ test('Fremde Teile sehen überall wie im Feed aus, Kauf-Knöpfe stehen unten fes
     eq(q('.feed-card').length, 1);
     w.location.hash = '#/i/mara/b'; await wait();
     const kids = q('.item-info > *'), at = (s) => kids.findIndex((n) => n.matches(s));
-    const order = ['.item-name', '.item-sub', '.item-price', '.seller', '.item-facts'].map(at);
+    const order = ['.item-title', '.item-sub', '.item-price', '.seller', '.item-facts'].map(at);
     ok(order.every((n, i) => n >= 0 && (!i || n > order[i - 1])), kids.map((n) => n.className).join(' | '));
     eq([...q('.item-sub span')].map((n) => n.textContent), ['Nike', 'M']);
     ok(!q('.item-facts dt').some((n) => ['Marke', 'Größe', 'Zustand'].includes(n.textContent)), 'Marke/Größe stehen doppelt');
