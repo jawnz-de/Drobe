@@ -1381,6 +1381,8 @@ const Profile = (() => {
     const rpc = async (name, args) => { const { error } = await Cloud.client().rpc(name, args); if (error) throw error; };
     // can_offer kommt vom Server (Migration 0067): der Verkäufer kann einen Preis nennen, solange das Teil frei ist
     const canCounter = !!(o.seller && o.can_offer);
+    // can_reply (Migration 0105): der Käufer kann ein Gegenangebot selbst beantworten, wenn darunter noch Platz ist (25-%-Grenze)
+    const canReply = !!(o.buyer && o.can_reply && !(o.price != null && Number(o.amount) * 100 <= Math.ceil(Number(o.price) * 100 * 0.75)));
     if (o.none) {
       // Der Knopf sitzt rechts im grauen Feld mit dem Teil, eine eigene Karte gibt es nicht (Handy: „Verhandeln“, Computer: „Angebot machen“)
       const phone = window.matchMedia('(max-width: 700px)').matches;
@@ -1413,7 +1415,7 @@ const Profile = (() => {
     } else if (o.status === 'open') {
       if (counter) box.append(el('p', 'muted small offer-note', 'Der Verkäufer schlägt dir diesen Preis vor.'));
       act('Annehmen', 'btn primary', () => rpc('answer_offer', { p_offer: o.id, p_action: 'accept' }));
-      if (canCounter) act('Gegenangebot', 'btn', () => askCounter(o));
+      if (canCounter || canReply) act('Gegenangebot', 'btn', () => askCounter(o));
       act('Ablehnen', 'btn', () => rpc('answer_offer', { p_offer: o.id, p_action: 'decline' }));
     } else if (o.status !== 'accepted') { // abgelehnt oder zurückgezogen: der Verkäufer kann trotzdem einen Preis nennen
       if (canCounter) act('Gegenangebot senden', 'btn', () => askCounter(o));
@@ -1578,14 +1580,16 @@ const Profile = (() => {
     }
     $('probSend').disabled = false;
   }
-  /* Gegenangebot: der Verkäufer nennt im Chat seinen Preis */
+  /* Gegenangebot: Verkäufer und Käufer nennen im Chat abwechselnd ihren Preis */
   let cntCtx = null;
   function askCounter(o) {
     if (!thread) return;
-    cntCtx = { thread: thread.id, price: o.price != null ? Number(o.price) : null };
+    const buyer = !!o.buyer; // der Käufer antwortet auf das Gegenangebot
+    cntCtx = { thread: thread.id, price: o.price != null ? Number(o.price) : null, buyer, below: buyer ? Number(o.amount) : null };
     $('cntTitle').textContent = o.none ? 'Angebot machen' : 'Gegenangebot';
     $('cntWhat').textContent = thread.other + ' · ' + $('threadItem').textContent;
-    $('cntHint').textContent = o.price == null ? 'Das Teil steht nicht zum Verkauf. Nimmt der Käufer an, wird es zu diesem Preis reserviert.'
+    $('cntHint').textContent = buyer ? 'Vorgeschlagen wurden ' + money(o.amount) + '. Dein Preis muss darunter liegen' + (o.price == null ? '.' : ' (mindestens ' + money(Math.ceil(Number(o.price) * 100 * 0.75) / 100) + ').')
+      : o.price == null ? 'Das Teil steht nicht zum Verkauf. Nimmt der Käufer an, wird es zu diesem Preis reserviert.'
       : 'Verkaufspreis ' + money(o.price) + (o.none ? '.' : ', geboten wurden ' + money(o.amount) + '.');
     $('cntAmt').value = '';
     $('cntError').textContent = '';
@@ -1597,11 +1601,13 @@ const Profile = (() => {
     if (!c || !sb || $('cntSend').disabled) return;
     const text = $('cntAmt').value.trim().replace(',', '.'), amount = Number(text);
     if (!text || !isFinite(amount) || amount < 1) { $('cntError').textContent = 'Bitte gib deinen Preis ein (mindestens 1 €).'; return; }
+    if (c.buyer && Math.round(amount * 100) >= Math.round(c.below * 100)) { $('cntError').textContent = 'Dein Preis muss unter dem Gegenangebot liegen. Sonst nimm es an.'; return; }
+    if (c.buyer && c.price != null && Math.round(amount * 100) < Math.ceil(c.price * 100 * 0.75)) { $('cntError').textContent = 'Dein Angebot darf höchstens 25 % unter dem Preis liegen.'; return; }
     if (c.price != null && amount > c.price) { $('cntError').textContent = 'Dein Preis darf nicht über dem Verkaufspreis liegen.'; return; }
     if (amount > 100000) { $('cntError').textContent = 'Der Preis darf höchstens 100.000 € sein.'; return; }
     $('cntSend').disabled = true;
     try {
-      const { error } = await sb.rpc('send_counter_offer', { p_thread: c.thread, p_amount: Math.round(amount * 100) / 100 });
+      const { error } = await sb.rpc(c.buyer ? 'send_buyer_counter' : 'send_counter_offer', { p_thread: c.thread, p_amount: Math.round(amount * 100) / 100 });
       if (error) throw error;
       $('counterDialog').close();
       toast('Gegenangebot gesendet');
