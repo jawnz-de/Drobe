@@ -256,7 +256,7 @@ Object.assign(I18N.en, {
     'Andere sehen, was auf „Öffentlich“ oder „Zum Verkauf“ steht, bei solchen Teilen auch deine Notizen. Profiltext und Profilbild sind immer sichtbar.': 'Others see whatever is set to “Public” or “For sale”, including your notes on those items. Your profile text and picture are always visible.',
     'Sichtbarkeit wählen.': 'Choose visibility.',
     'heute': 'today', 'gestern': 'yesterday', 'Noch keine Bewertungen': 'No reviews yet',
-    'Folgen': 'Follow', 'Du folgst': 'Following', 'Sperren': 'Block', 'Entsperren': 'Unblock', 'Gesperrt': 'Blocked', 'Entsperrt': 'Unblocked', '♡ Merken': '♡ Save', '♥ Gemerkt': '♥ Saved',
+    'Folgen': 'Follow', 'Du folgst': 'Following', 'Sperren': 'Block', 'Entsperren': 'Unblock', 'Gesperrt': 'Blocked', 'Entsperrt': 'Unblocked', '♡ Merken': '♡ Save', '♥ Gemerkt': '♥ Saved', '♡ Gemerkt': '♡ Saved',
     '♡ Outfit merken': '♡ Save outfit', 'Outfit nachbauen': 'Recreate outfit',
     'Setzt passende Teile aus deinem Schrank ein. Danach kannst du sie in der Liste austauschen.': 'Places matching items from your closet. You can swap them in the list afterwards.',
     'Teile in diesem Outfit': 'Items in this outfit', 'Die Teile dieses Outfits sind nicht öffentlich.': 'The items in this outfit are not public.',
