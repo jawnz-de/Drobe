@@ -400,8 +400,8 @@ const Profile = (() => {
       const acts = el('div', 'outfit-actions');
       const sv = el('button', 'btn save-btn');
       sv.type = 'button';
-      if (!Cloud.user()) { sv.textContent = '♡ Outfit merken'; sv.onclick = () => Cloud.showAuth(false); }
-      else toggle(sv, 'toggle_outfit_save', { p_username: data.username, p_id: data.id }, savedOutfits, data.username + '/' + data.id, ['♡ Outfit merken', savedLabel()]);
+      if (!Cloud.user()) { paintLabel(sv, '♡ Outfit merken'); sv.onclick = () => Cloud.showAuth(false); }
+      else toggle(sv, 'toggle_outfit_save', { p_username: data.username, p_id: data.id }, savedOutfits, data.username + '/' + data.id, ['♡ Outfit merken', '♥ Gemerkt']);
       const cp = el('button', 'btn primary', 'Outfit nachbauen');
       cp.type = 'button';
       acts.append(sv, cp);
@@ -876,8 +876,15 @@ const Profile = (() => {
     } catch (e) { console.error(e); /* Funktionen fehlen noch oder kein Netz: dann gilt der letzte Stand */ }
   }
   // Schalter für Folgen oder Merken; `rpcName` liefert den neuen Zustand zurück
-  // Gemerkt am Computer: dasselbe leere Herz wie bei „Merken“, nur in Rot
-  const savedLabel = () => (matchMedia('(min-width: 701px)').matches ? '♡ Gemerkt' : '♥ Gemerkt');
+  // „♡ …“ und „♥ …“ bekommen dasselbe gezeichnete Herz wie die Karten (leer bzw. ausgefüllt): Die Schriftzeichen
+  // haben je nach Gerät verschiedene Formen und Größen
+  function paintLabel(btn, label) {
+    if (!/^[♡♥] /.test(label)) { btn.textContent = label; return; }
+    const ic = el('span', 'btn-heart');
+    ic.setAttribute('aria-hidden', 'true');
+    ic.innerHTML = HEART(label[0] === '♥');
+    btn.replaceChildren(ic, el('span', null, label.slice(2)));
+  }
   function toggle(btn, rpcName, args, set, key, labels, afterChange) {
     btn.onclick = async () => {
       btn.disabled = true;
@@ -886,7 +893,7 @@ const Profile = (() => {
         if (error) throw error;
         data ? set.add(key) : set.delete(key);
         showCounts();
-        btn.textContent = data ? labels[1] : labels[0];
+        paintLabel(btn, data ? labels[1] : labels[0]);
         btn.classList.toggle('on', !!data);
         if (data && /^toggle_(outfit_)?save$/.test(rpcName) && typeof offerBoard === 'function') offerBoard(rpcName === 'toggle_outfit_save' ? 'outfit' : 'item', args.p_username, args.p_item || args.p_id);
         if (afterChange) afterChange(data);
@@ -894,7 +901,7 @@ const Profile = (() => {
       btn.disabled = false;
     };
     const on = set.has(key);
-    btn.textContent = on ? labels[1] : labels[0];
+    paintLabel(btn, on ? labels[1] : labels[0]);
     btn.classList.toggle('on', on);
     return btn;
   }
@@ -903,8 +910,8 @@ const Profile = (() => {
   function saveBtn(it, username, cls, onChange) {
     const b = el('button', 'btn save-btn ' + cls);
     b.type = 'button';
-    if (!Cloud.user()) { b.textContent = '♡ Merken'; b.onclick = () => Cloud.showAuth(false); return b; }
-    return toggle(b, 'toggle_save', { p_username: username, p_item: it.id }, saved, username + '/' + it.id, ['♡ Merken', savedLabel()], onChange);
+    if (!Cloud.user()) { paintLabel(b, '♡ Merken'); b.onclick = () => Cloud.showAuth(false); return b; }
+    return toggle(b, 'toggle_save', { p_username: username, p_item: it.id }, saved, username + '/' + it.id, ['♡ Merken', '♥ Gemerkt'], onChange);
   }
 
   // Wer beim Legit-Check „echt“ oder „fake“ gestimmt hat
