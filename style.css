@@ -1635,7 +1635,7 @@ button.hist-row:hover b { text-decoration: underline; }
 /* 7) Tastatur: Chat-Leiste über der Tastatur */
 @media (max-width: 700px) {
   body.in-thread .thread-form, .ghost .thread-form { bottom: var(--kb, 0px); }
-  body.kb-open.in-thread .thread-form { padding-bottom: 8px; }
+  body.kb-open.in-thread .thread-form { height: auto; padding-bottom: 4px; } /* Feld nah an die Tastatur */
   /* Die Unterhaltung endet über der Tastatur, der Kopf bleibt oben stehen */
   body.kb-open.in-thread #threadPane:not([hidden]) { height: calc(100dvh - 110px - var(--kb, 0px)); min-height: 0; }
 }
