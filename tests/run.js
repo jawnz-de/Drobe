@@ -841,6 +841,7 @@ const withOffer = async (offer, fn) => {
       calls.push([name, args]);
       if (name === 'open_direct_chat') return { data: 'angebot-chat', error: null };
       if (name === 'thread_offer') return { data: { ...state.offer }, error: null };
+      if (name === 'send_buyer_counter') Object.assign(state.offer, { id: 'o3', status: 'open', amount: args.p_amount, by_seller: false, can_reply: false });
       if (name === 'send_counter_offer') {
         if (state.fail) return { data: null, error: { message: state.fail } };
         delete state.offer.none;
@@ -900,6 +901,34 @@ test('Käufer beantwortet das Gegenangebot', () => withOffer({ buyer: true, by_s
   eq(buttons(), ['Annehmen', 'Ablehnen']);
   press('Annehmen');
   ok(await until(() => calls.some(([n, a]) => n === 'answer_offer' && a.p_offer === 'o1' && a.p_action === 'accept')), 'Annehmen kam nicht an');
+}));
+
+test('Käufer schickt auf das Gegenangebot wieder ein Gegenangebot', () => withOffer({ buyer: true, by_seller: true, can_reply: true, amount: 45, min: 37.5 }, async ({ d, calls, card, buttons, press }) => {
+  eq(buttons(), ['Annehmen', 'Gegenangebot', 'Ablehnen']);
+  press('Gegenangebot');
+  const amt = d.getElementById('cntAmt'), err = d.getElementById('cntError'), send = d.getElementById('cntSend');
+  ok(d.getElementById('cntHint').textContent.includes('45,00') && d.getElementById('cntHint').textContent.includes('37,50'), 'Preise fehlen: ' + d.getElementById('cntHint').textContent);
+  for (const [value, text] of [['45', 'unter dem Gegenangebot'], ['37,49', 'mindestens 37,50']]) {
+    amt.value = value; send.click();
+    ok(await until(() => err.textContent.includes(text)), 'Hinweis bei „' + value + '“: ' + err.textContent);
+  }
+  amt.value = '40'; send.click();
+  ok(await until(() => card.textContent.includes('40,00') && buttons().join() === 'Zurückziehen'), 'eigenes Angebot fehlt');
+  eq(calls.filter(([n]) => n === 'send_buyer_counter').map(([, a]) => a.p_amount), [40]);
+  eq(calls.filter(([n]) => n === 'send_counter_offer').length, 0);
+}));
+
+test('Käufer: kein Gegenangebot, wenn der Preis schon an der 25-%-Grenze liegt', () => withOffer({ buyer: true, by_seller: true, can_reply: true, amount: 37.5, min: 37.5 }, async ({ buttons }) => {
+  eq(buttons(), ['Annehmen', 'Ablehnen']);
+}));
+
+test('Käufer: auch ohne Verkaufspreis gilt die Untergrenze vom Server', () => withOffer({ buyer: true, by_seller: true, can_reply: true, amount: 90, price: null, min: 45 }, async ({ d, calls, press }) => {
+  press('Gegenangebot');
+  const amt = d.getElementById('cntAmt'), err = d.getElementById('cntError'), send = d.getElementById('cntSend');
+  ok(d.getElementById('cntHint').textContent.includes('45,00'), 'Untergrenze fehlt: ' + d.getElementById('cntHint').textContent);
+  amt.value = '44'; send.click();
+  ok(await until(() => err.textContent.includes('mindestens 45,00')), 'Hinweis fehlt: ' + err.textContent);
+  eq(calls.filter(([n]) => n === 'send_buyer_counter').length, 0);
 }));
 
 test('Käufer mit eigenem Angebot wartet nur', () => withOffer({ buyer: true }, async ({ card, buttons }) => {
