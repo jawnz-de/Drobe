@@ -860,7 +860,7 @@ textarea::placeholder { color: #a8a8a8; opacity: 1; }
 .thread-head { align-items: flex-start; }
 
 /* Zurück-Knopf: Winkel „<“ statt Pfeil, gleiche Größe und gleicher Abstand zum Text überall */
-.back-btn { gap: 8px; padding: 0 16px 0 12px; }
+.back-btn { gap: 8px; padding: 0 14px; }
 .back-btn::before { content: ''; width: 10px; height: 14px; flex: none; background: currentColor;
   -webkit-mask: url("data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 10 14'%3E%3Cpath d='M8 1.500L2.500 7 8 12.500' fill='none' stroke='black' stroke-width='2.200' stroke-linecap='round' stroke-linejoin='round'/%3E%3C/svg%3E") center / contain no-repeat;
   mask: url("data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 10 14'%3E%3Cpath d='M8 1.500L2.500 7 8 12.500' fill='none' stroke='black' stroke-width='2.200' stroke-linecap='round' stroke-linejoin='round'/%3E%3C/svg%3E") center / contain no-repeat; }
@@ -2325,3 +2325,25 @@ body:not(.guest) .web-lang { display: none; }
 }
 @media (min-width: 701px) { .top > .menu.bell { right: calc(max(var(--pad-page), calc((100% - 1600px) / 2 + var(--pad-page))) + 53px); } } /* links neben dem Einstellungs-Knopf (45 px + 8 px Abstand) */
 .bell[hidden] { display: none; }
+
+/* Zeichen in runden Knöpfen und Zeilen als Bild statt als Buchstabe: Buchstaben wie „›“ oder „×“ sitzen je nach Schrift
+   einige Pixel neben der Mitte, ein Bild sitzt genau mittig */
+:root {
+  --i-left: url("data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 16 16'%3E%3Cpath d='M10 3L5 8l5 5' fill='none' stroke='black' stroke-width='2' stroke-linecap='round' stroke-linejoin='round'/%3E%3C/svg%3E");
+  --i-right: url("data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 16 16'%3E%3Cpath d='M6 3l5 5-5 5' fill='none' stroke='black' stroke-width='2' stroke-linecap='round' stroke-linejoin='round'/%3E%3C/svg%3E");
+  --i-x: url("data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 16 16'%3E%3Cpath d='M4 4l8 8M12 4l-8 8' fill='none' stroke='black' stroke-width='2' stroke-linecap='round'/%3E%3C/svg%3E");
+  --i-plus: url("data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 16 16'%3E%3Cpath d='M8 3v10M3 8h10' fill='none' stroke='black' stroke-width='1.6' stroke-linecap='round'/%3E%3C/svg%3E");
+}
+.gal-arrow, .so-del, .zoom-close, .photo-x, .photo-add, .welcome-x { display: flex; align-items: center; justify-content: center; gap: 0; padding: 0; font-size: 0; line-height: 0; }
+.gal-arrow[hidden] { display: none; }
+@media (hover: none) { .gal-arrow { display: none; } }
+.gal-arrow::before, .so-del::before, .zoom-close::before, .photo-x::before, .photo-add::before, .welcome-x::before, .set-row::after, button.hist-row::after {
+  content: ''; width: 16px; height: 16px; flex: none; background: currentColor;
+  -webkit-mask: var(--i) center / contain no-repeat; mask: var(--i) center / contain no-repeat; }
+.gal-prev { --i: var(--i-left); }
+.gal-next, .set-row, button.hist-row { --i: var(--i-right); }
+.so-del, .zoom-close, .photo-x, .welcome-x { --i: var(--i-x); }
+.photo-add { --i: var(--i-plus); }
+.zoom-close::before { width: 22px; height: 22px; }
+.photo-x::before { width: 12px; height: 12px; }
+.photo-add::before { width: 26px; height: 26px; }
