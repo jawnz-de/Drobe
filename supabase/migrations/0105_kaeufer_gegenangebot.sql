@@ -1,8 +1,8 @@
 -- 0105: Der Käufer kann auf ein Gegenangebot des Verkäufers selbst wieder ein Gegenangebot schicken (hin und her, bis einer annimmt).
 -- Im Supabase-Dashboard unter "SQL Editor" ausführen (nach 0104).
 --
---   send_buyer_counter : nur auf ein offenes Gegenangebot; unter dem Preis des Verkäufers; höchstens 25 % unter dem Normalpreis
---                        (Verkaufspreis, ohne Verkaufseintrag der erste Preis des Verkäufers); höchstens 10 am Tag je Unterhaltung.
+--   send_buyer_counter : nur auf ein offenes Gegenangebot; unter dem Preis des Verkäufers; Steht das Teil zum Verkauf, höchstens 25 % unter dem
+--                        Verkaufspreis, sonst mindestens 50 % vom ersten Preis des Verkäufers; höchstens 10 am Tag je Unterhaltung.
 --                        Der Verkäufer selbst ist an die Grenze nicht gebunden.
 --   buyer_floor        : diese Untergrenze in Cent (eine Stelle für Prüfung und Anzeige)
 --   thread_offer       : liefert zusätzlich „can_reply“ und „min“ (sonst unverändert gegenüber 0067)
@@ -11,9 +11,11 @@
 create or replace function public.buyer_floor(p_thread uuid) returns integer
 language sql stable security definer set search_path = public as $$
   select ceil(coalesce(
-      (select l.price_cents from public.thread t join public.listing l on l.item_id = t.item_id and l.user_id = t.to_user and l.status = 'active' where t.id = p_thread),
-      (select o.amount_cents from public.offer o where o.thread_id = p_thread and o.by_seller order by o.created_at, o.id limit 1)
-    ) * 0.75)::integer
+      -- zum Verkauf: höchstens 25 % unter dem Verkaufspreis
+      (select l.price_cents * 0.75 from public.thread t join public.listing l on l.item_id = t.item_id and l.user_id = t.to_user and l.status = 'active' where t.id = p_thread),
+      -- ohne Verkaufspreis: mindestens die Hälfte vom ersten Preis des Verkäufers
+      (select o.amount_cents * 0.5 from public.offer o where o.thread_id = p_thread and o.by_seller order by o.created_at, o.id limit 1)
+    ))::integer
 $$;
 
 create or replace function public.send_buyer_counter(p_thread uuid, p_amount numeric) returns jsonb
@@ -36,7 +38,7 @@ begin
   if cents >= o.amount_cents then raise exception 'Dein Preis muss unter dem Gegenangebot liegen. Sonst nimm es an.'; end if;
   floor_cents := public.buyer_floor(t.id);
   if cents < floor_cents then
-    raise exception 'Dein Angebot darf höchstens 25 %% unter dem Preis liegen (mindestens % €).', to_char(floor_cents / 100.0, 'FM999990.00');
+    raise exception 'Dein Angebot muss mindestens % € betragen.', to_char(floor_cents / 100.0, 'FM999990.00');
   end if;
   if (select count(*) from public.offer where thread_id = t.id and not by_seller and created_at > now() - interval '1 day') >= 10 then raise exception 'Für heute ist das Limit erreicht.'; end if;
   update public.offer set status = 'declined', decided_at = now() where thread_id = t.id and status = 'open';

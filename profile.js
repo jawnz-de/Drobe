@@ -1382,7 +1382,7 @@ const Profile = (() => {
     // can_offer kommt vom Server (Migration 0067): der Verkäufer kann einen Preis nennen, solange das Teil frei ist
     const canCounter = !!(o.seller && o.can_offer);
     // can_reply (Migration 0105): der Käufer kann ein Gegenangebot selbst beantworten, wenn darunter noch Platz ist;
-    // min ist die Untergrenze vom Server (25 % unter dem Verkaufspreis bzw. unter dem ersten Preis des Verkäufers)
+    // min ist die Untergrenze vom Server (25 % unter dem Verkaufspreis, ohne Verkaufspreis die Hälfte vom ersten Preis des Verkäufers)
     const canReply = !!(o.buyer && o.can_reply && !(o.min != null && Number(o.amount) <= Number(o.min)));
     if (o.none) {
       // Der Knopf sitzt rechts im grauen Feld mit dem Teil, eine eigene Karte gibt es nicht (Handy: „Verhandeln“, Computer: „Angebot machen“)
@@ -1603,7 +1603,7 @@ const Profile = (() => {
     const text = $('cntAmt').value.trim().replace(',', '.'), amount = Number(text);
     if (!text || !isFinite(amount) || amount < 1) { $('cntError').textContent = 'Bitte gib deinen Preis ein (mindestens 1 €).'; return; }
     if (c.buyer && Math.round(amount * 100) >= Math.round(c.below * 100)) { $('cntError').textContent = 'Dein Preis muss unter dem Gegenangebot liegen. Sonst nimm es an.'; return; }
-    if (c.buyer && c.min != null && Math.round(amount * 100) < Math.round(c.min * 100)) { $('cntError').textContent = 'Dein Angebot darf höchstens 25 % unter dem Preis liegen.'; return; }
+    if (c.buyer && c.min != null && Math.round(amount * 100) < Math.round(c.min * 100)) { $('cntError').textContent = 'Dein Angebot muss mindestens ' + money(c.min) + ' betragen.'; return; }
     if (c.price != null && amount > c.price) { $('cntError').textContent = 'Dein Preis darf nicht über dem Verkaufspreis liegen.'; return; }
     if (amount > 100000) { $('cntError').textContent = 'Der Preis darf höchstens 100.000 € sein.'; return; }
     $('cntSend').disabled = true;

@@ -908,7 +908,7 @@ test('Käufer schickt auf das Gegenangebot wieder ein Gegenangebot', () => withO
   press('Gegenangebot');
   const amt = d.getElementById('cntAmt'), err = d.getElementById('cntError'), send = d.getElementById('cntSend');
   ok(d.getElementById('cntHint').textContent.includes('45,00') && d.getElementById('cntHint').textContent.includes('37,50'), 'Preise fehlen: ' + d.getElementById('cntHint').textContent);
-  for (const [value, text] of [['45', 'unter dem Gegenangebot'], ['37,49', 'höchstens 25']]) {
+  for (const [value, text] of [['45', 'unter dem Gegenangebot'], ['37,49', 'mindestens 37,50']]) {
     amt.value = value; send.click();
     ok(await until(() => err.textContent.includes(text)), 'Hinweis bei „' + value + '“: ' + err.textContent);
   }
@@ -922,12 +922,12 @@ test('Käufer: kein Gegenangebot, wenn der Preis schon an der 25-%-Grenze liegt'
   eq(buttons(), ['Annehmen', 'Ablehnen']);
 }));
 
-test('Käufer: auch ohne Verkaufspreis gilt die Untergrenze vom Server', () => withOffer({ buyer: true, by_seller: true, can_reply: true, amount: 90, price: null, min: 67.5 }, async ({ d, calls, press }) => {
+test('Käufer: auch ohne Verkaufspreis gilt die Untergrenze vom Server', () => withOffer({ buyer: true, by_seller: true, can_reply: true, amount: 90, price: null, min: 45 }, async ({ d, calls, press }) => {
   press('Gegenangebot');
   const amt = d.getElementById('cntAmt'), err = d.getElementById('cntError'), send = d.getElementById('cntSend');
-  ok(d.getElementById('cntHint').textContent.includes('67,50'), 'Untergrenze fehlt: ' + d.getElementById('cntHint').textContent);
-  amt.value = '67'; send.click();
-  ok(await until(() => err.textContent.includes('höchstens 25')), 'Hinweis fehlt: ' + err.textContent);
+  ok(d.getElementById('cntHint').textContent.includes('45,00'), 'Untergrenze fehlt: ' + d.getElementById('cntHint').textContent);
+  amt.value = '44'; send.click();
+  ok(await until(() => err.textContent.includes('mindestens 45,00')), 'Hinweis fehlt: ' + err.textContent);
   eq(calls.filter(([n]) => n === 'send_buyer_counter').length, 0);
 }));
 
