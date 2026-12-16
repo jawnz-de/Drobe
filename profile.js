@@ -558,10 +558,11 @@ const Profile = (() => {
     const photo = el('div', 'item-photo');
     if (urls[it.path]) { const i = el('img'); i.alt = it.name || ''; i.dataset.cat = it.category || ''; i.src = urls[it.path]; photo.append(i); }
     const info = el('div', 'item-info');
-    info.append(it.name ? raw(el('h2', 'item-name', it.name)) : el('h2', 'item-name', 'Teil'));
     const pickBadge = el('span', 'pick-badge', 'Staff Pick');
     pickBadge.hidden = true;
-    info.append(pickBadge);
+    const title = el('div', 'item-title'); // am Computer steht „Staff Pick“ neben dem Namen, am Handy darunter
+    title.append(it.name ? raw(el('h2', 'item-name', it.name)) : el('h2', 'item-name', 'Teil'), pickBadge);
+    info.append(title);
     const sub = subLine('p', 'item-sub muted', [[it.brand, true], [it.size, true], [it.cond]]);
     if (sub) info.append(sub);
     if (sub && it.brand) { // Marke antippen: alle Teile dieser Marke
