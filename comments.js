@@ -16,7 +16,7 @@ function shareBase(loc = location, app = !!window.Capacitor) {
 // Link zum Teilen: auf jawnz.de die kurze Adresse (damit WhatsApp & Co. eine Vorschau mit Bild zeigen), sonst die Adresse mit #
 function shareUrl(kind, name, id, base = shareBase()) {
   const clean = /^https:\/\/(www\.)?jawnz\.de\//.test(base) ? 'https://jawnz.de' : null;
-  if (kind === 'u') return clean ? clean + '/@' + name : base + '#/u/' + name;
+  if (kind === 'u') return clean ? clean + '/@' + name + '?v=2' : base + '#/u/' + name; // „?v=2“: neue (kleine) Vorschau
   // „?v=2“ bei Outfits: WhatsApp merkt sich die Vorschau je Link, so holt es für früher geteilte Outfits die neue
   return clean ? clean + (kind === 'i' ? '/items/' : '/outfits/') + name + '/' + id + (kind === 'o' ? '?v=2' : '') : base + '#/' + kind + '/' + name + '/' + id;
 }
