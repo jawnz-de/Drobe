@@ -401,7 +401,7 @@ const Profile = (() => {
       const sv = el('button', 'btn save-btn');
       sv.type = 'button';
       if (!Cloud.user()) { sv.textContent = '♡ Outfit merken'; sv.onclick = () => Cloud.showAuth(false); }
-      else toggle(sv, 'toggle_outfit_save', { p_username: data.username, p_id: data.id }, savedOutfits, data.username + '/' + data.id, ['♡ Outfit merken', '♥ Gemerkt']);
+      else toggle(sv, 'toggle_outfit_save', { p_username: data.username, p_id: data.id }, savedOutfits, data.username + '/' + data.id, ['♡ Outfit merken', savedLabel()]);
       const cp = el('button', 'btn primary', 'Outfit nachbauen');
       cp.type = 'button';
       acts.append(sv, cp);
@@ -876,6 +876,8 @@ const Profile = (() => {
     } catch (e) { console.error(e); /* Funktionen fehlen noch oder kein Netz: dann gilt der letzte Stand */ }
   }
   // Schalter für Folgen oder Merken; `rpcName` liefert den neuen Zustand zurück
+  // Gemerkt am Computer: dasselbe leere Herz wie bei „Merken“, nur in Rot
+  const savedLabel = () => (matchMedia('(min-width: 701px)').matches ? '♡ Gemerkt' : '♥ Gemerkt');
   function toggle(btn, rpcName, args, set, key, labels, afterChange) {
     btn.onclick = async () => {
       btn.disabled = true;
@@ -902,7 +904,7 @@ const Profile = (() => {
     const b = el('button', 'btn save-btn ' + cls);
     b.type = 'button';
     if (!Cloud.user()) { b.textContent = '♡ Merken'; b.onclick = () => Cloud.showAuth(false); return b; }
-    return toggle(b, 'toggle_save', { p_username: username, p_item: it.id }, saved, username + '/' + it.id, ['♡ Merken', '♥ Gemerkt'], onChange);
+    return toggle(b, 'toggle_save', { p_username: username, p_item: it.id }, saved, username + '/' + it.id, ['♡ Merken', savedLabel()], onChange);
   }
 
   // Wer beim Legit-Check „echt“ oder „fake“ gestimmt hat
