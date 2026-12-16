@@ -734,10 +734,26 @@ test('sw.js: Cache-Version passt zu errors.js', async () => {
   const m = /drobe-v(\d+)/.exec(await text('sw.js'));
   eq(Number(m[1]), W('Errors').BUILD);
 });
+test('Bild-Links werden gemerkt: beim zweiten Mal keine neue Anfrage, je Konto getrennt', async () => {
+  const C = W('Cloud'), user = C.user, P = W('Profile'), asked = [];
+  const sb = { storage: { from: () => ({ createSignedUrls: async (paths) => { asked.push(paths.length); return { data: paths.map((p) => ({ path: p, signedUrl: 'u/' + p + '?' + asked.length })) }; } }) } };
+  try {
+    P.forgetLinks();
+    C.user = () => ({ id: 'a' });
+    const one = await P.thumbUrls(sb, ['x/1', 'x/2']), two = await P.thumbUrls(sb, ['x/1', 'x/2']);
+    eq(two, one);
+    eq(asked, [2]);
+    C.user = () => ({ id: 'b' });
+    await P.thumbUrls(sb, ['x/1']);
+    eq(asked, [2, 1], 'anderes Konto braucht eigene Links');
+  } finally { C.user = user; P.forgetLinks(); }
+});
+
 test('sw.js cached alle Skripte aus index.html', async () => {
   const sw = await text('sw.js'), html = await text('index.html');
   const list = [...html.matchAll(/<script src="([a-z-]+\.js)"/g)].map((x) => x[1]).filter((f) => !f.startsWith('vendor'));
-  const missing = list.filter((f) => !sw.includes("'" + f.replace('.js', '') + "'") && !sw.includes("'" + f + "'"));
+  const names = /const F = \[\.\.\.'([^']+)'/.exec(sw)[1].split(' '); // die Namensliste in sw.js
+  const missing = list.filter((f) => !names.includes(f.replace('.js', '')));
   eq(missing, []);
 });
 test('alle Skripte aus index.html lassen sich laden', async () => {

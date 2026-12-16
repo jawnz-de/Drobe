@@ -459,6 +459,18 @@ const newerBuild = (text, current) => { const m = /const BUILD = (\d+)/.exec(tex
 // Beschäftigt: Dann nie von selbst neu laden, damit nichts verloren geht
 const appBusy = () => !!document.querySelector('dialog[open]') || $('view-builder').classList.contains('active')
   || [...document.querySelectorAll('textarea, input:not([type=checkbox]):not([type=radio]):not([type=color]):not([type=range]):not([type=file])')].some((f) => f.offsetParent && f.value);
+// Die Seite startet aus dem Speicher (sw.js): vor dem Neuladen erst die neue Version holen, sonst käme wieder die alte
+async function reloadNew() {
+  try {
+    const reg = await navigator.serviceWorker.getRegistration();
+    if (reg) {
+      await reg.update();
+      const sw = reg.installing || reg.waiting;
+      if (sw) await Promise.race([new Promise((ok) => sw.addEventListener('statechange', () => { if (sw.state === 'activated' || sw.state === 'redundant') ok(); })), new Promise((ok) => setTimeout(ok, 8000))]);
+    }
+  } catch (e) { /* dann einfach neu laden */ }
+  location.reload();
+}
 (() => {
   if (window.Capacitor) return; // die iPhone-App bringt ihre Dateien selbst mit
   let last = 0;
@@ -471,11 +483,11 @@ const appBusy = () => !!document.querySelector('dialog[open]') || $('view-builde
     // beim Zurückkommen von selbst neu laden, je Version höchstens einmal (sonst Endlosschleife bei hartnäckig altem Cache)
     let tried = false;
     try { tried = sessionStorage.getItem('jawnz-neu') === String(build); } catch (e) { tried = true; }
-    if (returning && !tried && !appBusy()) { try { sessionStorage.setItem('jawnz-neu', String(build)); } catch (e) { /* egal */ } location.reload(); return; }
+    if (returning && !tried && !appBusy()) { try { sessionStorage.setItem('jawnz-neu', String(build)); } catch (e) { /* egal */ } reloadNew(); return; }
     if (document.querySelector('.update-hint')) return;
     const b = document.createElement('button');
     b.type = 'button'; b.className = 'btn primary update-hint'; b.textContent = 'Neue Version: neu laden';
-    b.onclick = () => location.reload();
+    b.onclick = () => { b.disabled = true; reloadNew(); };
     document.body.append(b);
   }
   document.addEventListener('visibilitychange', () => { if (document.visibilityState === 'visible') check(true); });

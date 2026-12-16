@@ -1,25 +1,25 @@
 // Offline-Cache, 1500 Byte
-const CACHE = 'drobe-v544', KI = 'jawnz-ki2';
-const JS = ['colors','begriffe','profile','cloud','schatten','core','details','comments','imaging','feed','closet','search','upload','item','outfits','saved','settings','start','errors','i18n'].map((n) => n + '.js');
-const FILES = ['./', 'index.html', 'hilfe.html', 'style.css', ...JS, 'vendor/supabase.js', 'manifest.webmanifest',
-  ...['icon-192','icon-512','icon-maskable-512','apple-touch-icon','favicon-32'].map((n) => `icons/${n}.png`)];
-const on = (t, f) => self.addEventListener(t, f);
-on('install', (e) => e.waitUntil(caches.open(CACHE).then((c) => c.addAll(FILES)).then(() => self.skipWaiting())));
-on('activate', (e) => e.waitUntil(caches.keys()
-  .then((l) => Promise.all(l.map((k) => k === CACHE || k === KI || caches.delete(k))))
-  .then(() => self.clients.claim())));
-on('fetch', (e) => {
-  const req = e.request, url = new URL(req.url), hit = () => caches.match(req);
-  if (req.method !== 'GET') return;
-  const keep = (name) => (res) => {
-    const copy = res.clone();
-    if (res.ok) caches.open(name).then((c) => c.put(req, copy)).catch(() => {});
-    return res;
-  };
-  if (url.href.includes('/vendor/ai/'))
-    e.respondWith(hit().then((h) => h || fetch(req).then(keep(KI))));
-  else if (url.origin === location.origin)
-    e.respondWith(fetch(req, { cache: 'no-cache' }).then(keep(CACHE))
-      .catch(() => hit().then((h) => h || caches.match('index.html'))));
-});
-//-----------------------------------
+const C = 'drobe-v545', KI = 'jawnz-ki2', S = self;
+const F = [...'errors i18n colors begriffe profile cloud schatten core details comments imaging feed closet search upload item outfits saved settings start'.split(' ').map((n) => n + '.js'),
+  ...'./ index.html hilfe.html style.css vendor/supabase.js manifest.webmanifest'.split(' ')];
+const L = F.map((f) => new URL(f, location).href), open = (n = C) => caches.open(n);
+S.oninstall = (e) => e.waitUntil(open().then((c) => c.addAll(F.map((f) => new Request(f, { cache: 'no-cache' })))).then(() => S.skipWaiting()));
+S.onactivate = (e) => e.waitUntil(caches.keys()
+  .then((l) => Promise.all(l.map((k) => k === C || k === KI || caches.delete(k))))
+  .then(() => S.clients.claim()));
+S.onfetch = (e) => {
+  const q = e.request, u = q.url, hit = () => caches.match(q), o = location.origin + '/';
+  if (q.method !== 'GET') return;
+  const net = (n, i) => fetch(q, i).then((r) => {
+    const x = r.clone();
+    if (r.ok) open(n).then((c) => c.put(q, x)).catch(() => {});
+    return r;
+  });
+  const up = () => net(C, { cache: 'no-cache' }).catch(() => hit().then((h) => h || caches.match('index.html')));
+  if (u.includes('/vendor/ai/')) e.respondWith(hit().then((h) => h || net(KI)));
+  // Sofort aus dem Speicher
+  else if (L.includes(u) && q.cache !== 'no-store')
+    e.respondWith(open().then((c) => c.match(q)).then((h) => (h && !h.redirected ? h : up())));
+  else if (u.startsWith(o)) e.respondWith(up());
+};
+//-------

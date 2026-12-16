@@ -52,6 +52,24 @@ const Profile = (() => {
   let started = false;
 
   /* ---------- Öffentliche Ansicht ---------- */
+  // Bild-Links 50 Minuten merken (sie gelten 60): beim gleichen Link nimmt der Browser das Foto aus seinem Speicher
+  const LINKS = 'jawnz-links', LINK_MS = 50 * 60 * 1000;
+  let links = null; // { uid, map: { pfad: [link, bis] } }, je Konto getrennt
+  async function signPaths(sb, paths) {
+    const uid = (Cloud.user() || {}).id || '', now = Date.now();
+    if (!links) { try { links = JSON.parse(localStorage.getItem(LINKS)); } catch (e) { /* neu anfangen */ } }
+    if (!links || links.uid !== uid) links = { uid, map: {} };
+    const map = links.map, out = {}, ask = [];
+    for (const p of paths) { if (map[p] && map[p][1] > now) out[p] = map[p][0]; else ask.push(p); }
+    if (!ask.length) return out;
+    const { data } = await sb.storage.from('images').createSignedUrls(ask, 3600);
+    for (const r of data || []) if (r.signedUrl && r.path) { out[r.path] = r.signedUrl; map[r.path] = [r.signedUrl, now + LINK_MS]; }
+    const keep = Object.entries(map).filter(([, v]) => v[1] > now).slice(-1000);
+    links.map = Object.fromEntries(keep);
+    try { localStorage.setItem(LINKS, JSON.stringify(links)); } catch (e) { /* Speicher voll: dann nur für diesen Besuch */ }
+    return out;
+  }
+  const forgetLinks = () => { links = null; try { localStorage.removeItem(LINKS); } catch (e) { /* egal */ } };
   async function signedUrls(sb, paths) {
     const out = {};
     for (let attempt = 0; attempt < 3; attempt++) { // fehlende Links (kurzer Netzfehler) werden noch zweimal angefragt
@@ -60,8 +78,7 @@ const Profile = (() => {
       if (attempt) await new Promise((r) => setTimeout(r, 600 * attempt));
       for (let i = 0; i < todo.length; i += 200) {
         try {
-          const { data } = await sb.storage.from('images').createSignedUrls(todo.slice(i, i + 200), 3600);
-          for (const r of data || []) if (r.signedUrl) out[r.path] = r.signedUrl;
+          Object.assign(out, await signPaths(sb, todo.slice(i, i + 200)));
         } catch (e) { /* nächster Versuch */ }
       }
     }
@@ -75,8 +92,8 @@ const Profile = (() => {
     for (let i = 0; i < uniq.length; i += 200) {
       try {
         const part = uniq.slice(i, i + 200);
-        const { data } = await sb.storage.from('images').createSignedUrls(part.map((x) => x + '-t'), 3600);
-        for (const r of data || []) if (r.signedUrl && r.path) out[r.path.slice(0, -2)] = r.signedUrl;
+        const got = await signPaths(sb, part.map((x) => x + '-t'));
+        for (const [path, url] of Object.entries(got)) out[path.slice(0, -2)] = url;
       } catch (e) { /* dann das große Bild */ }
     }
     const rest = uniq.filter((x) => !out[x]);
@@ -2447,5 +2464,5 @@ const Profile = (() => {
     return list.map((r) => urls[r.path]).filter(Boolean);
   }
 
-  return { thumbUrls, welcomePics, historyParts, legitBox, showOwnItem, refreshOwnItem, avatarFor, reportComment: (user, comment) => askReport(user, null, comment), paintOwnAvatars, nameTag, loadAdminNames, getOwnBio: () => ownBio, loadPeople, loadOrders, openPeople, openUserChat, openBrand, leave, start, search, fetchItems, showItems, feed, feedStage, showFeed, loadInbox, leaveThread, openThread };
+  return { thumbUrls, forgetLinks, welcomePics, historyParts, legitBox, showOwnItem, refreshOwnItem, avatarFor, reportComment: (user, comment) => askReport(user, null, comment), paintOwnAvatars, nameTag, loadAdminNames, getOwnBio: () => ownBio, loadPeople, loadOrders, openPeople, openUserChat, openBrand, leave, start, search, fetchItems, showItems, feed, feedStage, showFeed, loadInbox, leaveThread, openThread };
 })();
