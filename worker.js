@@ -102,10 +102,10 @@ async function profilePage(user) {
   return htmlResponse(html({
     title: `@${d.username} | JAWNZ`,
     desc: parts.join(' · '),
-    image: `${SITE}/og/u/${encodeURIComponent(d.username)}.jpg?v=2`,
+    image: `${SITE}/og/u/${encodeURIComponent(d.username)}.jpg?v=3`,
     path: `/@${d.username}`,
     hash: `/u/${d.username}`,
-    size: 800,
+    size: 180, // klein wie die Vorschau von jawnz.de: unter 300 Pixeln zeigt WhatsApp nur das kleine Bild neben dem Text
   }));
 }
 
@@ -123,7 +123,7 @@ async function storageImage(path) {
   return r.ok ? r : null;
 }
 
-// Teile quadratisch auf hellem Grund (1200 × 1200), Profilbilder gefüllt (800 × 800), Outfits ganz und quadratisch, der Rand in ihrer
+// Teile quadratisch auf hellem Grund (1200 × 1200), Profilbilder gefüllt und klein (180 × 180), Outfits ganz und quadratisch, der Rand in ihrer
 // Hintergrundfarbe (sonst füllt WhatsApp die Seiten neben dem Hochformat grau);
 // ohne Bild-Dienst oder bei Fehler das Original
 async function asCard(env, resp, size = 1200, fit = 'pad', background = '#f1f1f1') {
@@ -147,9 +147,9 @@ async function ogImage(env, req, kind, user, id) {
     const m = typeof av === 'string' && /^data:image\/jpeg;base64,([A-Za-z0-9+/=]+)$/.exec(av);
     if (m) {
       const bin = Uint8Array.from(atob(m[1]), (c) => c.charCodeAt(0));
-      return asCard(env, new Response(bin, { headers: { 'content-type': 'image/jpeg' } }), 800, 'cover');
+      return asCard(env, new Response(bin, { headers: { 'content-type': 'image/jpeg' } }), 180, 'cover');
     }
-    return logo(env, req); // kein (oder animiertes) Profilbild
+    return env.ASSETS.fetch(new Request(new URL('/icons/apple-touch-icon.png', req.url))); // kein (oder animiertes) Profilbild: kleines Zeichen
   }
   let path = null, bg = '#ffffff';
   if (kind === 'i') {
