@@ -2348,5 +2348,7 @@ body:not(.guest) .web-lang { display: none; }
 .photo-x::before { width: 12px; height: 12px; }
 .photo-add::before { width: 26px; height: 26px; }
 
-/* Computer: gemerkte Herzen sind nicht ausgefüllt, nur rot umrandet */
-@media (min-width: 701px) { .heart-btn.on svg path, .item-stats .stat-ic.heart path { fill: none; } }
+/* Herz im Merken-Knopf: gleiche Form leer und ausgefüllt */
+.btn-heart { display: inline-flex; margin-right: 6px; vertical-align: -4px; }
+.btn-heart svg { width: 18px; height: 18px; }
+.btn .btn-heart + span { margin: 0; }
