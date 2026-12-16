@@ -198,7 +198,19 @@ function likeBadge(n) {
   return b;
 }
 // Block auf der Teil-Seite: Likes für alle, Aufrufe nur wenn `own` (eigenes öffentliches Teil). box.bump(±1) passt die Likes nach „Merken“ an.
-function itemStatsBox(owner, id, own) {
+// Zahlen zu eigenen Teilen (Likes, Aufrufe, Legit-Check) vom letzten Mal: sie stehen sofort da, nichts schiebt sich nachträglich rein
+const itemNumbers = {
+  get(id) { try { return JSON.parse(localStorage.getItem('jawnz-zahlen'))[id] || {}; } catch (e) { return {}; } },
+  set(id, patch) {
+    try {
+      const all = JSON.parse(localStorage.getItem('jawnz-zahlen')) || {};
+      all[id] = { ...all[id], ...patch };
+      localStorage.setItem('jawnz-zahlen', JSON.stringify(all));
+    } catch (e) { /* dann beim nächsten Mal wieder mit 0 */ }
+  },
+};
+// sofort (Fenster des eigenen Teils): beide Zeilen stehen gleich mit den Zahlen vom letzten Mal da
+function itemStatsBox(owner, id, own, sofort) {
   const box = document.createElement('div');
   box.className = 'item-stats';
   box.hidden = true;
@@ -221,13 +233,18 @@ function itemStatsBox(owner, id, own) {
     box.hidden = likes.hidden && views.hidden;
   };
   box.bump = (d) => { if (loaded) { n = Math.max(0, n + d); paint(); } };
-  fetchLikes([owner + '/' + id]).then((got) => { if (!got) return; n = got[owner.toLowerCase() + '/' + id] || got[owner + '/' + id] || 0; loaded = true; paint(); });
+  const showViews = (v) => {
+    views.replaceChildren(icon('eye'), label(viewLabel(v)));
+    views.hidden = false;
+    box.hidden = false;
+  };
+  if (own && sofort) { const last = itemNumbers.get(id); n = last.likes || 0; paint(); showViews(last.views || 0); }
+  fetchLikes([owner + '/' + id]).then((got) => { if (!got) return; n = got[owner.toLowerCase() + '/' + id] || got[owner + '/' + id] || 0; loaded = true; paint(); if (own) itemNumbers.set(id, { likes: n }); });
   if (own && Cloud.client() && navigator.onLine) {
     Cloud.client().rpc('item_views', { p_id: id }).then((r) => {
       if (r.error || r.data == null) return;
-      views.replaceChildren(icon('eye'), label(viewLabel(Number(r.data))));
-      views.hidden = false;
-      box.hidden = false;
+      showViews(Number(r.data));
+      itemNumbers.set(id, { views: Number(r.data) });
     }, () => {});
   }
   return box;

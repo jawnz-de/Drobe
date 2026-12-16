@@ -122,7 +122,7 @@ function buildItemView(it) {
   if (it.note) v.append(noteBlock(it.note));
   if (Array.isArray(it.history) && it.history.length) v.append(ownHistory(it));
   const me = Cloud.user();
-  if (me && visOf(it) !== 'private') v.insertBefore(itemStatsBox(me.name, it.id, true), dl); // Likes und Aufrufe
+  if (me && visOf(it) !== 'private') v.insertBefore(itemStatsBox(me.name, it.id, true, true), dl); // Likes und Aufrufe
   if (me && visOf(it) !== 'private') v.append(Profile.legitBox(me.name, it.id, true, true, () => {}, () => v.contains(h))); // wie die anderen abgestimmt haben
   if (me) v.append(commentsBox(me.name, it.id));
 }
@@ -165,6 +165,11 @@ function openItemDialog(it) {
   buildItemView(it);
   setViewing(true);
   dlg.showModal();
+  if (matchMedia('(min-width: 701px)').matches) { // sonst bekommt der erste Knopf weiter unten den Fokus und das Fenster springt dorthin
+    dlg.tabIndex = -1;
+    dlg.focus({ preventScroll: true });
+    dlg.scrollTop = 0;
+  }
   growIn(dlg);
 }
 $('itemForm').addEventListener('submit', async (e) => {

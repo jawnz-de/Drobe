@@ -1959,7 +1959,7 @@ body:not(.guest) .web-lang { display: none; }
 #itemDialog .up-preview img.plain { mix-blend-mode: normal !important; }
 /* Computer: das eigene Teil steht sofort in fester Größe da und blendet nur ein. Nachladendes (Bild, Legit-Check, Kommentare) schiebt nichts,
    und ohne Zoom-Bewegung bleiben die Ecken von Anfang an rund */
-@media (min-width: 701px) { #itemDialog.viewing[open] { height: min(820px, 92vh); height: min(820px, 92dvh); animation: fade-bg .2s var(--ease-out); } }
+@media (min-width: 701px) { #itemDialog.viewing[open] { height: min(820px, 92vh); height: min(820px, 92dvh); animation: fade-bg .2s var(--ease-out); outline: none; } }
 
 /* Galerie auf der Teil-Seite */
 .gallery { min-width: 0; }
