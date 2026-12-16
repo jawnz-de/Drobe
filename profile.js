@@ -501,7 +501,12 @@ const Profile = (() => {
       if (!vote) return;
       box.append(el('p', 'muted small legit-note', 'Dein Name ist bei deiner Stimme für Mitglieder sichtbar.'));
     };
-    if (navigator.onLine) sb.rpc('legit_info', { p_username: owner, p_id: id }).then((r) => { if (!r.error) render(r.data); }, () => {}); // Migration 0052 fehlt noch: dann ohne Legit-Check
+    if (own) render(itemNumbers.get(id).legit || { real: 0, fake: 0 }); // beim eigenen Teil gleich da, die Antwort ersetzt nur die Zahlen
+    if (navigator.onLine) sb.rpc('legit_info', { p_username: owner, p_id: id }).then((r) => {
+      if (r.error) return; // Migration 0052 fehlt noch: dann ohne Legit-Check
+      render(r.data);
+      if (own && r.data) itemNumbers.set(id, { legit: r.data });
+    }, () => {});
     return box;
   }
 

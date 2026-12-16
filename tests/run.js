@@ -2706,6 +2706,15 @@ test('Eigenes Teil ohne Likes: Besitzer sieht „0 Personen“, Fremde sehen nic
     eq(other.hidden, true);
   });
 });
+test('Fenster des eigenen Teils: Zahlen vom letzten Mal stehen sofort da', async () => {
+  await withStats(statsServer({ 'ich/sofort': 2 }, 9), { id: 'me', name: 'ich' }, async () => {
+    const first = W('itemStatsBox')('ich', 'sofort', true, true);
+    ok(!first.hidden && first.querySelector('.item-views').textContent.includes('Aufrufe'), 'Zeilen fehlen beim Öffnen');
+    ok(await until(() => first.querySelector('.item-views').textContent === '9 Aufrufe' && first.querySelector('.item-likes').textContent.startsWith('2 ')), 'Zahlen kamen nicht an');
+    const again = W('itemStatsBox')('ich', 'sofort', true, true);
+    eq([again.querySelector('.item-likes').textContent, again.querySelector('.item-views').textContent], ['2 Personen haben es gemerkt', '9 Aufrufe']);
+  });
+});
 test('Ohne Likes und ohne Aufrufe-Funktion bleibt der Block weg', async () => {
   await withStats(statsServer({}, 0, { fail: true }), { id: 'me', name: 'ich' }, async () => {
     const box = W('itemStatsBox')('ich', 'a', true);
