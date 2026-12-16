@@ -2440,7 +2440,7 @@ test('Outfit: Teile bleiben beim Verschieben im Fenster', () => {
 test('Geteilte Links: auf jawnz.de kurze Adresse für die Vorschau, sonst mit #', () => {
   const u = W('shareUrl');
   eq([u('i', 'mara', 'a1', 'https://jawnz.de/'), u('o', 'mara', 'b2', 'https://jawnz.de/'), u('u', 'mara', null, 'https://jawnz.de/'), u('i', 'mara', 'a1', 'https://www.jawnz.de/x/')],
-    ['https://jawnz.de/items/mara/a1', 'https://jawnz.de/outfits/mara/b2', 'https://jawnz.de/@mara', 'https://jawnz.de/items/mara/a1']);
+    ['https://jawnz.de/items/mara/a1', 'https://jawnz.de/outfits/mara/b2?v=2', 'https://jawnz.de/@mara', 'https://jawnz.de/items/mara/a1']);
   eq([u('i', 'mara', 'a1', 'http://localhost:5177/'), u('o', 'mara', 'b2', 'http://localhost:5177/'), u('u', 'mara', null, 'http://localhost:5177/')],
     ['http://localhost:5177/#/i/mara/a1', 'http://localhost:5177/#/o/mara/b2', 'http://localhost:5177/#/u/mara']);
 });
