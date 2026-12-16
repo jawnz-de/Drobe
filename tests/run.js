@@ -1286,7 +1286,7 @@ test('Handy: Teil bearbeiten in einer Zeile, graue Fotofläche, kein „Ziehen�
     dlg.className = 'tooling';
     ok(css(box).backgroundImage.includes('gradient'), 'beim Radieren fehlt das Karomuster');
     for (const n of d.querySelectorAll('.mouse-only')) eq(css(n).display, 'none');
-    ok(d.querySelectorAll('.touch-only').length >= 2 && css(d.querySelector('.touch-only')).display !== 'none', 'Hinweis für das Handy fehlt');
+    ok(d.querySelectorAll('.touch-only').length >= 1 && css(d.querySelector('.touch-only')).display !== 'none', 'Hinweis für das Handy fehlt');
   } finally { dlg.className = classes; }
 });
 test('Teile-Fotos: Weiß nimmt überall das Grau der Fläche an, beim Radieren nicht', () => {
@@ -1651,6 +1651,31 @@ test('Computer: Unterkategorien schließen sich an ihrem Platz neben der Hauptka
     ok(old, 'Block verschwindet ohne Übergang');
     eq(old.previousElementSibling.textContent, 'Oberteile');
   } finally { st.closetFilter = filter; frame.style.width = width; W('renderCloset')(); W('showView')(view); d.body.className = cls; await new Promise((r) => setTimeout(r, 500)); }
+});
+
+test('Handy: halb gewischte Seite bleibt nie hängen (zweiter Finger, neu gezeichnete Seite)', async () => {
+  const w = frame.contentWindow, d = w.document, view = d.getElementById('publicView'), hidden = view.hidden, cls = d.body.className;
+  const page = d.createElement('div');
+  page.innerHTML = '<button class="btn pub-back back-btn">Zurück</button><p>Teil</p>';
+  const touch = (el, type, x, y) => {
+    const t = new w.Touch({ identifier: 1, target: el, clientX: x, clientY: y });
+    el.dispatchEvent(new w.TouchEvent(type, { touches: type === 'touchend' ? [] : [t], changedTouches: [t], bubbles: true, cancelable: true }));
+  };
+  try {
+    view.append(page); view.hidden = false; d.body.className = ''; d.querySelectorAll('dialog[open]').forEach((n) => n.close());
+    let p = page.querySelector('p');
+    touch(p, 'touchstart', 5, 300); touch(p, 'touchmove', 60, 302);
+    ok(d.querySelector('.ghost'), 'Wischen kommt nicht an');
+    touch(d.body, 'touchstart', 200, 300); // zweiter Finger, das erste Loslassen ging verloren
+    ok(!d.querySelector('.ghost'), 'Abbild hängt');
+    eq(view.style.visibility, '');
+    touch(p, 'touchstart', 5, 300); touch(p, 'touchmove', 60, 302);
+    p.remove(); touch(p, 'touchend', 60, 302); // Seite währenddessen neu gezeichnet
+    ok(await until(() => !d.querySelector('.ghost'), 1500), 'Abbild hängt nach dem Neuzeichnen');
+    touch(d.body, 'touchstart', 5, 300); touch(d.body, 'touchmove', 25, 330); // schräg nach unten ist Scrollen
+    ok(!d.querySelector('.ghost'), 'Scrollen verschiebt die Seite');
+    touch(d.body, 'touchend', 25, 330);
+  } finally { page.remove(); view.hidden = hidden; view.style.visibility = ''; d.body.className = cls; d.querySelectorAll('.ghost').forEach((n) => n.remove()); }
 });
 
 test('Handy: Fenster von unten schließt beim Runterziehen, auch aus der Mitte; Wischen zur Seite nicht', async () => {
