@@ -623,7 +623,7 @@ const Cloud = (() => {
     };
     $('logoutBtn').onclick = async () => {
       if (typeof Push !== 'undefined') await Push.unregister();
-      if (sb) { try { await sb.auth.signOut(); } catch (e) { /* offline: lokal abmelden reicht */ } }
+      if (sb) { try { Profile.forgetLinks(); await sb.auth.signOut(); } catch (e) { /* offline: lokal abmelden reicht */ } }
       try { localStorage.removeItem('jawnz-last-user'); } catch (e) { /* egal */ }
       if (typeof SavedStore !== 'undefined') await SavedStore.clear(); // Gemerktes nicht für den nächsten auf dem Gerät lassen
       location.reload();
@@ -645,7 +645,7 @@ const Cloud = (() => {
     const { error } = await sb.rpc('delete_my_account');
     if (error) throw error;
     const id = user.id;
-    try { await sb.auth.signOut(); } catch (e) { /* Konto ist ohnehin weg */ }
+    try { Profile.forgetLinks(); await sb.auth.signOut(); } catch (e) { /* Konto ist ohnehin weg */ }
     try { if (typeof db !== 'undefined' && db) db.close(); indexedDB.deleteDatabase('kleiderschrank-u-' + id); } catch (e) { /* egal */ }
     try {
       for (const k of ['jawnz-last-user', 'jawnz-pending-' + id, 'jawnz-showcase-' + id]) localStorage.removeItem(k);
