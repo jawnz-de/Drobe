@@ -1018,6 +1018,19 @@ try { var t = localStorage.getItem('jawnz-theme'); if (t === 'light' || t === 'd
     </div>
 
     <div class="set-panel" data-panel="security" data-title="Sicherheit" hidden>
+      <h3 class="payout-head sec-first">Passwort ändern</h3>
+      <label class="field">Altes Passwort
+        <input type="password" id="pwOld" autocomplete="current-password">
+      </label>
+      <label class="field">Neues Passwort
+        <input type="password" id="pwNew" autocomplete="new-password">
+      </label>
+      <label class="field">Neues Passwort wiederholen
+        <input type="password" id="pwNew2" autocomplete="new-password">
+      </label>
+      <p class="pw-msg" id="pwMsg" role="status"></p>
+      <button class="btn primary full" type="button" id="pwSave">Passwort speichern</button>
+      <h3 class="payout-head">2-Faktor-Authentifizierung</h3>
       <p class="muted small">Zur Sicherheit deines Kontos empfehlen wir eine 2FA mit Google oder Microsoft Authenticator. Sie wird für jedes neue Gerät abgefragt, auf dem du dich anmeldest.</p>
       <div class="mfa-statusrow">
         <p class="pw-msg" id="mfaState" role="status"></p>
@@ -1040,19 +1053,6 @@ try { var t = localStorage.getItem('jawnz-theme'); if (t === 'light' || t === 'd
         </label>
         <button class="btn full danger" type="button" id="mfaDisable">2-Faktor-Anmeldung ausschalten</button>
       </div>
-
-      <h3 class="payout-head">Passwort ändern</h3>
-      <label class="field">Altes Passwort
-        <input type="password" id="pwOld" autocomplete="current-password">
-      </label>
-      <label class="field">Neues Passwort
-        <input type="password" id="pwNew" autocomplete="new-password">
-      </label>
-      <label class="field">Neues Passwort wiederholen
-        <input type="password" id="pwNew2" autocomplete="new-password">
-      </label>
-      <p class="pw-msg" id="pwMsg" role="status"></p>
-      <button class="btn primary full" type="button" id="pwSave">Passwort speichern</button>
     </div>
 
     <div class="set-panel" data-panel="delete" data-title="Konto löschen" hidden>

@@ -2384,3 +2384,4 @@ body:not(.guest) .web-lang { display: none; }
 #adMsg:empty { display: none; }
 .set-panel[data-panel="account"] .btn.full { margin: 0 0 16px; }
 .set-panel[data-panel="account"] .payout-head { margin: 24px 0 8px; }
+.set-panel[data-panel="security"] .sec-first { margin-top: 0; }
