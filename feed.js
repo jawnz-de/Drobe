@@ -194,6 +194,7 @@ function renderMeHead() {
   const u = Cloud.user();
   const name = u ? u.name : '';
   $('meName').textContent = name;
+  Profile.nameTag($('meName'), name); // Admins: roter Name auch im eigenen Profil
   Profile.paintOwnAvatars();
   const n = (k, one, many) => k + ' ' + (k === 1 ? one : many);
   $('meCounts').replaceChildren(...[n(items.length, 'Teil', 'Teile'), n(outfits.length, 'Outfit', 'Outfits')].map((t) => { const s = document.createElement('span'); s.textContent = t; return s; })); // ohne Trennpunkt, der Abstand kommt aus dem CSS
