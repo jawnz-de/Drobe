@@ -238,6 +238,7 @@
 
 <script src="vendor/supabase.js"></script>
 <script src="suggest.js"></script>
+<script src="mfa.js"></script>
 <script>
 (() => {
   const SUPABASE_URL = 'https://elffmxtoxvygziiztjhd.supabase.co';
@@ -249,7 +250,8 @@
   const fmt = (d) => new Date(d).toLocaleString('de-DE', { dateStyle: 'short', timeStyle: 'short' });
   const day = (d) => new Date(d).toLocaleDateString('de-DE');
 
-  const show = (view) => { $('loginView').hidden = view !== 'login'; $('adminView').hidden = view !== 'admin'; };
+  Mfa.ensure();
+  const show = (view) => { $('loginView').hidden = view !== 'login'; $('mfaView').hidden = view !== 'mfa'; $('adminView').hidden = view !== 'admin'; };
   if (!window.supabase) { show('login'); $('loginBtn').disabled = true; $('loginErr').textContent = 'Die Bibliothek konnte nicht geladen werden. Bitte Seite neu laden.'; return; }
   // Eigener Speicherschlüssel: die Verwaltungs-Sitzung überschreibt nie die Sitzung der App (gleiche Domain)
   const sb = window.supabase.createClient(SUPABASE_URL, SUPABASE_KEY, {
@@ -507,6 +509,10 @@
       $('loginErr').textContent = 'Dieses Konto hat keinen Zugriff auf die Verwaltung.';
       return;
     }
+    // Zwei-Faktor ist Pflicht: wer noch keinen zweiten Faktor hat, richtet ihn jetzt ein
+    try {
+      if ((await Mfa.level(sb)).currentLevel !== 'aal2') { await mfaFor(user); return; }
+    } catch (e) { console.error(e); await sb.auth.signOut(); show('login'); $('loginErr').textContent = 'Die Zwei-Faktor-Prüfung ist nicht erreichbar. Bitte später nochmal versuchen.'; return; }
     const helper = role !== 'admin';
     // Helfer sehen nur Meldungen und Legit-Check (lesen) sowie Staff Picks; Gruppen ohne sichtbaren Reiter verschwinden
     document.querySelectorAll('.tabs button').forEach((b) => { b.hidden = helper && !HELPER_TABS.includes(b.dataset.tab); });
@@ -1269,7 +1275,19 @@
     }, loadPicks);
   }
 
+  /* ---------- Zwei-Faktor (Authenticator-App, mfa.js) ---------- */
+  const mfaFor = (user) => Mfa.start(sb, {
+    show: () => show('mfa'), done: () => enter(user),
+    cancel: async () => { leaving = true; try { await sb.auth.signOut(); show('login'); $('loginErr').textContent = ''; } finally { setTimeout(() => { leaving = false; }, 50); } },
+  });
+
   /* ---------- Anmeldung ---------- */
+  // Nach dem Passwort: hat das Konto schon einen zweiten Faktor, zuerst den Code abfragen, sonst weiter (enter verlangt das Einrichten)
+  async function afterPassword(user) {
+    const lvl = await Mfa.level(sb).catch(() => null);
+    if (lvl && lvl.currentLevel !== 'aal2' && lvl.nextLevel === 'aal2') return mfaFor(user);
+    return enter(user);
+  }
   $('loginForm').onsubmit = async (ev) => {
     ev.preventDefault();
     $('loginErr').textContent = '';
@@ -1278,7 +1296,7 @@
       const { data, error } = await sb.auth.signInWithPassword({ email: $('email').value.trim(), password: $('pass').value });
       if (error) throw error;
       $('pass').value = '';
-      await enter(data.user);
+      await afterPassword(data.user);
     } catch (e) { $('loginErr').textContent = 'Anmeldung fehlgeschlagen. E-Mail oder Passwort stimmt nicht.'; }
     $('loginBtn').disabled = false;
   };
@@ -1290,7 +1308,7 @@
   (async () => {
     let session = null;
     try { session = (await sb.auth.getSession()).data.session; } catch (e) { /* offline */ }
-    if (session) enter(session.user); else show('login');
+    if (session) afterPassword(session.user).catch((e) => { console.error(e); show('login'); }); else show('login');
   })();
 })();
 </script>
