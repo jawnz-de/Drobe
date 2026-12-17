@@ -383,6 +383,8 @@ const Cloud = (() => {
   function bindMfaUi() {
     document.querySelector('[data-open=security]').addEventListener('click', mfaRefresh);
     const fail = (ex) => { $('mfaState').className = 'pw-msg err'; $('mfaState').textContent = mfaError(ex); };
+    $('mfaHelpBtn').onclick = () => $('mfaHelpDialog').showModal();
+    $('mfaHelpClose').onclick = () => $('mfaHelpDialog').close();
     $('mfaStart').onclick = async () => {
       $('mfaStart').disabled = true;
       try {

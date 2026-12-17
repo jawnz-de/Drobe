@@ -998,7 +998,10 @@ try { var t = localStorage.getItem('jawnz-theme'); if (t === 'light' || t === 'd
 
     <div class="set-panel" data-panel="security" data-title="Sicherheit" hidden>
       <p class="muted small">Zur Sicherheit deines Kontos empfehlen wir eine 2FA mit Google oder Microsoft Authenticator. Sie wird für jedes neue Gerät abgefragt, auf dem du dich anmeldest.</p>
-      <p class="pw-msg" id="mfaState" role="status"></p>
+      <div class="mfa-statusrow">
+        <p class="pw-msg" id="mfaState" role="status"></p>
+        <button class="icon mfa-help" type="button" id="mfaHelpBtn" aria-label="Hilfe zur 2-Faktor-Anmeldung">?</button>
+      </div>
       <button class="btn primary full" type="button" id="mfaStart" hidden>2-Faktor-Anmeldung einrichten</button>
       <div id="mfaSetup" hidden>
         <p>Öffne die Authenticator-App, tippe auf „+“ und scanne diesen QR-Code.</p>
@@ -1081,6 +1084,29 @@ try { var t = localStorage.getItem('jawnz-theme'); if (t === 'light' || t === 'd
       <span class="spacer"></span>
       <button class="btn x-close" type="button" id="settingsClose">Schließen</button>
     </div>
+  </form>
+</dialog>
+
+<dialog id="mfaHelpDialog" class="bsheet">
+  <form method="dialog" onsubmit="return false">
+    <div class="legal-body mfa-help-body">
+      <h2>So richtest du die 2FA ein</h2>
+      <h3>1. App laden</h3>
+      <p>Lade eine Authenticator-App auf dein Handy. Eine davon reicht:</p>
+      <ul>
+        <li><b>Google Authenticator</b> (App Store oder Google Play)</li>
+        <li><b>Microsoft Authenticator</b> (App Store oder Google Play)</li>
+      </ul>
+      <h3>2. Konto hinzufügen</h3>
+      <p>Tippe hier in JAWNZ auf „2-Faktor-Anmeldung einrichten“. Öffne dann die Authenticator-App, tippe auf „+“ und scanne den QR-Code. Am selben Gerät kannst du stattdessen den Schlüssel unter dem QR-Code in der App eintippen.</p>
+      <h3>3. Code bestätigen</h3>
+      <p>Die App zeigt jetzt einen 6-stelligen Code, der sich alle 30 Sekunden ändert. Gib ihn in JAWNZ ein und tippe auf „Bestätigen und einschalten“. Fertig.</p>
+      <h3>Beim Anmelden</h3>
+      <p>Meldest du dich auf einem neuen Gerät an, fragt JAWNZ nach dem aktuellen Code aus der App. Danach auf diesem Gerät nicht mehr, bis du dich abmeldest.</p>
+      <h3>Wichtig</h3>
+      <p>Behalte die Authenticator-App. Ohne sie kommst du auf einem neuen Gerät nicht mehr ins Konto.</p>
+    </div>
+    <button class="btn full x-close" type="button" id="mfaHelpClose">Schließen</button>
   </form>
 </dialog>
 
