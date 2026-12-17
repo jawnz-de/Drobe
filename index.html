@@ -992,7 +992,29 @@ try { var t = localStorage.getItem('jawnz-theme'); if (t === 'light' || t === 'd
       <div class="account">
         <div><span class="muted small">Angemeldet als</span><br><strong id="accName"></strong><br><span class="muted small" id="syncStatus"></span></div>
       </div>
-      <button class="btn full" type="button" id="syncNowBtn">Jetzt synchronisieren</button>
+      <h3 class="payout-head">Deine Adresse</h3>
+      <p class="muted small">Damit sind Name und Lieferadresse beim Kaufen schon ausgefüllt. Du kannst sie dort jederzeit ändern. Den Verkäufer sehen sie erst nach der Zahlung.</p>
+      <div class="row2">
+        <label class="field">Vorname
+          <input type="text" id="adVorname" autocomplete="given-name" maxlength="60">
+        </label>
+        <label class="field">Nachname
+          <input type="text" id="adName" autocomplete="family-name" maxlength="60">
+        </label>
+      </div>
+      <label class="field">Straße und Hausnummer
+        <input type="text" id="adStrasse" autocomplete="address-line1" maxlength="100">
+      </label>
+      <div class="row2">
+        <label class="field">PLZ
+          <input type="text" id="adPlz" inputmode="numeric" autocomplete="postal-code" maxlength="5">
+        </label>
+        <label class="field">Ort
+          <input type="text" id="adOrt" autocomplete="address-level2" maxlength="60">
+        </label>
+      </div>
+      <p class="pw-msg" id="adMsg" role="status"></p>
+      <button class="btn primary full" type="button" id="adSave">Adresse speichern</button>
       <button class="btn full danger" type="button" data-open="delete">Konto löschen</button>
     </div>
 
@@ -1133,7 +1155,7 @@ try { var t = localStorage.getItem('jawnz-theme'); if (t === 'light' || t === 'd
         <p>Finn Freund, <a href="mailto:info@jawnz.de">info@jawnz.de</a></p>
         <h3>Welche Daten verarbeitet werden</h3>
         <ul>
-          <li><b>Konto:</b> E-Mail-Adresse, Benutzername und Passwort. Das Passwort wird nur als Hash gespeichert. Die E-Mail-Adresse dient zur Bestätigung und zum Zurücksetzen des Passworts und ist für andere nicht sichtbar. Der Benutzername ist für andere sichtbar.</li>
+          <li><b>Konto:</b> E-Mail-Adresse, Benutzername und Passwort. Wenn du es in den Einstellungen einträgst, speichern wir außerdem deinen Namen und deine Lieferadresse, damit sie beim Kaufen schon ausgefüllt sind. Das Passwort wird nur als Hash gespeichert. Die E-Mail-Adresse dient zur Bestätigung und zum Zurücksetzen des Passworts und ist für andere nicht sichtbar. Der Benutzername ist für andere sichtbar.</li>
           <li><b>Inhalte:</b> Fotos und Angaben zu deinen Teilen und Outfits sowie dein Profiltext (Über mich) und dein Profilbild. Neue Teile und Outfits sind auf „Öffentlich“ voreingestellt; du kannst das beim Anlegen und jederzeit danach auf „Privat“ stellen. Andere sehen Teile und Outfits, die auf „Öffentlich“ oder „Zum Verkauf“ stehen, bei solchen Teilen auch deine Notizen. Profiltext und Profilbild sind für andere immer sichtbar.</li>
           <li><b>Kommunikation:</b> Nachrichten und Fotos in Unterhaltungen sowie Meldungen. Sie sind nur für die Beteiligten und bei Meldungen für die Moderation sichtbar.</li>
           <li><b>Kommentare:</b> Was du unter Teilen schreibst, mit Datum. Kommentare sind mit deinem Benutzernamen für alle sichtbar, die das Teil sehen können. Du kannst deine Kommentare jederzeit löschen; auch die Person, der das Teil gehört, und die Moderation können sie entfernen.</li>

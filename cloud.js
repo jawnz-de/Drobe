@@ -426,6 +426,21 @@ const Cloud = (() => {
     };
   }
 
+  // Gespeicherte Adresse des Kontos (oder null)
+  async function address() {
+    if (!sb) return null;
+    try {
+      const a = ((await sb.auth.getSession()).data.session?.user?.user_metadata || {}).adresse;
+      return a && typeof a === 'object' ? a : null;
+    } catch (e) { return null; }
+  }
+  async function fillAddress() {
+    const a = (await address()) || {};
+    $('adVorname').value = a.vorname || ''; $('adName').value = a.name || ''; $('adStrasse').value = a.strasse || '';
+    $('adPlz').value = a.plz || ''; $('adOrt').value = a.ort || '';
+    $('adMsg').textContent = '';
+  }
+
   /* ---------- Anmeldung ---------- */
   const cleanName = (s) => s.trim().toLowerCase();
   const NAME_OK = /^[a-z0-9._-]{3,20}$/;
@@ -703,9 +718,20 @@ const Cloud = (() => {
         err.textContent = authError(ex);
       } finally { $('authSubmit').disabled = false; }
     };
-    $('syncNowBtn').onclick = async () => {
-      if (!navigator.onLine) return toast('Keine Verbindung');
-      await sync();
+    // Konto → Adresse: liegt bei der Anmeldung (user_metadata), damit sie auf jedem Gerät da ist und die Kasse sie vorausfüllt
+    document.querySelector('[data-open=account]').addEventListener('click', fillAddress);
+    $('adSave').onclick = async () => {
+      const msg = $('adMsg');
+      msg.className = 'pw-msg err';
+      const adresse = { vorname: $('adVorname').value.trim(), name: $('adName').value.trim(), strasse: $('adStrasse').value.trim(), plz: $('adPlz').value.trim(), ort: $('adOrt').value.trim() };
+      if (adresse.plz && !/^\d{5}$/.test(adresse.plz)) { msg.textContent = 'Die PLZ hat 5 Ziffern.'; return; }
+      if (!sb || !navigator.onLine) { msg.textContent = 'Dafür brauchst du eine Internetverbindung.'; return; }
+      $('adSave').disabled = true;
+      try {
+        const { error } = await sb.auth.updateUser({ data: { adresse } });
+        if (error) throw error;
+        msg.className = 'pw-msg'; msg.textContent = 'Gespeichert.';
+      } catch (ex) { msg.textContent = authError(ex); } finally { $('adSave').disabled = false; }
     };
     $('pwSave').onclick = async () => {
       const msg = $('pwMsg');
@@ -851,5 +877,5 @@ const Cloud = (() => {
     if (!sb || !user || readPending()[kind + '/' + id]) return null;
     try { const res = await sb.storage.from('images').download(`${user.id}/${kind}-${id}`); return res.error ? null : res.data; } catch (e) { return null; }
   }
-  return { boot, queue, SCHEMA, url: SUPABASE_URL, fetchImage, client: () => sb, user: () => user, sync, showAuth, showWelcome, closeWelcome, deleteAccount };
+  return { boot, queue, address, SCHEMA, url: SUPABASE_URL, fetchImage, client: () => sb, user: () => user, sync, showAuth, showWelcome, closeWelcome, deleteAccount };
 })();

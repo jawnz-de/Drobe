@@ -709,7 +709,9 @@ const Kasse = (() => {
       elements = stripe.elements({ mode: 'payment', amount: variante().gesamt, currency: 'eur', paymentMethodTypes: ['card'], onBehalfOf: d.konto, appearance: appearance() });
       // Adressfeld mit Vorschlägen beim Tippen (Google, mit dem Schlüssel von Stripe: nur zusammen mit dem Zahlungsfeld).
       // Modus „billing“: Die Lieferadresse an der Zahlung setzt schon die Funktion „kauf“, das Feld darf sie nicht nochmal schicken.
-      const a = d.adresse;
+      // Zuerst die Adresse aus dem Konto (Einstellungen → Konto), sonst die vom letzten Kauf
+      const m = await Cloud.address();
+      const a = m && (m.strasse || m.plz || m.ort || m.name) ? { name: [m.vorname, m.name].filter(Boolean).join(' '), strasse: m.strasse, plz: m.plz, ort: m.ort } : d.adresse;
       adressFeld = elements.create('address', { mode: 'billing', allowedCountries: ['DE'],
         defaultValues: a ? { name: a.name, address: { line1: a.strasse, postal_code: a.plz, city: a.ort, country: 'DE' } } : { address: { country: 'DE' } } });
       adressFeld.mount('#ksAdresse');
