@@ -455,6 +455,7 @@ const Cloud = (() => {
     if (/Ungültiger Benutzername/i.test(m)) return 'Benutzername: 3 bis 20 Zeichen, nur Buchstaben, Zahlen, Punkt, Strich und Unterstrich.';
     if (/database error saving new user/i.test(m)) return 'Die Registrierung wurde abgelehnt. Lade die Seite neu und prüfe deinen Zugangscode.';
     if (/password/i.test(m)) return 'Das Passwort ist zu schwach. Nimm mindestens 8 Zeichen.';
+    if (/session missing|not authenticated|jwt/i.test(m)) return 'Du bist nicht angemeldet. Melde dich an und versuche es noch einmal.';
     if (/rate limit|too many/i.test(m)) return 'Zu viele Versuche. Bitte warte kurz.';
     if (/fetch|network/i.test(m)) return 'Keine Verbindung. Prüfe dein Internet.';
     return 'Das hat nicht geklappt: ' + m;
@@ -726,6 +727,7 @@ const Cloud = (() => {
       const adresse = { vorname: $('adVorname').value.trim(), name: $('adName').value.trim(), strasse: $('adStrasse').value.trim(), plz: $('adPlz').value.trim(), ort: $('adOrt').value.trim() };
       if (adresse.plz && !/^\d{5}$/.test(adresse.plz)) { msg.textContent = 'Die PLZ hat 5 Ziffern.'; return; }
       if (!sb || !navigator.onLine) { msg.textContent = 'Dafür brauchst du eine Internetverbindung.'; return; }
+      if (!user || !(await sb.auth.getSession()).data.session) { msg.textContent = 'Du bist nicht angemeldet. Melde dich an und versuche es noch einmal.'; return; }
       $('adSave').disabled = true;
       try {
         const { error } = await sb.auth.updateUser({ data: { adresse } });
