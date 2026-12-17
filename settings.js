@@ -483,6 +483,7 @@ const Payout = (() => {
   function uebersicht(s) {
     const fertig = !!(s && s.konto && s.details_submitted);
     $('poKarte').hidden = !fertig;
+    $('payoutInfo').hidden = fertig; // der Erklärtext ist nur für alle, die noch nichts eingerichtet haben
     if (!fertig) { $('payoutVerwalten').hidden = true; $('payoutVerwalten').replaceChildren(); return; }
     const a = s.angaben || {};
     $('poName').textContent = a.name || '';
