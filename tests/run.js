@@ -43,9 +43,11 @@ test('sizeMatches: Jacken zeigt nur Kleidergrößen und One Size', () => eq(W('s
 test('sizeMatches: Hosen zeigt W-Größen und Kleidergrößen', () => eq(W('sizeMatches')('', 'Hosen').map(([g]) => g), ['Kleidung', 'Hosen', 'Einheitsgröße']));
 test('sizeMatches: Caps, Gürtel, Taschen und Schmuck zeigen nur One Size', () => ['Caps', 'Gürtel', 'Taschen', 'Schmuck'].forEach((c) => eq(W('sizeMatches')('', c), [['Einheitsgröße', ['One Size']]], c)));
 test('sizeMatches: One Size steht ganz unten', () => { const g = W('sizeMatches')('', 'Jacken'); eq(g[g.length - 1][1], ['One Size']); });
-test('sizeMatches: Schuhgrößen 36 bis 48', () => { const s = W('sizeMatches')('', 'Schuhe')[0][1]; eq([s[0], s[s.length - 1], s.length], ['36', '48', 13]); });
+test('sizeMatches: Schuhgrößen 36 bis 48', () => { const s = W('sizeMatches')('', 'Schuhe')[0][1]; eq([s[0], s[1], s[s.length - 1], s.length], ['36', '36,5', '48', 25]); });
 test('sizeMatches: xl findet XL zuerst', () => eq(W('sizeMatches')('xl', 'Jacken')[0][1][0], 'XL'));
-test('sizeMatches: 42 findet nur Schuhgröße', () => eq(W('sizeMatches')('42', ''), [['Schuhe', ['42']]]));
+test('sizeMatches: 42 findet nur Schuhgröße, auch die halbe', () => eq(W('sizeMatches')('42', ''), [['Schuhe', ['42', '42,5']]]));
+test('sizeMatches: Hosen bieten Weite mit Länge an', () => { const h = W('sizeMatches')('w32', 'Hosen').find(([g]) => g === 'Hosen')[1]; eq(h.slice(0, 3), ['W32', 'W32 L28', 'W32 L30']); });
+test('sizeMatches: „w32 l30“ findet genau eine Hose', () => eq(W('sizeMatches')('w32 l30', 'Hosen').find(([g]) => g === 'Hosen')[1], ['W32 L30']));
 test('sizeMatches: Unsinn findet nichts', () => eq(W('sizeMatches')('qqq', 'Jacken'), []));
 
 /* ---------- Verwandte Suchbegriffe ---------- */
