@@ -18,6 +18,20 @@ const Profile = (() => {
     return visOf(o) === 'public' ? shareLink(shareUrl('o', u.name, o.id)) : toast('Nur öffentliche Outfits lassen sich teilen. Stelle es zuerst auf „Öffentlich“.');
   };
   // Drei Punkte oben rechts: kleines Fenster in der Ecke mit den Aktionen (Teilen, Melden …)
+  const amAdmin = () => { const u = Cloud.user(); return !!(u && adminSet.has(u.name)); };
+  // Nur für Admins: das gezeigte Bild als Datei laden (Mac: Downloads, iPhone: Teilen-Blatt mit „Bild sichern“)
+  const downloadImage = async (photo, name) => {
+    const im = photo.querySelector('img');
+    if (!im || !im.src) return toast('Kein Bild zum Herunterladen.');
+    try {
+      const blob = await (await fetch(im.src)).blob();
+      const ext = (blob.type.split('/')[1] || 'jpg').replace('jpeg', 'jpg').replace(/[^a-z0-9]/g, '');
+      const file = new File([blob], (String(name || 'jawnz').replace(/[^\wäöüÄÖÜß-]+/g, '_') || 'jawnz') + '.' + ext, { type: blob.type });
+      if (/iPhone|iPad/.test(navigator.userAgent) && navigator.canShare && navigator.canShare({ files: [file] })) { await navigator.share({ files: [file] }); return; }
+      const a = document.createElement('a'); a.href = URL.createObjectURL(file); a.download = file.name;
+      document.body.append(a); a.click(); a.remove(); setTimeout(() => URL.revokeObjectURL(a.href), 4000);
+    } catch (e) { if (e && e.name !== 'AbortError') toast('Das Bild ließ sich nicht herunterladen.'); }
+  };
   const moreMenu = (box, entries) => {
     const wrap = document.createElement('div');
     wrap.className = 'dots';
@@ -30,8 +44,10 @@ const Profile = (() => {
     const away = (e) => { if (!wrap.contains(e.target)) close(); };
     const esc = (e) => { if (e.key === 'Escape') { close(); btn.focus(); } };
     const labels = [];
-    for (const [label, fn] of entries) {
+    const gated = [];
+    for (const [label, fn, show] of entries) {
       const b = document.createElement('button');
+      if (show) { gated.push([b, show]); b.hidden = true; }
       b.type = 'button'; b.className = 'dots-item'; b.setAttribute('role', 'menuitem'); b.textContent = typeof label === 'function' ? label() : label;
       if (typeof label === 'function') labels.push([b, label]);
       b.onclick = () => { close(); fn(); };
@@ -39,6 +55,7 @@ const Profile = (() => {
     }
     btn.onclick = () => {
       if (!pop.hidden) return close();
+      for (const [b, f] of gated) b.hidden = !f();
       for (const [b, f] of labels) b.textContent = f(); // z. B. „Sperren“ / „Entsperren“ je nach Stand
       pop.hidden = false; btn.setAttribute('aria-expanded', 'true');
       document.addEventListener('pointerdown', away, true); document.addEventListener('keydown', esc, true);
@@ -418,7 +435,7 @@ const Profile = (() => {
     page.append(photo, info);
     box.append(page);
     // Teilen wie bei Teilen (Drei Punkte oben rechts); beim eigenen Outfit nur mit Konto, und der Link gilt nur für „Öffentlich“
-    if (!data.local) moreMenu(box, [['Teilen', () => shareLink(shareUrl('o', data.username, data.id))]]);
+    if (!data.local) moreMenu(box, [['Teilen', () => shareLink(shareUrl('o', data.username, data.id))], ['Bild herunterladen', () => downloadImage(photo, data.name || 'outfit'), amAdmin]]);
     else if (Cloud.user()) moreMenu(box, [['Teilen', () => shareOwnOutfit(data.local)]]);
 
   }
@@ -653,7 +670,7 @@ const Profile = (() => {
     const pickBox = el('div', 'pick-box'); // Knopf für Admins und Helfer, auch beim eigenen Teil
     pickBox.hidden = true;
     info.append(pickBox);
-    moreMenu(box, [['Teilen', () => shareLink(shareUrl('i', data.username, id))], ...(own ? [] : [['Melden', me ? () => askReport(data.username, it) : askLogin]])]);
+    moreMenu(box, [['Teilen', () => shareLink(shareUrl('i', data.username, id))], ['Bild herunterladen', () => downloadImage(photo, it.name || 'teil'), amAdmin], ...(own ? [] : [['Melden', me ? () => askReport(data.username, it) : askLogin]])]);
     info.append(commentsBox(data.username, id, comment)); // ganz unten, nach „Melden“ (das gehört zum Teil)
     page.append(photo, info);
     box.append(page);

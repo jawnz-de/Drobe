@@ -2396,3 +2396,11 @@ body:not(.guest) .web-lang { display: none; }
 /* Abbrechen links, Speichern rechts */
 .btn-pair { display: flex; gap: 12px; margin-top: 16px; }
 .btn-pair .btn { flex: 1 1 0; margin: 0; }
+.dots-item[hidden] { display: none; }
+/* Computer: Datenschutz mittig, Impressum links und AGB rechts daneben, ohne Punkte */
+@media (min-width: 701px) {
+  .legal-links { display: grid; grid-template-columns: 1fr auto 1fr; column-gap: 24px; align-items: baseline; }
+  .legal-links .dot { display: none; }
+  .legal-links a:first-of-type { justify-self: end; }
+  .legal-links a:last-of-type { justify-self: start; }
+}
