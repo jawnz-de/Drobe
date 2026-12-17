@@ -241,8 +241,8 @@ document.querySelectorAll('dialog').forEach((d) => {
     const actions = {
       feed: () => loadFeed(true),
       messages: () => Profile.loadInbox(true),
-      closet: () => $('syncNowBtn').click(),
-      outfits: () => $('syncNowBtn').click(),
+      closet: () => Cloud.sync(),
+      outfits: () => Cloud.sync(),
       saved: () => renderSaved(),
     };
     let p = null, busy = false;
