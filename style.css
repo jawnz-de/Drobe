@@ -2393,3 +2393,6 @@ body:not(.guest) .web-lang { display: none; }
     background: var(--gray); border-radius: var(--r-ctrl);
   }
 }
+/* Abbrechen links, Speichern rechts */
+.btn-pair { display: flex; gap: 12px; margin-top: 16px; }
+.btn-pair .btn { flex: 1 1 0; margin: 0; }
