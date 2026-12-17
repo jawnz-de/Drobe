@@ -2396,3 +2396,4 @@ body:not(.guest) .web-lang { display: none; }
 /* Abbrechen links, Speichern rechts */
 .btn-pair { display: flex; gap: 12px; margin-top: 16px; }
 .btn-pair .btn { flex: 1 1 0; margin: 0; }
+.dots-item[hidden] { display: none; }
