@@ -1091,6 +1091,10 @@ try { var t = localStorage.getItem('jawnz-theme'); if (t === 'light' || t === 'd
       <label class="set-toggle"><span><b>Kommentare</b><small>Wenn jemand dein Teil kommentiert oder dir antwortet</small></span><input type="checkbox" data-push="comments"></label>
       <label class="set-toggle"><span><b>Nachrichten vom JAWNZ-Team</b><small>Wichtige Hinweise zu deinem Konto</small></span><input type="checkbox" data-push="team"></label>
       <p class="pw-msg" id="pushMsg" role="status"></p>
+      <div class="btn-pair">
+        <button class="btn" type="button" id="pushCancel">Abbrechen</button>
+        <button class="btn primary" type="button" id="pushSave">Speichern</button>
+      </div>
     </div>
 
     <div class="set-panel" data-panel="lang" data-title="Sprache" hidden>

@@ -317,6 +317,7 @@ const Push = (() => {
     else if (status === 'notDetermined') text.textContent = 'Erlaube Mitteilungen, damit du nichts verpasst.';
     else text.textContent = '';
   }
+  let pushSaved = {}; // zuletzt gespeicherter Stand je Art
   async function loadPrefs() {
     const sb = Cloud.client();
     document.querySelectorAll('[data-push]').forEach((c) => { c.disabled = true; });
@@ -324,20 +325,39 @@ const Push = (() => {
     try {
       const { data, error } = await sb.rpc('push_prefs_get');
       if (error) throw error;
-      document.querySelectorAll('[data-push]').forEach((c) => { c.checked = data[c.dataset.push] !== false; c.disabled = false; });
+      pushSaved = {};
+      document.querySelectorAll('[data-push]').forEach((c) => { c.checked = pushSaved[c.dataset.push] = data[c.dataset.push] !== false; c.disabled = false; });
       $('pushMsg').textContent = '';
     } catch (e) { $('pushMsg').textContent = 'Die Einstellungen konnten nicht geladen werden.'; }
   }
-  document.querySelectorAll('[data-push]').forEach((c) => {
-    c.onchange = async () => {
-      const sb = Cloud.client();
+  // Schalter ändern erst nur die Anzeige; erst „Speichern“ schickt die Änderungen ab, „Abbrechen“ verwirft sie
+  document.querySelectorAll('[data-push]').forEach((c) => { c.onchange = () => { $('pushMsg').textContent = ''; }; });
+  $('pushCancel').onclick = () => {
+    document.querySelectorAll('[data-push]').forEach((c) => { if (c.dataset.push in pushSaved) c.checked = pushSaved[c.dataset.push]; });
+    $('pushMsg').textContent = '';
+    showSetPanel('main');
+  };
+  $('pushSave').onclick = async () => {
+    const sb = Cloud.client();
+    const msg = $('pushMsg');
+    if (!sb || !Cloud.user()) { msg.textContent = 'Dafür musst du angemeldet sein.'; return; }
+    $('pushSave').disabled = true;
+    let failed = false;
+    for (const c of document.querySelectorAll('[data-push]')) {
+      const kind = c.dataset.push;
+      if (!(kind in pushSaved) || pushSaved[kind] === c.checked) continue;
       try {
-        const { error } = await sb.rpc('push_prefs_set', { p_kind: c.dataset.push, p_on: c.checked });
+        const { error } = await sb.rpc('push_prefs_set', { p_kind: kind, p_on: c.checked });
         if (error) throw error;
-        $('pushMsg').textContent = '';
-      } catch (e) { c.checked = !c.checked; $('pushMsg').textContent = 'Das hat nicht geklappt.'; }
-    };
-  });
+        pushSaved[kind] = c.checked;
+      } catch (e) { c.checked = pushSaved[kind]; failed = true; }
+    }
+    $('pushSave').disabled = false;
+    if (failed) { msg.textContent = 'Das hat nicht geklappt.'; return; }
+    msg.textContent = '';
+    toast('Gespeichert');
+    showSetPanel('main');
+  };
   $('pushEnable').onclick = () => { store(ASKED, '1'); post('enable'); };
   // Antworten der App-Hülle
   window.JawnzPush = {
