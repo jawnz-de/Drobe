@@ -10,6 +10,7 @@ brandSuggest($('fBrand'), phoneSearch);
 $('fBrand').addEventListener('brandtake', () => { $('fBrand').blur(); clearTimeout(searchTimer); runSearch(); });
 sizeSuggest($('itdsize'), 'itemCategory');
 upSizeFill();
+$('upSize').addEventListener('change', upLenSync);
 $('uploadCategory').addEventListener('change', upSizeFill);
 
 // Alte Kategorien umsortieren (z. B. Outerwear → Jacken, Oberteile → Shirts, Accessoires → Taschen)

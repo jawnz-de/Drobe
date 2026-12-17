@@ -7,7 +7,7 @@ const CUT_MODEL = 'studioludens/birefnet-lite-512';
 const CUT_REV = '962e67969ec6acec9c19fab76acee4f5e22e990c';
 const CUT_SIZE = 512;
 // Nach dem Hinzufügen zurück zur Liste, in die das Teil gekommen ist
-const leaveAddPage = () => { if (state.view === 'add') { ['upName', 'upBrand', 'upSize', 'upCond', 'upColor', 'upPrice', 'upShipping', 'upNote'].forEach((id) => { $(id).value = ''; }); $('upVis').value = 'public'; syncSale($('upVis')); showView('closet'); } };
+const leaveAddPage = () => { if (state.view === 'add') { ['upName', 'upBrand', 'upSize', 'upCond', 'upColor', 'upPrice', 'upShipping', 'upNote'].forEach((id) => { $(id).value = ''; }); upLenSync(); $('upVis').value = 'public'; syncSale($('upVis')); showView('closet'); } };
 let upCur = null, upLoading = Promise.resolve();
 
 function trimAlpha(canvas) {
@@ -952,7 +952,7 @@ function upItemDetails() {
   if (raw && !(Number.isFinite(Number(raw)) && Number(raw) >= 0 && Number(raw) <= PRICE_MAX)) { toast('Der Preis sieht nicht richtig aus'); $('upPrice').focus(); return null; }
   const ship = sale ? $('upShipping').value.trim().replace(',', '.') : '';
   if (ship && !(Number.isFinite(Number(ship)) && Number(ship) >= 0 && Number(ship) <= SHIPPING_MAX)) { toast('Der Versandpreis sieht nicht richtig aus (höchstens 100 €)'); $('upShipping').focus(); return null; }
-  return cleanDetails({ brand: $('upBrand').value, size: $('upSize').value, cond: $('upCond').value, color: $('upColor').value, hex: pickedShade($('upColor')), pick: !!pickedShade($('upColor')), vis: $('upVis').value, price: sale ? upPriceValue() : undefined, shipping: ship ? Math.round(Number(ship) * 100) / 100 : undefined }, 'items');
+  return cleanDetails({ brand: $('upBrand').value, size: upSizeValue(), cond: $('upCond').value, color: $('upColor').value, hex: pickedShade($('upColor')), pick: !!pickedShade($('upColor')), vis: $('upVis').value, price: sale ? upPriceValue() : undefined, shipping: ship ? Math.round(Number(ship) * 100) / 100 : undefined }, 'items');
 }
 $('upAdd').addEventListener('click', async () => {
   const u = upCur;

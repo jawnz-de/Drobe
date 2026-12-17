@@ -314,8 +314,8 @@ function brandSuggest(input, when) {
 /* ---------- Größenvorschläge: scrollbare Liste (Kleidung, Schuhe, Hosen); eigene Eingabe bleibt möglich ---------- */
 const SIZE_GROUPS = {
   Kleidung: ['XS', 'S', 'M', 'L', 'XL', 'XXL'],
-  Schuhe: Array.from({ length: 13 }, (_, i) => String(36 + i)),
-  Hosen: Array.from({ length: 15 }, (_, i) => 'W' + (26 + i)),
+  Schuhe: Array.from({ length: 25 }, (_, i) => { const n = 36 + i / 2; return String(n).replace('.', ','); }), // 36, 36,5, 37 … 48
+  Hosen: Array.from({ length: 15 }, (_, i) => 'W' + (26 + i)), // Weite; die Länge kommt dazu (HOSEN_LAENGEN)
   Einheitsgröße: ['One Size'],
 };
 // Je nach Kategorie nur die passenden Größen; ohne (bekannte) Kategorie die ganze Liste. Reihenfolge fest, One Size ganz unten.
@@ -325,6 +325,9 @@ const SIZE_BY_CATEGORY = {
   Schuhe: ['Schuhe'],
   Caps: [], Gürtel: [], Taschen: [], Schmuck: [], // nur One Size
 };
+const HOSEN_LAENGEN = ['L28', 'L30', 'L32', 'L34', 'L36'];
+// Für die Texteingabe: jede Weite einzeln und mit jeder Länge, z. B. „W32“, „W32 L30“, „W32 L32“
+const sizeList = (g) => (g === 'Hosen' ? SIZE_GROUPS.Hosen.flatMap((w) => [w, ...HOSEN_LAENGEN.map((l) => w + ' ' + l)]) : SIZE_GROUPS[g]);
 const sizeOrder = (category) => {
   const allowed = SIZE_BY_CATEGORY[category];
   return Object.keys(SIZE_GROUPS).filter((g) => !allowed || g === 'Einheitsgröße' || allowed.includes(g));
@@ -333,7 +336,7 @@ const sizeOrder = (category) => {
 function sizeMatches(q, category) {
   const nq = brandKey(q);
   return sizeOrder(category).map((g) => {
-    const all = SIZE_GROUPS[g];
+    const all = sizeList(g);
     const hit = !nq ? all : [...all.filter((s) => brandKey(s).startsWith(nq)), ...all.filter((s) => !brandKey(s).startsWith(nq) && brandKey(s).includes(nq))];
     return [g, hit];
   }).filter(([, hit]) => hit.length);
@@ -351,7 +354,15 @@ function fillSizeSelect(sel, category) {
   }
   sel.value = [...sel.options].some((o) => o.value === keep) ? keep : '';
 }
-const upSizeFill = () => fillSizeSelect($('upSize'), $('uploadCategory').value);
+// Länge nur bei Hosen mit Weite (W32 …); Kleidergrößen wie M brauchen keine
+function upLenSync() {
+  const len = $('upLen'), show = $('uploadCategory').value === 'Hosen' && /^W\d/.test($('upSize').value);
+  if (!len.options.length) { len.append(new Option(t('Länge'), '')); HOSEN_LAENGEN.forEach((l) => len.append(new Option(l, l))); }
+  len.hidden = !show;
+  if (!show) len.value = '';
+}
+const upSizeFill = () => { fillSizeSelect($('upSize'), $('uploadCategory').value); upLenSync(); };
+const upSizeValue = () => $('upSize').value + ($('upLen').hidden || !$('upLen').value ? '' : ' ' + $('upLen').value);
 function sizeSuggest(input, categoryId) {
   if (!input) return;
   const list = document.createElement('div');
