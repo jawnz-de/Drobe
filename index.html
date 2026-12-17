@@ -953,7 +953,6 @@ try { var t = localStorage.getItem('jawnz-theme'); if (t === 'light' || t === 'd
       <p class="set-head">Konto</p>
       <div class="set-group">
         <button class="set-row" type="button" data-open="account"><svg class="set-ic" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.7" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><circle cx="12" cy="8" r="4"/><path d="M4 21c1-4 4.500-6 8-6s7 2 8 6"/></svg><span>Konto</span></button>
-        <button class="set-row" type="button" data-open="password"><svg class="set-ic" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.7" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><rect x="5" y="11" width="14" height="10" rx="2"/><path d="M8 11V8a4 4 0 0 1 8 0v3"/></svg><span>Passwort ändern</span></button>
         <button class="set-row" type="button" data-open="security"><svg class="set-ic" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.7" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M12 3l8 3v5c0 5-3.500 8.500-8 10-4.500-1.500-8-5-8-10V6z"/></svg><span>Sicherheit</span></button>
         <button class="set-row" type="button" id="payoutRow" hidden><svg class="set-ic" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.7" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><rect x="3" y="6" width="18" height="13" rx="2"/><path d="M3 10h18M7 15h3"/></svg><span>Auszahlungen</span></button>
       </div>
@@ -1041,19 +1040,8 @@ try { var t = localStorage.getItem('jawnz-theme'); if (t === 'light' || t === 'd
         </label>
         <button class="btn full danger" type="button" id="mfaDisable">2-Faktor-Anmeldung ausschalten</button>
       </div>
-    </div>
 
-    <div class="set-panel" data-panel="delete" data-title="Konto löschen" hidden>
-      <p>Dein Konto mit allen Teilen, Outfits, Nachrichten und Fotos wird endgültig gelöscht. Das lässt sich nicht rückgängig machen.</p>
-      <p class="muted small">Die Daten auf diesem Gerät werden ebenfalls entfernt. Speichere vorher ein Backup, wenn du etwas behalten willst.</p>
-      <label class="field">Zur Bestätigung deinen Benutzernamen eintippen
-        <input type="text" id="delName" autocomplete="off" autocapitalize="off" autocorrect="off" spellcheck="false">
-      </label>
-      <p class="pw-msg" id="delMsg" role="status"></p>
-      <button class="btn primary full danger" type="button" id="delGo" disabled>Konto endgültig löschen</button>
-    </div>
-
-    <div class="set-panel" data-panel="password" data-title="Passwort ändern" hidden>
+      <h3 class="payout-head">Passwort ändern</h3>
       <label class="field">Altes Passwort
         <input type="password" id="pwOld" autocomplete="current-password">
       </label>
@@ -1066,6 +1054,17 @@ try { var t = localStorage.getItem('jawnz-theme'); if (t === 'light' || t === 'd
       <p class="pw-msg" id="pwMsg" role="status"></p>
       <button class="btn primary full" type="button" id="pwSave">Passwort speichern</button>
     </div>
+
+    <div class="set-panel" data-panel="delete" data-title="Konto löschen" hidden>
+      <p>Dein Konto mit allen Teilen, Outfits, Nachrichten und Fotos wird endgültig gelöscht. Das lässt sich nicht rückgängig machen.</p>
+      <p class="muted small">Die Daten auf diesem Gerät werden ebenfalls entfernt. Speichere vorher ein Backup, wenn du etwas behalten willst.</p>
+      <label class="field">Zur Bestätigung deinen Benutzernamen eintippen
+        <input type="text" id="delName" autocomplete="off" autocapitalize="off" autocorrect="off" spellcheck="false">
+      </label>
+      <p class="pw-msg" id="delMsg" role="status"></p>
+      <button class="btn primary full danger" type="button" id="delGo" disabled>Konto endgültig löschen</button>
+    </div>
+
 
     <div class="set-panel" data-panel="theme" data-title="Darstellung" hidden>
       <div class="chips" id="themeChips">
