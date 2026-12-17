@@ -139,11 +139,12 @@ const Team = (() => {
   }
 
   /* ---------- Ansichten ---------- */
+  Mfa.ensure();
   const leave = []; // Bereiche melden hier an, was beim Abmelden zu beenden ist
   const show = (view) => {
     if (view !== 'team') for (const f of leave) f();
     if (view !== 'team' && $('sheet').open) $('sheet').close();
-    for (const v of ['login', 'note', 'team']) $(v + 'View').hidden = v !== view;
+    for (const v of ['login', 'note', 'team', 'mfa']) $(v + 'View').hidden = v !== view;
   };
   function note(title, text) { $('noteTitle').textContent = title; $('noteText').textContent = text; show('note'); }
 
@@ -299,7 +300,21 @@ const Team = (() => {
     return false;
   }
 
+  // Zwei-Faktor wie in der Verwaltung (gleiche Sitzung, ein Code gilt für beide). true: die Abfrage läuft, hier nicht weitermachen.
+  async function gate() {
+    let lvl;
+    try { lvl = await Mfa.level(sb); } catch (e) { console.error(e); note('Keine Verbindung', 'Die Zwei-Faktor-Prüfung ist nicht erreichbar.'); return true; }
+    if (lvl.currentLevel === 'aal2') return false;
+    // Ohne zweiten Faktor erst klären, ob die Person überhaupt ins Team darf; wer nicht darf, richtet auch nichts ein
+    if (lvl.nextLevel !== 'aal2' && !(await refresh())) return true;
+    try {
+      await Mfa.start(sb, { show: () => show('mfa'), done: enter, cancel: logout });
+    } catch (e) { console.error(e); note('Keine Verbindung', 'Die Zwei-Faktor-Prüfung ist nicht erreichbar.'); }
+    return true;
+  }
+
   async function enter() {
+    if (await gate()) return;
     if (!(await refresh())) return;
     show('team');
     go(location.hash.replace('#/', '') || HOME);
