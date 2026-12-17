@@ -2372,3 +2372,7 @@ body:not(.guest) .web-lang { display: none; }
 .size-pair select { flex: 1 1 0; min-width: 0; }
 .size-pair select[hidden] { display: none; }
 .row2:has(#upLen:not([hidden])) > .field { grid-column: 1 / -1; } /* bei Hosen: Weite und Länge in voller Breite */
+
+/* Sicherheit / 2-Faktor */
+.mfa-qr { display: block; margin: 0 auto 12px; background: #fff; border-radius: var(--r-ctrl); padding: 8px; }
+#mfaSecret { word-break: break-all; user-select: all; font-size: 14px; }

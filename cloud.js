@@ -330,6 +330,100 @@ const Cloud = (() => {
     sync();
   }
 
+  /* ---------- 2-Faktor-Anmeldung (Authenticator-App) ---------- */
+  // Nach der Passwort-Anmeldung: braucht dieses Konto noch einen Code? Ist er einmal eingegeben, bleibt die Anmeldung
+  // auf dem Gerät bestätigt (die Sitzung wird erneuert), bis man sich abmeldet.
+  let mfaFactor = '';
+  async function mfaNeeded() {
+    try {
+      const a = await sb.auth.mfa.getAuthenticatorAssuranceLevel();
+      if (a.error || !a.data || a.data.nextLevel !== 'aal2' || a.data.currentLevel === 'aal2') return '';
+      const f = await sb.auth.mfa.listFactors();
+      const t = f.data && f.data.totp && f.data.totp[0];
+      return t ? t.id : '';
+    } catch (e) { return ''; }
+  }
+  function showMfaPrompt(factorId) {
+    mfaFactor = factorId;
+    showAuth(false);
+    $('authTitle').textContent = 'Code eingeben';
+    $('authSubmit').textContent = 'Bestätigen';
+    for (const id of ['authNameRow', 'authPassRow']) $(id).hidden = true;
+    $('authName').required = $('authPass').required = false;
+    $('authForgot').hidden = $('authSwitch').hidden = true;
+    $('authMfaRow').hidden = false;
+    $('authMfa').value = ''; $('authMfa').required = true;
+    $('authCancel').hidden = false; $('authCancel').textContent = 'Abbrechen';
+    $('authCancel').onclick = async () => { try { await sb.auth.signOut(); } catch (e) { /* egal */ } location.reload(); };
+    setTimeout(() => $('authMfa').focus(), 50);
+  }
+  function mfaError(ex) {
+    return /invalid|expired|incorrect/i.test(String((ex && ex.message) || ex)) ? 'Der Code stimmt nicht oder ist abgelaufen.' : authError(ex);
+  }
+  const mfaCodeOk = (v) => /^\d{6}$/.test(v.replace(/\s/g, ''));
+
+  // Einstellungen → Sicherheit
+  let mfaEnrollId = '', mfaActiveId = '';
+  async function mfaRefresh() {
+    const st = $('mfaState');
+    st.className = 'pw-msg';
+    $('mfaSetup').hidden = true; $('mfaStart').hidden = $('mfaOff').hidden = true;
+    $('mfaCode').value = ''; $('mfaOffCode').value = '';
+    if (!sb || !navigator.onLine) { st.textContent = 'Dafür brauchst du eine Internetverbindung.'; return; }
+    st.textContent = '…';
+    try {
+      const f = await sb.auth.mfa.listFactors();
+      if (f.error) throw f.error;
+      const on = f.data.totp && f.data.totp[0];
+      mfaActiveId = on ? on.id : '';
+      $('mfaStart').hidden = !!on; $('mfaOff').hidden = !on;
+      st.textContent = on ? 'Die 2-Faktor-Anmeldung ist eingeschaltet.' : 'Die 2-Faktor-Anmeldung ist ausgeschaltet.';
+    } catch (ex) { st.className = 'pw-msg err'; st.textContent = authError(ex); }
+  }
+  function bindMfaUi() {
+    document.querySelector('[data-open=security]').addEventListener('click', mfaRefresh);
+    const fail = (ex) => { $('mfaState').className = 'pw-msg err'; $('mfaState').textContent = mfaError(ex); };
+    $('mfaStart').onclick = async () => {
+      $('mfaStart').disabled = true;
+      try {
+        // Halb eingerichtete Versuche vom letzten Mal aufräumen
+        const f = await sb.auth.mfa.listFactors();
+        for (const x of (f.data && f.data.all) || []) if (x.status !== 'verified') await sb.auth.mfa.unenroll({ factorId: x.id });
+        const { data, error } = await sb.auth.mfa.enroll({ factorType: 'totp', friendlyName: 'JAWNZ ' + Date.now() });
+        if (error) throw error;
+        mfaEnrollId = data.id;
+        $('mfaQr').src = data.totp.qr_code;
+        $('mfaSecret').textContent = data.totp.secret;
+        $('mfaStart').hidden = true; $('mfaSetup').hidden = false;
+        $('mfaState').className = 'pw-msg'; $('mfaState').textContent = '';
+      } catch (ex) { fail(ex); } finally { $('mfaStart').disabled = false; }
+    };
+    $('mfaConfirm').onclick = async () => {
+      const code = $('mfaCode').value.replace(/\s/g, '');
+      if (!mfaCodeOk(code)) { $('mfaState').className = 'pw-msg err'; $('mfaState').textContent = 'Gib den 6-stelligen Code aus der App ein.'; return; }
+      $('mfaConfirm').disabled = true;
+      try {
+        const { error } = await sb.auth.mfa.challengeAndVerify({ factorId: mfaEnrollId, code });
+        if (error) throw error;
+        await mfaRefresh();
+        toast('2-Faktor-Anmeldung eingeschaltet');
+      } catch (ex) { fail(ex); } finally { $('mfaConfirm').disabled = false; }
+    };
+    $('mfaDisable').onclick = async () => {
+      const code = $('mfaOffCode').value.replace(/\s/g, '');
+      if (!mfaCodeOk(code)) { $('mfaState').className = 'pw-msg err'; $('mfaState').textContent = 'Gib den 6-stelligen Code aus der App ein.'; return; }
+      $('mfaDisable').disabled = true;
+      try {
+        const v = await sb.auth.mfa.challengeAndVerify({ factorId: mfaActiveId, code });
+        if (v.error) throw v.error;
+        const { error } = await sb.auth.mfa.unenroll({ factorId: mfaActiveId });
+        if (error) throw error;
+        await mfaRefresh();
+        toast('2-Faktor-Anmeldung ausgeschaltet');
+      } catch (ex) { fail(ex); } finally { $('mfaDisable').disabled = false; }
+    };
+  }
+
   /* ---------- Anmeldung ---------- */
   const cleanName = (s) => s.trim().toLowerCase();
   const NAME_OK = /^[a-z0-9._-]{3,20}$/;
@@ -536,6 +630,18 @@ const Cloud = (() => {
       const err = $('authError');
       err.textContent = '';
       if (!sb) { err.textContent = 'Anmeldung gerade nicht erreichbar. Prüfe dein Internet.'; return; }
+      if (mfaFactor) {
+        const code = $('authMfa').value.replace(/\s/g, '');
+        if (!mfaCodeOk(code)) { err.textContent = 'Gib den 6-stelligen Code aus der App ein.'; return; }
+        $('authSubmit').disabled = true;
+        try {
+          const { error } = await sb.auth.mfa.challengeAndVerify({ factorId: mfaFactor, code });
+          if (error) throw error;
+          mfaFactor = '';
+          await enter((await sb.auth.getSession()).data.session.user);
+        } catch (ex) { err.textContent = mfaError(ex); } finally { $('authSubmit').disabled = false; }
+        return;
+      }
       if (registering && !earlyCode) {
         const code = $('authCode').value.trim();
         if (!code) return;
@@ -588,6 +694,8 @@ const Cloud = (() => {
         if (error) throw error;
         if (!data.session) throw new Error('Anmeldung nicht abgeschlossen. Bitte versuche es erneut.');
         $('authPass').value = '';
+        const need = await mfaNeeded();
+        if (need) return showMfaPrompt(need);
         await enter(data.session.user);
       } catch (ex) {
         err.textContent = authError(ex);
@@ -705,6 +813,7 @@ const Cloud = (() => {
 
   async function boot() {
     bindAuthUi();
+    bindMfaUi();
     setMode(false);
     try {
       await loadLib();
@@ -718,7 +827,11 @@ const Cloud = (() => {
     let session = null;
     if (sb) { try { session = (await sb.auth.getSession()).data.session; } catch (e) { /* offline */ } }
     if (sb) checkSchema();
-    if (session) return enter(session.user);
+    if (session) {
+      const need = sb && navigator.onLine ? await mfaNeeded() : '';
+      if (need) return showMfaPrompt(need);
+      return enter(session.user);
+    }
     // Ohne Netz bleibt der zuletzt angemeldete Nutzer mit seinen lokalen Daten nutzbar
     if (last && last.id && (!sb || !navigator.onLine)) return enter(last);
     enterGuest();
