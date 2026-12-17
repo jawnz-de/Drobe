@@ -528,10 +528,10 @@ function renderOutfits() {
     card.querySelector('.img').style.cursor = 'pointer';
     card.querySelector('.img').onclick = (e) => { if (!e.target.closest('.warn')) openOutfitPage(o); };
     card.querySelector('.meta').onclick = () => openOutfitPage(o);
-    if (navigator.canShare) { // nur zeigen, wo Bilder geteilt werden können (meist Handy)
+    if (typeof Cloud !== 'undefined' && Cloud.user()) { // Link mit Vorschau wie bei den drei Punkten, dafür braucht es ein Konto
       const sb = card.querySelector('[data-a=share]');
       sb.hidden = false;
-      sb.onclick = () => shareOutfit(o);
+      sb.onclick = () => Profile.shareOwnOutfit(o);
     }
     grid.appendChild(card);
   });
@@ -572,16 +572,6 @@ async function downloadOutfit(o) {
   a.download = outfitFileName(o) + '.png';
   a.click();
 }
-// Teilen-Menü des Handys (Instagram, Nachrichten …); wo es das nicht gibt, wird das Bild stattdessen gespeichert
-async function shareOutfit(o) {
-  const blob = await canvasBlob(await outfitExportCanvas(o), 'image/png');
-  const file = new File([blob], outfitFileName(o) + '.png', { type: 'image/png' });
-  if (navigator.canShare && navigator.canShare({ files: [file] })) {
-    try { await navigator.share({ files: [file] }); } catch (e) { if (e.name !== 'AbortError') toast('Teilen hat nicht geklappt'); }
-  } else downloadOutfit(o);
-}
-
-
 // Eigenes Outfit öffnet dieselbe Seite wie bei anderen Konten (#/o/<name>/<id>)
 function openOutfitPage(o) {
   const u = typeof Cloud !== 'undefined' && Cloud.user && Cloud.user();
