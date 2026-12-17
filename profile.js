@@ -11,6 +11,12 @@ const Profile = (() => {
   const outfitLink = (name, id) => '#/o/' + name + '/' + id;
   const itemLink = (name, id) => '#/i/' + name + '/' + id;
   const profileLink = (name) => shareUrl('u', name);
+  // Eigenes Outfit teilen (Karte unter Profil → Outfits und Drei Punkte): Link mit Vorschau, nur wenn „Öffentlich“
+  const shareOwnOutfit = (o) => {
+    const u = Cloud.user();
+    if (!u) return toast('Zum Teilen musst du angemeldet sein.');
+    return visOf(o) === 'public' ? shareLink(shareUrl('o', u.name, o.id)) : toast('Nur öffentliche Outfits lassen sich teilen. Stelle es zuerst auf „Öffentlich“.');
+  };
   // Drei Punkte oben rechts: kleines Fenster in der Ecke mit den Aktionen (Teilen, Melden …)
   const moreMenu = (box, entries) => {
     const wrap = document.createElement('div');
@@ -413,7 +419,7 @@ const Profile = (() => {
     box.append(page);
     // Teilen wie bei Teilen (Drei Punkte oben rechts); beim eigenen Outfit nur mit Konto, und der Link gilt nur für „Öffentlich“
     if (!data.local) moreMenu(box, [['Teilen', () => shareLink(shareUrl('o', data.username, data.id))]]);
-    else if (Cloud.user()) moreMenu(box, [['Teilen', () => (visOf(data.local) === 'public' ? shareLink(shareUrl('o', data.username, data.id)) : toast('Nur öffentliche Outfits lassen sich teilen. Stelle es zuerst auf „Öffentlich“.'))]]);
+    else if (Cloud.user()) moreMenu(box, [['Teilen', () => shareOwnOutfit(data.local)]]);
 
   }
 
@@ -2479,5 +2485,5 @@ const Profile = (() => {
     return list.map((r) => urls[r.path]).filter(Boolean);
   }
 
-  return { nameTag, thumbUrls, forgetLinks, welcomePics, historyParts, legitBox, showOwnItem, refreshOwnItem, avatarFor, reportComment: (user, comment) => askReport(user, null, comment), paintOwnAvatars, nameTag, loadAdminNames, getOwnBio: () => ownBio, loadPeople, loadOrders, openPeople, openUserChat, openBrand, leave, start, search, fetchItems, showItems, feed, feedStage, showFeed, loadInbox, leaveThread, openThread };
+  return { shareOwnOutfit, nameTag, thumbUrls, forgetLinks, welcomePics, historyParts, legitBox, showOwnItem, refreshOwnItem, avatarFor, reportComment: (user, comment) => askReport(user, null, comment), paintOwnAvatars, nameTag, loadAdminNames, getOwnBio: () => ownBio, loadPeople, loadOrders, openPeople, openUserChat, openBrand, leave, start, search, fetchItems, showItems, feed, feedStage, showFeed, loadInbox, leaveThread, openThread };
 })();
