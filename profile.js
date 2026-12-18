@@ -19,17 +19,23 @@ const Profile = (() => {
   };
   // Drei Punkte oben rechts: kleines Fenster in der Ecke mit den Aktionen (Teilen, Melden …)
   const amAdmin = () => { const u = Cloud.user(); return !!(u && adminSet.has(u.name)); };
-  // Nur für Admins: das gezeigte Bild als Datei laden (Mac: Downloads, iPhone: Teilen-Blatt mit „Bild sichern“)
+  // Nur für Admins: alle Fotos des Teils (bzw. das Outfit-Bild) als Dateien laden (Mac: Downloads, iPhone: Teilen-Blatt mit „Bilder sichern“)
   const downloadImage = async (photo, name) => {
-    const im = photo.querySelector('img');
-    if (!im || !im.src) return toast('Kein Bild zum Herunterladen.');
+    const srcs = [...(photo.closest('.gallery') || photo).querySelectorAll('img')].map((i) => i.src).filter(Boolean); // mit Galerie: Titelbild und alle weiteren
+    if (!srcs.length) return toast('Kein Bild zum Herunterladen.');
     try {
-      const blob = await (await fetch(im.src)).blob();
-      const ext = (blob.type.split('/')[1] || 'jpg').replace('jpeg', 'jpg').replace(/[^a-z0-9]/g, '');
-      const file = new File([blob], (String(name || 'jawnz').replace(/[^\wäöüÄÖÜß-]+/g, '_') || 'jawnz') + '.' + ext, { type: blob.type });
-      if (/iPhone|iPad/.test(navigator.userAgent) && navigator.canShare && navigator.canShare({ files: [file] })) { await navigator.share({ files: [file] }); return; }
-      const a = document.createElement('a'); a.href = URL.createObjectURL(file); a.download = file.name;
-      document.body.append(a); a.click(); a.remove(); setTimeout(() => URL.revokeObjectURL(a.href), 4000);
+      const base = String(name || 'jawnz').replace(/[^\wäöüÄÖÜß-]+/g, '_') || 'jawnz';
+      const files = await Promise.all(srcs.map(async (src, n) => {
+        const blob = await (await fetch(src)).blob();
+        const ext = (blob.type.split('/')[1] || 'jpg').replace('jpeg', 'jpg').replace(/[^a-z0-9]/g, '');
+        return new File([blob], base + (n ? '-' + (n + 1) : '') + '.' + ext, { type: blob.type });
+      }));
+      if (/iPhone|iPad/.test(navigator.userAgent) && navigator.canShare && navigator.canShare({ files })) { await navigator.share({ files }); return; }
+      for (const file of files) {
+        const a = document.createElement('a'); a.href = URL.createObjectURL(file); a.download = file.name;
+        document.body.append(a); a.click(); a.remove(); setTimeout(() => URL.revokeObjectURL(a.href), 4000);
+        await new Promise((r) => setTimeout(r, 300)); // direkt hintereinander verschluckt der Browser einzelne Dateien
+      }
     } catch (e) { if (e && e.name !== 'AbortError') toast('Das Bild ließ sich nicht herunterladen.'); }
   };
   const moreMenu = (box, entries) => {
