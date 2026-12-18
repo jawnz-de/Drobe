@@ -56,6 +56,17 @@ async function nativeMask(img) {
     return null;
   }
 }
+// Handy-Browser: Das große Modell braucht rund 2 GB Arbeitsspeicher, dort beendet der Browser dann die Seite.
+// Deshalb ein kleines Modell aus dem eigenen Projekt (vendor/ai/u2netp-1); bei unruhigem Hintergrund etwas ungenauer.
+const SMALL_MODEL = 'u2netp-1';
+const SMALL_SIZE = 320;
+async function loadSmall(T, progress_callback) {
+  const was = [T.env.allowLocalModels, T.env.localModelPath];
+  T.env.allowLocalModels = true;
+  T.env.localModelPath = new URL('vendor/ai/', document.baseURI).href; // nur für dieses Modell, die anderen kommen wie bisher
+  try { return await T.AutoModel.from_pretrained(SMALL_MODEL, { dtype: 'fp32', device: 'wasm', progress_callback }); }
+  finally { [T.env.allowLocalModels, T.env.localModelPath] = was; }
+}
 // Lädt das Modell einmal; onProgress meldet, wie weit das Herunterladen ist
 let cutter = null, cutProgress = () => {};
 // Über die Grafikkarte (WebGPU) geht das Freistellen in wenigen Sekunden und friert die Seite nicht lange ein.
@@ -70,9 +81,11 @@ function loadCutter() {
     cutter = (async () => {
       const T = await import(EMBED_LIB);
       T.env.backends.onnx.wasm.wasmPaths = EMBED_DIR;
+      const progress = (p) => { if (p.status === 'progress' && /\.onnx$/.test(p.file)) cutProgress('download', p.progress / 100); };
+      if (phoneBrowser()) return { T, model: await loadSmall(T, progress), device: 'wasm', small: true };
       const load = (device) => T.AutoModel.from_pretrained(CUT_MODEL, {
         revision: CUT_REV, dtype: 'fp16', device,
-        progress_callback: (p) => { if (p.status === 'progress' && /\.onnx$/.test(p.file)) cutProgress('download', p.progress / 100); },
+        progress_callback: progress,
       });
       const device = await cutDevice();
       if (device === 'webgpu') {
@@ -85,27 +98,35 @@ function loadCutter() {
 }
 // Maske zu einem Foto: ein kleines PNG, dessen Durchsichtigkeit das Teil vom Hintergrund trennt
 async function aiMask(img) {
-  const { T, model, device } = await loadCutter();
+  const { T, model, device, small } = await loadCutter();
   cutProgress('compute', 0);
-  const S = CUT_SIZE, n = S * S, k = document.createElement('canvas');
+  const S = small ? SMALL_SIZE : CUT_SIZE, n = S * S, k = document.createElement('canvas');
   k.width = k.height = S;
   const g = k.getContext('2d');
   g.fillStyle = '#fff'; g.fillRect(0, 0, S, S);
   g.drawImage(img, 0, 0, S, S);
   const px = g.getImageData(0, 0, S, S).data, input = new Float32Array(3 * n);
   const mean = [0.485, 0.456, 0.406], std = [0.229, 0.224, 0.225]; // so hat das Modell gelernt
-  for (let ch = 0; ch < 3; ch++) for (let i = 0; i < n; i++) input[ch * n + i] = (px[i * 4 + ch] / 255 - mean[ch]) / std[ch];
+  let top = 255; // das kleine Modell rechnet mit dem hellsten Wert im Bild statt mit 255
+  if (small) { top = 1; for (let i = 0; i < n * 4; i += 4) top = Math.max(top, px[i], px[i + 1], px[i + 2]); }
+  for (let ch = 0; ch < 3; ch++) for (let i = 0; i < n; i++) input[ch * n + i] = (px[i * 4 + ch] / top - mean[ch]) / std[ch];
   await new Promise((r) => setTimeout(r, 50)); // der Hinweis „wird entfernt“ soll vor dem Rechnen sichtbar sein
   let v;
   try {
-    const out = await model({ input_image: new T.Tensor('float32', input, [1, 3, S, S]) });
+    const tensor = new T.Tensor('float32', input, [1, 3, S, S]);
+    const out = await model(small ? { 'input.1': tensor } : { input_image: tensor });
     v = (out.output_image || Object.values(out)[0]).data;
   } catch (e) {
     if (device === 'webgpu') { gpuBroken = true; cutter = null; model.dispose().catch(() => {}); } // der zweite Versuch rechnet ohne Grafikkarte
     throw e;
   }
   const mask = g.createImageData(S, S);
-  for (let i = 0; i < n; i++) mask.data[i * 4 + 3] = 255 / (1 + Math.exp(-v[i]));
+  if (small) {
+    let lo = Infinity, hi = -Infinity;
+    for (let i = 0; i < n; i++) { lo = Math.min(lo, v[i]); hi = Math.max(hi, v[i]); }
+    // Blasse Schleier vom Hintergrund ganz entfernen, sichere Stellen ganz deckend
+    for (let i = 0; i < n; i++) mask.data[i * 4 + 3] = 255 * Math.min(1, Math.max(0, ((v[i] - lo) / (hi - lo || 1) - 0.25) / 0.6));
+  } else for (let i = 0; i < n; i++) mask.data[i * 4 + 3] = 255 / (1 + Math.exp(-v[i]));
   g.putImageData(mask, 0, 0);
   return canvasBlob(k, 'image/png');
 }
