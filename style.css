@@ -8,8 +8,8 @@
   --muted: #767676;
   --gray: #efefef;
   --gray-hover: #e2e2e2;
-  --red: #e60023;
-  --red-hover: #ad081b;
+  --red: #ed1c24;
+  --red-hover: #c2141b;
   --field: #cdcdcd;
 }
 :root[data-theme="dark"] {
@@ -346,7 +346,7 @@ select:focus-visible { outline: 0; box-shadow: 0 0 0 2px #0074e8; }
 .auth { min-height: 100vh; min-height: 100dvh; display: grid; place-items: center; padding: 24px 16px calc(24px + env(safe-area-inset-bottom)); }
 .auth[hidden] { display: none; }
 .auth-card { width: 100%; max-width: 360px; }
-.auth-card h1 { margin: 0 0 4px; font-size: 40px; font-weight: 800; color: var(--red, #e60023); letter-spacing: -.02em; }
+.auth-card h1 { margin: 0 0 4px; font-size: 40px; font-weight: 800; color: var(--red, #ed1c24); letter-spacing: -.02em; }
 .auth-card h2 { margin: 0 0 24px; font-size: 20px; }
 .auth-card input { font-size: 16px; }
 .auth-error { color: #c4202e; font-size: 14px; min-height: 20px; margin: 0 0 8px; }
@@ -2147,7 +2147,7 @@ body:not(.guest) .web-lang { display: none; }
   .welcome > * { flex-shrink: 0; }
   .welcome > .wl-pics { flex-shrink: 1; }
   .welcome .btn.full { width: 100%; min-height: 52px; margin: 0; font-size: 16px; }
-  .welcome .wl-login { background: transparent; color: var(--red, #e60023); border: 1.5px solid var(--red, #e60023); }
+  .welcome .wl-login { background: transparent; color: var(--red, #ed1c24); border: 1.5px solid var(--red, #ed1c24); }
   .wl-about { margin: 6px 0 0; text-align: center; color: var(--muted, #666); font-size: 13px; }
   .wl-about a { color: inherit; }
   .welcome .legal-links { margin: 0; text-align: center; font-size: 12px; }

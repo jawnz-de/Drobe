@@ -425,7 +425,7 @@ const Payout = (() => {
     const css = getComputedStyle(document.documentElement), v = (n, d) => (css.getPropertyValue(n) || '').trim() || d;
     return { overlays: 'dialog', variables: {
       fontFamily: getComputedStyle(document.body).fontFamily,
-      colorPrimary: v('--red', '#e60023'), colorText: v('--text', '#111111'), colorBackground: v('--bg', '#ffffff'),
+      colorPrimary: v('--red', '#ed1c24'), colorText: v('--text', '#111111'), colorBackground: v('--bg', '#ffffff'),
       borderRadius: '12px', buttonBorderRadius: '999px',
     } };
   }
@@ -641,7 +641,7 @@ const Kasse = (() => {
   }
   function appearance() {
     const css = getComputedStyle(document.documentElement), v = (n, d) => (css.getPropertyValue(n) || '').trim() || d;
-    return { theme: 'stripe', variables: { fontFamily: getComputedStyle(document.body).fontFamily, colorPrimary: v('--red', '#e60023'),
+    return { theme: 'stripe', variables: { fontFamily: getComputedStyle(document.body).fontFamily, colorPrimary: v('--red', '#ed1c24'),
       colorText: v('--text', '#111111'), colorBackground: v('--bg', '#ffffff'), borderRadius: '12px' } };
   }
   const FEHLER = {

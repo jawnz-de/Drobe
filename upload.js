@@ -610,8 +610,8 @@ bindTool('draw', async () => {
     pts.push(p);
     ctx.clearRect(0, 0, cv.width, cv.height);
     ctx.lineWidth = 3; ctx.lineJoin = 'round'; ctx.lineCap = 'round';
-    ctx.strokeStyle = '#e60023';
-    ctx.fillStyle = 'rgba(230, 0, 35, .12)';
+    ctx.strokeStyle = '#ed1c24';
+    ctx.fillStyle = 'rgba(237, 28, 36, .12)';
     ctx.beginPath();
     pts.forEach((q, i) => (i ? ctx.lineTo(q.x, q.y) : ctx.moveTo(q.x, q.y)));
     ctx.closePath(); ctx.fill(); ctx.stroke();
@@ -838,7 +838,7 @@ bindTool('erase', async () => {
   const pos = (e) => { const r = cv.getBoundingClientRect(); return { x: e.clientX - r.left, y: e.clientY - r.top }; };
   const line = (list, width, mode) => {
     ctx.lineWidth = width; ctx.lineCap = 'round'; ctx.lineJoin = 'round';
-    ctx.strokeStyle = ctx.fillStyle = mode === 'restore' ? 'rgba(26, 158, 92, .5)' : 'rgba(230, 0, 35, .45)';
+    ctx.strokeStyle = ctx.fillStyle = mode === 'restore' ? 'rgba(26, 158, 92, .5)' : 'rgba(237, 28, 36, .45)';
     ctx.beginPath();
     list.forEach((q, i) => (i ? ctx.lineTo(q.x, q.y) : ctx.moveTo(q.x, q.y)));
     if (list.length === 1) { ctx.arc(list[0].x, list[0].y, width / 2, 0, Math.PI * 2); ctx.fill(); } else ctx.stroke();
