@@ -1,7 +1,7 @@
 /* Team-Seite: gleiche Grundfarben wie die Verwaltung, mehr Weißraum. Dunkelmodus folgt dem Gerät. */
 :root {
   color-scheme: light dark;
-  --bg: #fff; --side: #f7f7f7; --surface: #fff; --text: #111; --muted: #767676; --line: #e8e8e8; --gray: #efefef; --red: #e60023; --pick: #111;
+  --bg: #fff; --side: #f7f7f7; --surface: #fff; --text: #111; --muted: #767676; --line: #e8e8e8; --gray: #efefef; --red: #ed1c24; --pick: #111;
   --c-rot: #d92d3a; --c-orange: #d9690c; --c-gelb: #a88400; --c-gruen: #1f8a4c; --c-tuerkis: #0c8a8f;
   --c-blau: #1d6fd6; --c-indigo: #4a50c8; --c-lila: #8b47c4; --c-pink: #c93d86; --c-braun: #8a5a3b;
 }
