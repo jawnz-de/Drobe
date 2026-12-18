@@ -2251,6 +2251,22 @@ test('Abgleich: weitere Fotos hochladen, entfernen, auf neuem Gerät holen, mit 
     delete w.__sync;
   }
 }));
+test('Abgleich holt den Schrank nur, wenn sich im Konto etwas geändert hat', () => withPhotoApp(async ({ w }) => {
+  const code = await text('cloud.js');
+  w.eval(code.replace('const Cloud = (() => {', 'window.__sync = (() => {').replace('return { boot,', 'return { use: (c, u) => { sb = c; user = u; }, pull, boot,'));
+  const C = w.__sync;
+  let state = 'a', pulls = 0;
+  const sb = { rpc: async (n) => { if (n === 'sync_pull') pulls++; return { data: n === 'sync_state' ? state : [], error: null }; } };
+  try {
+    C.use(sb, { id: 'u1', name: 'test' });
+    await C.pull(); await C.pull();
+    eq(pulls, 1);
+    state = 'b'; await C.pull();
+    eq(pulls, 2);
+    state = null; await C.pull(); await C.pull(); // Migration fehlt: wie bisher jedes Mal holen
+    eq(pulls, 4);
+  } finally { C.use(null, null); delete w.__sync; }
+}));
 test('Selbstreparatur: fehlt auf dem Server eine Bilddatei, die das Gerät hat, wird sie neu hochgeladen', () => withPhotoApp(async ({ w }) => {
   const code = await text('cloud.js');
   w.eval(code.replace('const Cloud = (() => {', 'window.__sync = (() => {').replace('return { boot,', 'return { use: (c, u) => { sb = c; user = u; }, flush, pull, repair: repairMissingFiles, boot,'));

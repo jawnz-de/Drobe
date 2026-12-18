@@ -140,7 +140,14 @@ const Cloud = (() => {
 
   /* ---------- Holen ---------- */
   let dlRetries = 0;
+  // Stand beim letzten vollständigen Holen (Konto + Prüfsumme). Nur im Arbeitsspeicher: jeder App-Start holt einmal alles.
+  let seenState = '';
   async function pull() {
+    // Erst nur fragen, ob sich im Konto etwas geändert hat: den ganzen Schrank jede Minute zu laden kostet viele Daten.
+    // Geht die Frage nicht (z. B. Migration 0108 fehlt noch), wird wie bisher alles geholt.
+    let state = '';
+    try { const r = await sb.rpc('sync_state'); if (!r.error && typeof r.data === 'string') state = user.id + r.data; } catch (e) { /* dann alles holen */ }
+    if (state && state === seenState) return;
     const { data: rows, error } = await sb.rpc('sync_pull');
     if (error) throw error;
     const pend = readPending();
@@ -200,6 +207,7 @@ const Cloud = (() => {
     if (changed) await reloadAll();
     if (failedDl && dlRetries++ < 3) setTimeout(sync, 8000); // nicht geladene Bilder bald noch einmal holen (höchstens 3-mal)
     else if (!failedDl) dlRetries = 0;
+    seenState = failedDl ? '' : state; // fehlt noch ein Bild, beim nächsten Mal wieder alles holen
   }
 
   // Gekaufte Teile abholen: der Verkäufer hat „verkauft“ gesetzt, das Teil landet privat in meinem Kleiderschrank (mit Verlauf der Vorbesitzer)
