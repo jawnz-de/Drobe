@@ -2409,3 +2409,20 @@ body:not(.guest) .web-lang { display: none; }
 .feed-card .meta:has(.feed-price) { display: grid; grid-template-columns: minmax(0, 1fr) auto; column-gap: var(--s-2); align-content: start; }
 .feed-card .meta:has(.feed-price) > * { grid-column: 1; min-width: 0; }
 .feed-card .meta:has(.feed-price) > .feed-price { grid-column: 2; grid-row: 1 / span 2; align-self: center; margin: 0; }
+
+/* Outfit bauen am Computer: Liste links und Bedienfeld rechts breiter, Teile und Kategorien zu dritt nebeneinander */
+@media (min-width: 1200px) {
+  .builder { grid-template-columns: 388px minmax(0, 1fr) 340px; }
+  .picker-grid { grid-template-columns: repeat(3, minmax(0, 1fr)); }
+  /* Kategorien in Dreierreihen statt seitlich abgeschnitten; Unterkategorien darunter */
+  .filter-row #pickerFilter.chips { flex-wrap: wrap; overflow: visible; }
+  .filter-row #pickerFilter.chips .subchips { order: 1; flex-basis: 100%; flex-direction: row; flex-wrap: wrap; }
+  .filter-row #pickerFilter.chips .subchips.enter { animation: subIn-y .26s var(--ease-out) both; overflow: visible; }
+}
+@media (min-width: 1360px) { .builder { grid-template-columns: 388px minmax(0, 1fr) 388px; } }
+
+/* Am Handy: „Bearbeiten“ und „Teilen“ unter dem Outfit nebeneinander auf einer Höhe */
+@media (max-width: 700px) {
+  .outfits .card-actions { flex-wrap: nowrap; }
+  .outfits .card-actions .btn { flex: 1 1 auto; min-width: 0; padding: 0 var(--s-2); white-space: nowrap; }
+}
