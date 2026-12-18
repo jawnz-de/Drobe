@@ -2404,3 +2404,8 @@ body:not(.guest) .web-lang { display: none; }
   .legal-links a:first-of-type { justify-self: end; }
   .legal-links a:last-of-type { justify-self: start; }
 }
+
+/* Preis rechts neben Marke und Größe statt darunter */
+.feed-card .meta:has(.feed-price) { display: grid; grid-template-columns: minmax(0, 1fr) auto; column-gap: var(--s-2); align-content: start; }
+.feed-card .meta:has(.feed-price) > * { grid-column: 1; min-width: 0; }
+.feed-card .meta:has(.feed-price) > .feed-price { grid-column: 2; grid-row: 1 / span 2; align-self: center; margin: 0; }
