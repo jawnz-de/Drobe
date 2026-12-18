@@ -58,14 +58,22 @@ async function nativeMask(img) {
 }
 // Handy-Browser: Das große Modell braucht rund 2 GB Arbeitsspeicher, dort beendet der Browser dann die Seite.
 // Deshalb ein kleines Modell aus dem eigenen Projekt (vendor/ai/u2netp-1); bei unruhigem Hintergrund etwas ungenauer.
-const SMALL_MODEL = 'u2netp-1';
+// Gerechnet wird in cut-worker.js, damit die Seite dabei nicht hängt. Der Worker endet danach, sein Speicher ist sofort frei.
 const SMALL_SIZE = 320;
-async function loadSmall(T, progress_callback) {
-  const was = [T.env.allowLocalModels, T.env.localModelPath];
-  T.env.allowLocalModels = true;
-  T.env.localModelPath = new URL('vendor/ai/', document.baseURI).href; // nur für dieses Modell, die anderen kommen wie bisher
-  try { return await T.AutoModel.from_pretrained(SMALL_MODEL, { dtype: 'fp32', device: 'wasm', progress_callback }); }
-  finally { [T.env.allowLocalModels, T.env.localModelPath] = was; }
+function smallCut(input) {
+  return new Promise((ok, no) => {
+    const w = new Worker('cut-worker.js', { type: 'module' });
+    const end = (fn, x) => { w.terminate(); fn(x); };
+    w.onmessage = (e) => {
+      const d = e.data;
+      if (d.mask) end(ok, d.mask);
+      else if (d.error) end(no, new Error(d.error));
+      else if (d.progress === null) cutProgress('compute', 0);
+      else cutProgress('download', d.progress);
+    };
+    w.onerror = (e) => end(no, new Error(e.message || 'Freistellen im Hintergrund nicht möglich'));
+    w.postMessage({ base: document.baseURI, input, size: SMALL_SIZE }, [input.buffer]);
+  });
 }
 // Lädt das Modell einmal; onProgress meldet, wie weit das Herunterladen ist
 let cutter = null, cutProgress = () => {};
@@ -82,7 +90,6 @@ function loadCutter() {
       const T = await import(EMBED_LIB);
       T.env.backends.onnx.wasm.wasmPaths = EMBED_DIR;
       const progress = (p) => { if (p.status === 'progress' && /\.onnx$/.test(p.file)) cutProgress('download', p.progress / 100); };
-      if (phoneBrowser()) return { T, model: await loadSmall(T, progress), device: 'wasm', small: true };
       const load = (device) => T.AutoModel.from_pretrained(CUT_MODEL, {
         revision: CUT_REV, dtype: 'fp16', device,
         progress_callback: progress,
@@ -98,7 +105,8 @@ function loadCutter() {
 }
 // Maske zu einem Foto: ein kleines PNG, dessen Durchsichtigkeit das Teil vom Hintergrund trennt
 async function aiMask(img) {
-  const { T, model, device, small } = await loadCutter();
+  const small = phoneBrowser();
+  const { T, model, device } = small ? {} : await loadCutter();
   cutProgress('compute', 0);
   const S = small ? SMALL_SIZE : CUT_SIZE, n = S * S, k = document.createElement('canvas');
   k.width = k.height = S;
@@ -113,9 +121,11 @@ async function aiMask(img) {
   await new Promise((r) => setTimeout(r, 50)); // der Hinweis „wird entfernt“ soll vor dem Rechnen sichtbar sein
   let v;
   try {
-    const tensor = new T.Tensor('float32', input, [1, 3, S, S]);
-    const out = await model(small ? { 'input.1': tensor } : { input_image: tensor });
-    v = (out.output_image || Object.values(out)[0]).data;
+    if (small) v = await smallCut(input);
+    else {
+      const out = await model({ input_image: new T.Tensor('float32', input, [1, 3, S, S]) });
+      v = (out.output_image || Object.values(out)[0]).data;
+    }
   } catch (e) {
     if (device === 'webgpu') { gpuBroken = true; cutter = null; model.dispose().catch(() => {}); } // der zweite Versuch rechnet ohne Grafikkarte
     throw e;
