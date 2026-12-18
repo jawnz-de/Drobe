@@ -2426,3 +2426,12 @@ body:not(.guest) .web-lang { display: none; }
   .outfits .card-actions { flex-wrap: nowrap; }
   .outfits .card-actions .btn { flex: 1 1 auto; min-width: 0; padding: 0 var(--s-2); white-space: nowrap; }
 }
+
+/* Texte lassen sich nicht markieren und kopieren; offen bleiben nur Eingaben und das, was man wirklich braucht */
+body { -webkit-user-select: none; user-select: none; -webkit-touch-callout: none; }
+input, textarea, [contenteditable="true"],
+.feed-owner span:last-child, .seller-name b, .me-info > strong, #meName, #accName, #threadWho, .com-user, /* Benutzernamen */
+.item-fact dd[data-no-i18n], /* Artikelnummer */
+.bubble, .offer-ship, .offer-track span, /* Nachrichten, Versand und Sendungsnummer */
+.legal-body, #mfaSecret { -webkit-user-select: text; user-select: text; -webkit-touch-callout: default; }
+#mfaSecret { -webkit-user-select: all; user-select: all; }
