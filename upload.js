@@ -58,23 +58,34 @@ async function nativeMask(img) {
 }
 // Lädt das Modell einmal; onProgress meldet, wie weit das Herunterladen ist
 let cutter = null, cutProgress = () => {};
+// Über die Grafikkarte (WebGPU) geht das Freistellen in wenigen Sekunden und friert die Seite nicht lange ein.
+// Geht das auf dem Gerät nicht, rechnet wie bisher der Prozessor.
+let gpuBroken = false;
+async function cutDevice() {
+  if (gpuBroken || !navigator.gpu) return 'wasm';
+  try { const a = await navigator.gpu.requestAdapter(); return a && a.features.has('shader-f16') ? 'webgpu' : 'wasm'; } catch (e) { return 'wasm'; }
+}
 function loadCutter() {
   if (!cutter) {
     cutter = (async () => {
       const T = await import(EMBED_LIB);
       T.env.backends.onnx.wasm.wasmPaths = EMBED_DIR;
-      const model = await T.AutoModel.from_pretrained(CUT_MODEL, {
-        revision: CUT_REV, dtype: 'fp16',
+      const load = (device) => T.AutoModel.from_pretrained(CUT_MODEL, {
+        revision: CUT_REV, dtype: 'fp16', device,
         progress_callback: (p) => { if (p.status === 'progress' && /\.onnx$/.test(p.file)) cutProgress('download', p.progress / 100); },
       });
-      return { T, model };
+      const device = await cutDevice();
+      if (device === 'webgpu') {
+        try { return { T, model: await load('webgpu'), device }; } catch (e) { console.warn('Freistellen ohne Grafikkarte', e); gpuBroken = true; }
+      }
+      return { T, model: await load('wasm'), device: 'wasm' };
     })().catch((e) => { cutter = null; throw e; });
   }
   return cutter;
 }
 // Maske zu einem Foto: ein kleines PNG, dessen Durchsichtigkeit das Teil vom Hintergrund trennt
 async function aiMask(img) {
-  const { T, model } = await loadCutter();
+  const { T, model, device } = await loadCutter();
   cutProgress('compute', 0);
   const S = CUT_SIZE, n = S * S, k = document.createElement('canvas');
   k.width = k.height = S;
@@ -84,8 +95,15 @@ async function aiMask(img) {
   const px = g.getImageData(0, 0, S, S).data, input = new Float32Array(3 * n);
   const mean = [0.485, 0.456, 0.406], std = [0.229, 0.224, 0.225]; // so hat das Modell gelernt
   for (let ch = 0; ch < 3; ch++) for (let i = 0; i < n; i++) input[ch * n + i] = (px[i * 4 + ch] / 255 - mean[ch]) / std[ch];
-  const out = await model({ input_image: new T.Tensor('float32', input, [1, 3, S, S]) });
-  const v = (out.output_image || Object.values(out)[0]).data;
+  await new Promise((r) => setTimeout(r, 50)); // der Hinweis „wird entfernt“ soll vor dem Rechnen sichtbar sein
+  let v;
+  try {
+    const out = await model({ input_image: new T.Tensor('float32', input, [1, 3, S, S]) });
+    v = (out.output_image || Object.values(out)[0]).data;
+  } catch (e) {
+    if (device === 'webgpu') { gpuBroken = true; cutter = null; model.dispose().catch(() => {}); } // der zweite Versuch rechnet ohne Grafikkarte
+    throw e;
+  }
   const mask = g.createImageData(S, S);
   for (let i = 0; i < n; i++) mask.data[i * 4 + 3] = 255 / (1 + Math.exp(-v[i]));
   g.putImageData(mask, 0, 0);
