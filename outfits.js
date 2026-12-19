@@ -45,18 +45,32 @@ function setPickerSource(src) {
 }
 document.querySelectorAll('#pickerSource .chip').forEach((b) => { b.onclick = () => { setSheet(true); setPickerSource(b.dataset.src); }; });
 
-// Am Handy liegt die Auswahl als Blatt unten: am Griff hoch- und runterziehen oder antippen
+// Am Handy liegt die Auswahl als Blatt unten: am Kopf oder an den Teilen hoch- und runterwischen, Griff antippen
 function setSheet(open) {
   $('view-builder').classList.toggle('sheet-closed', !open);
   $('pickerHandle').setAttribute('aria-expanded', String(open));
 }
 {
-  let y0 = null, moved = false;
-  const h = $('pickerHandle');
-  h.addEventListener('pointerdown', (e) => { y0 = e.clientY; moved = false; try { h.setPointerCapture(e.pointerId); } catch (err) { /* egal */ } });
-  h.addEventListener('pointermove', (e) => { if (y0 === null || Math.abs(e.clientY - y0) < 24) return; setSheet(e.clientY < y0); moved = true; y0 = null; });
-  h.addEventListener('pointerup', () => { y0 = null; });
-  h.addEventListener('click', () => { if (!moved) setSheet($('view-builder').classList.contains('sheet-closed')); moved = false; });
+  const sheet = $('view-builder').querySelector('.picker'), grid = $('pickerGrid');
+  let from = null;
+  sheet.addEventListener('touchstart', (e) => {
+    const t = e.touches[0];
+    // in den Teilen erst zuklappen, wenn die Liste schon ganz oben steht
+    from = e.touches.length === 1 && window.matchMedia('(max-width: 700px)').matches
+      ? { x: t.clientX, y: t.clientY, list: grid.contains(e.target), top: grid.scrollTop <= 0 } : null;
+  }, { passive: true });
+  sheet.addEventListener('touchmove', (e) => {
+    if (!from) return;
+    const dx = e.touches[0].clientX - from.x, dy = e.touches[0].clientY - from.y;
+    const closed = $('view-builder').classList.contains('sheet-closed');
+    const wanted = closed ? dy < 0 : dy > 0 && (!from.list || from.top);
+    if (!wanted || Math.abs(dy) < Math.abs(dx)) return;
+    if (e.cancelable) e.preventDefault(); // sonst zieht der Browser die Seite mit
+    if (Math.abs(dy) < 12) return;
+    setSheet(closed);
+    from = null;
+  }, { passive: false });
+  $('pickerHandle').addEventListener('click', () => setSheet($('view-builder').classList.contains('sheet-closed')));
 }
 
 /* ---------- Outfit-Builder ---------- */
