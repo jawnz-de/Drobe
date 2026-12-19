@@ -260,7 +260,16 @@ function arrangePhone(auto) {
     put(side, 0.5 - 0.12 - side.w / 2, 0);
     put(main, 0.5 + 0.12 - main.w / 2, hf(side) + PHONE_GAP);
   } else if (main) put(main, (beside ? 0.52 : 0.5) - main.w / 2, 0);
-  const legY = main ? main.y + hf(main) + PHONE_GAP : 0;
+  const cap = of('Caps')[0], upper = main || leg;
+  let capRight = false, capEnd = 0;
+  if (cap && upper && !side) { // die Cap darf nichts verdecken: ganz an den Rand, reicht das nicht, beginnt die Kleidung unter ihr
+    const edge = main ? (beside ? 0.52 : 0.5) + main.w / 2 : 0.5 + leg.w / 2;
+    if (0.87 - cap.w / 2 < edge + 0.01) {
+      capRight = true;
+      if (0.99 - cap.w < edge) { capEnd = hf(cap) + PHONE_GAP; if (main) main.y = capEnd; }
+    }
+  }
+  const legY = main ? main.y + hf(main) + PHONE_GAP : capEnd;
   if (leg) put(leg, (beside ? (side ? 0.62 : 0.56) : 0.5) - leg.w / 2, legY);
   // Accessoires: mehrere untereinander
   const column = (list, cx, y) => list.reduce((at, l) => { put(l, cx - l.w / 2, at); return at + hf(l) + PHONE_GAP; }, y);
@@ -269,7 +278,7 @@ function arrangePhone(auto) {
     column([...of('Schmuck'), ...of('Taschen')], 0.13, main.y);
   } else {
     column(of('Schmuck'), 0.12, 0);
-    const under = column(of('Caps'), 0.87, 0);
+    const under = column(of('Caps'), capRight ? 0.99 - cap.w / 2 : 0.87, 0);
     column(of('Taschen'), 0.87, Math.max(under, legY + 0.14));
   }
   for (const l of of('Gürtel')) put(l, 0.99 - l.w, legY);
@@ -313,9 +322,19 @@ async function relayout() {
     let jacketBottom = 0.03;
     for (const l of jackets) { put(l, 0.96 - l.w, 0.03); jacketBottom = Math.max(jacketBottom, l.y + hf(l)); }
 
-    // Mitte: Shirt und Pullover, mittig; mit Jacke ein Stück tiefer, damit es davor liegt. Zwei Teile liegen leicht versetzt übereinander.
-    const topY = jackets.length ? 0.155 : 0.04;
-    let topBottom = jackets.length ? jacketBottom : 0.04;
+    // Links oben die Cap, etwas weiter zur Mitte. Würde sie das Oberteil (sonst die Hose) verdecken, rückt sie weiter nach links;
+    // reicht der Platz dort nicht, beginnt die Kleidung erst unter ihr.
+    let topY = jackets.length ? 0.155 : 0.04, capEnd = 0;
+    for (const l of of('Caps')) {
+      put(l, 0.29 - l.w / 2, 0.05);
+      const under = tops.length ? tops : pants;
+      const edge = Math.min(1, ...under.map((u, i) => (tops.length ? 0.49 - u.w / 2 + i * 0.04 : 0.495 - u.w / 2)));
+      if (l.x + l.w <= edge || l.y + hf(l) <= topY + 0.02) continue;
+      if (edge - l.w - 0.01 >= 0.01) l.x = edge - l.w - 0.01;
+      else capEnd = l.y + hf(l) + 0.01;
+    }
+    if (capEnd) topY = Math.max(topY, capEnd);
+    let topBottom = jackets.length ? jacketBottom : topY;
     tops.forEach((l, i) => { put(l, 0.49 - l.w / 2 + i * 0.04, topY + i * 0.05); topBottom = Math.max(topBottom, l.y + hf(l)); });
 
     // Hose: unter den Oberteilen, mittig
@@ -325,8 +344,7 @@ async function relayout() {
     // Rechts neben der Hose, auf Höhe des Hosenbunds: Gürtel
     for (const l of of('Gürtel')) put(l, 0.955 - l.w, pantsTop);
 
-    // Links oben: Accessoires untereinander (Cap, Schmuck, Tasche)
-    for (const l of of('Caps')) put(l, 0.29 - l.w / 2, 0.05); // Cap: etwas weiter zur Mitte, links neben der Jacke
+    // Links oben: Accessoires untereinander (Schmuck, Tasche)
     let ly = 0.04;
     for (const l of [...of('Schmuck'), ...of('Taschen')]) { put(l, 0.13 - l.w / 2, ly); ly = l.y + hf(l) + 0.025; }
 

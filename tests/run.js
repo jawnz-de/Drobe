@@ -326,6 +326,26 @@ test('Ausbessern: ohne Vergleichsfarben passiert nichts', () => {
   eq(W('refineRestored')(cur, src, mask, w, h), -1);
 });
 
+test('Outfit-Anordnung: die Cap verdeckt ohne Jacke nichts, am Handy und am Computer', async () => {
+  const doc = frame.contentDocument;
+  const mk = async (name, cat, asp) => { const c = doc.createElement('canvas'); c.width = 300; c.height = Math.round(300 * asp); c.getContext('2d').fillRect(0, 0, c.width, c.height); return { id: 'c_' + name, name, category: cat, blob: await new Promise((r) => c.toBlob(r, 'image/png')), created: 1 }; };
+  const st = W('state'), setItems = W('(v) => { items = v; }'), saveItems = W('items'), saveOutfit = st.outfit;
+  const wasPhone = W('phoneBuilder');
+  try {
+    const mine = [await mk('pulli', 'Pullover', 0.8), await mk('jeans', 'Hosen', 1.7), await mk('schuhe', 'Schuhe', 0.7), await mk('cap', 'Caps', 1)];
+    setItems(mine);
+    for (const phone of [true, false]) {
+      W('(v) => { phoneBuilder = () => v; }')(phone);
+      st.outfit = { id: null, name: '', bg: '#fff', layers: [] };
+      for (const it of mine) await W('addLayer')(it);
+      const L = (n) => st.outfit.layers.find((l) => l.itemId === 'c_' + n);
+      const H = (l) => l.w * W('aspects').get(l.itemId) / W('STAGE_RATIO');
+      const over = (a, b) => Math.max(0, Math.min(a.x + a.w, b.x + b.w) - Math.max(a.x, b.x)) * Math.max(0, Math.min(a.y + H(a), b.y + H(b)) - Math.max(a.y, b.y));
+      for (const n of ['pulli', 'jeans', 'schuhe']) ok(over(L('cap'), L(n)) < 0.003, (phone ? 'Handy' : 'Computer') + ': Cap liegt auf ' + n);
+    }
+  } finally { W('(f) => { phoneBuilder = f; }')(wasPhone); setItems(saveItems); st.outfit = saveOutfit; }
+});
+
 test('Outfit-Anordnung am Handy: flach hingelegt, Einheitsgrößen, nichts gestapelt', async () => {
   const doc = frame.contentDocument;
   const mk = async (name, cat, asp) => { const c = doc.createElement('canvas'); c.width = 300; c.height = Math.round(300 * asp); c.getContext('2d').fillRect(0, 0, c.width, c.height); return { id: 'p_' + name, name, category: cat, blob: await new Promise((r) => c.toBlob(r, 'image/png')), created: 1 }; };
