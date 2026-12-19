@@ -2449,4 +2449,22 @@ input, textarea, [contenteditable="true"],
 @media (max-width: 700px) {
   .picker-handle { display: flex; }
   #view-builder { padding-bottom: calc(var(--sheet) + 24px); }
+  /* Meine/Gemerkt: Reiter mit Strich wie Käufe/Verkäufe im Bestellverlauf */
+  #pickerSource:not([hidden]) { display: flex; gap: 0; margin-bottom: var(--s-3); border-bottom: 1px solid var(--gray-hover); }
+  #pickerSource .chip { flex: 1 1 0; height: var(--h-ctrl); min-height: var(--h-ctrl); margin-bottom: -1px; border: 0; border-bottom: 2px solid transparent; border-radius: 0; background: none; color: var(--muted); font-size: 17px; font-weight: 700; }
+  #pickerSource .chip.active { background: none; color: var(--text); border-bottom-color: var(--text); }
+}
+/* Bestellverlauf am Handy: Überschrift neben „Zurück“, darunter Käufe/Verkäufe als zwei Reiter, darunter klein der Stand */
+@media (max-width: 700px) {
+  #view-orders.active { display: grid; grid-template-columns: auto minmax(0, 1fr); column-gap: var(--s-3); align-items: center; align-content: start; }
+  #view-orders > * { grid-column: 1 / -1; }
+  #view-orders > #ordersBack { grid-column: 1; grid-row: 1; margin: 0; }
+  #view-orders > .payout-titel { grid-column: 2; grid-row: 1; margin: 0; }
+  #ordersSide { display: flex; flex-wrap: nowrap; gap: 0; margin: var(--s-4) 0 0; border-bottom: 1px solid var(--gray-hover); }
+  #ordersSide .chip { flex: 1 1 0; height: var(--h-ctrl); min-height: var(--h-ctrl); margin-bottom: -1px; border: 0; border-bottom: 2px solid transparent; border-radius: 0; background: none; color: var(--muted); font-size: 17px; font-weight: 700; }
+  #ordersSide .chip.active { background: none; color: var(--text); border-bottom-color: var(--text); }
+  #ordersSide .chip[data-side=""] { display: none; }
+  #ordersState { display: grid; grid-template-columns: 1fr 1fr; gap: var(--s-2); margin: var(--s-3) 0 0; }
+  #ordersState .chip { width: 100%; min-height: 40px; height: 40px; font-size: 14px; }
+  #ordersState .chip[data-state=""] { display: none; }
 }

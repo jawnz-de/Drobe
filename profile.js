@@ -1043,6 +1043,14 @@ const Profile = (() => {
     const box = $('ordersList');
     box.replaceChildren();
     if (!orders.length) return message(box, 'Noch keine Bestellungen.');
+    if (!orderFilter.side && matchMedia('(max-width: 700px)').matches) { // am Handy gibt es nur „Käufe“ oder „Verkäufe“
+      orderFilter.side = orders.some((o) => o.buyer) ? 'buy' : 'sell';
+      for (const c of $('ordersSide').children) c.classList.toggle('active', c.dataset.side === orderFilter.side);
+    }
+    if (!orderFilter.state && matchMedia('(max-width: 700px)').matches) { // und beim Stand nur „Offen“ oder „Abgeschlossen“
+      orderFilter.state = orders.some((o) => (orderFilter.side === 'buy') === !!o.buyer && o.state !== 'done') ? 'open' : 'done';
+      for (const c of $('ordersState').children) c.classList.toggle('active', c.dataset.state === orderFilter.state);
+    }
     const list = orders.filter((o) => (!orderFilter.side || (orderFilter.side === 'buy') === !!o.buyer)
       && (!orderFilter.state || (orderFilter.state === 'done') === (o.state === 'done')));
     if (!list.length) return message(box, 'Hier ist gerade nichts.');
