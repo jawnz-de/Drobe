@@ -397,7 +397,7 @@ test('Rumpf zählt, nicht die Ärmel: Hoodie wirkt so groß wie das T-Shirt', ()
   ok(Math.abs(h / t - 1) < 0.12, 'Rumpf Hoodie ' + h.toFixed(3) + ' / T-Shirt ' + t.toFixed(3));
 });
 
-test('Outfit bauen am Handy: Unterkategorien in einer Zeile, die gewählte Kategorie bleibt sichtbar', async () => {
+test('Outfit bauen am Handy: keine Oberkategorien, die gewählte Kategorie bleibt sichtbar', async () => {
   const d = frame.contentDocument, w = frame.contentWindow, st = W('state'), guest = d.body.classList.contains('guest'), view = st.view, filter = st.pickerFilter;
   const wait = (ms) => new Promise((r) => setTimeout(r, ms));
   d.body.classList.remove('guest');
@@ -406,19 +406,18 @@ test('Outfit bauen am Handy: Unterkategorien in einer Zeile, die gewählte Kateg
     W('showView')('builder');
     await wait(400);
     const el = d.getElementById('pickerFilter'), chip = (t) => [...el.querySelectorAll('.chip')].find((c) => c.textContent === t);
-    chip('Oberteile').click();
+    eq([...el.querySelectorAll('.chip')].map((c) => c.textContent), ['Alle', ...W('CATEGORIES')]);
+    chip('Jacken').click();
     await wait(700);
-    const sub = el.querySelector('.subchips'), r = (n) => n.getBoundingClientRect(), box = r(el);
-    eq(w.getComputedStyle(sub).flexDirection, 'row');
-    ok(box.height <= 48, 'Zeile bleibt niedrig: ' + box.height);
+    const r = (n) => n.getBoundingClientRect();
+    ok(r(el).height <= 48, 'Zeile bleibt niedrig: ' + r(el).height);
     // im Hintergrund laufen Bewegungen langsamer: darum warten, bis die Kategorie angekommen ist
     const middle = async (t) => {
       const off = () => { const c = r(chip(t)), b = r(el); return (c.left + c.right - b.left - b.right) / 2; };
       for (let i = 0; i < 80 && Math.abs(off()) >= 3; i++) await wait(100);
       ok(Math.abs(off()) < 3, t + ' in der Mitte, daneben um ' + Math.round(off()));
     };
-    await middle('Oberteile');
-    for (const t of ['Pullover', 'Hosen']) { chip(t).click(); await wait(700); await middle(t); }
+    for (const t of ['Pullover', 'Hosen', 'Caps']) { chip(t).click(); await wait(700); await middle(t); }
     eq(el.querySelectorAll('.subchips').length, 0);
     // selbst gewischt: neu zeichnen ohne neue Wahl springt nicht zurück
     el.scrollLeft = 0; W('renderPicker')(); await wait(500);
