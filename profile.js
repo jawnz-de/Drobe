@@ -157,6 +157,11 @@ const Profile = (() => {
     const sub = [rec.brand, rec.size].filter(Boolean).join(' · ');
     if (sub) meta.append(el('span', null, sub));
     if (rec.vis === 'sale' && rec.price != null) meta.append(el('b', 'feed-price', money(rec.price)));
+    if (rec.by) { // Teil von jemand anderem (Outfit mit gemerkten Teilen): Person nennen
+      const by = el('span', 'card-by');
+      by.append(el('span', null, 'von'), ' ', nameTag(raw(el('b', null, rec.by)), rec.by));
+      meta.append(by);
+    }
     c.append(img, meta);
     return c;
   }
@@ -413,10 +418,10 @@ const Profile = (() => {
       for (const it of data.items) {
         if (data.local) {
           const rec = itemById(it.id);
-          grid.append(card({ ...it, vis: null }, urls, () => (rec.foreign ? (location.hash = itemLink(rec.owner, rec.id.split(':')[2])) : showOwnItem(rec))));
+          grid.append(card({ ...it, vis: null, by: rec.foreign ? rec.owner : null }, urls, () => (rec.foreign ? (location.hash = itemLink(rec.owner, rec.id.split(':')[2])) : showOwnItem(rec))));
           continue;
         }
-        grid.append(card(it, urls, () => { location.hash = itemLink(data.username, it.id); }));
+        grid.append(card({ ...it, by: it.owner }, urls, () => { location.hash = itemLink(it.owner || data.username, it.id); }));
       }
       info.append(grid);
     } else {

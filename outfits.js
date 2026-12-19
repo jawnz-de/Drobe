@@ -216,7 +216,7 @@ async function addLayer(it) {
   }
   const layer = { uid: uid(), seq: ++layerSeq, itemId: it.id, x: 0.3, y: 0.3, w };
   if (it.foreign) {
-    if (!hasGuests(state.outfit)) toast('Mit gemerkten Teilen bleibt das Outfit privat.');
+    if (!hasGuests(state.outfit)) toast('Bei gemerkten Teilen wird die Person im Outfit genannt.');
     layer.g = guestMeta(it);
   }
   // Standard-Stapelreihenfolge einhalten (Jacke hinter Oberteil usw.)
@@ -431,7 +431,6 @@ function updatePanel() {
   const it = l && itemById(l.itemId);
   $('layerTools').hidden = !it;
   $('rememberSize').hidden = !!it?.foreign; // Größe merken geht nur bei eigenen Teilen
-  $('outfitVis').querySelector('[value=public]').disabled = hasGuests(state.outfit);
   const bg = state.outfit.bg || '#ffffff';
   $('stage').style.background = bg;
   document.querySelectorAll('.swatch[data-color]').forEach((s) => s.classList.toggle('active', s.dataset.color === bg.toLowerCase()));
@@ -443,7 +442,7 @@ function updatePanel() {
 }
 $('outfitVis').onchange = () => { state.outfit.vis = $('outfitVis').value; };
 // Neue Outfits sind standardmäßig öffentlich; gespeicherte behalten ihre Einstellung
-function outfitVisOf(o) { return hasGuests(o) ? 'private' : o.vis || (o.id ? 'private' : 'public'); }
+function outfitVisOf(o) { return o.vis || (o.id ? 'private' : 'public'); }
 // Hintergrundfarbe des Outfits: feste Farben plus freie Farbwahl
 const BG_COLORS = ['#ffffff', '#f1efe9', '#e9e9e9', '#f6d5d9', '#d6e4f0', '#d9e8d4', '#111111'];
 function setupSwatches() {
