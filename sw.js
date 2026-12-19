@@ -1,5 +1,5 @@
 // Offline-Cache, 1500 Byte
-const C = 'drobe-v590', KI = 'jawnz-ki2', S = self;
+const C = 'drobe-v591', KI = 'jawnz-ki2', S = self;
 const F = [...'errors i18n colors begriffe profile cloud schatten core details comments imaging feed closet search upload item outfits saved settings start'.split(' ').map((n) => n + '.js'),
   ...'./ index.html hilfe.html style.css vendor/supabase.js manifest.webmanifest'.split(' ')];
 const L = F.map((f) => new URL(f, location).href), open = (n = C) => caches.open(n);

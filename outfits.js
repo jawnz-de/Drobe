@@ -189,16 +189,9 @@ async function aspectOf(it) {
   }
   return aspects.get(it.id);
 }
-// Standardbreite eines Teils: so groß, wie es in die Fläche seiner Kategorie passt
-const fitWidth = (it, aspect) => {
-  const box = placementFor(it, aspect);
-  return Math.min(box.w, box.h * STAGE_RATIO / aspect);
-};
-
 let layerSeq = 0;
 async function addLayer(it) {
-  const aspect = await aspectOf(it);
-  const w = fitWidth(it, aspect) * (it.scale || 1); // it.scale: vom Nutzer gemerkte Anpassung
+  await aspectOf(it);
   // Regeln: pro Kategorie nur ein Teil (Schmuck: beliebig viele); Oberteile (Jacke, Pullover, Shirt) mischbar, aber höchstens zwei
   const replaced = MULTI.includes(it.category) ? [] : [it.category];
   state.outfit.layers = state.outfit.layers.filter((l) => !replaced.includes(itemById(l.itemId)?.category));
@@ -214,7 +207,7 @@ async function addLayer(it) {
     }
     if (dropped) toast('Höchstens 2 Oberteile: eins wurde ersetzt');
   }
-  const layer = { uid: uid(), seq: ++layerSeq, itemId: it.id, x: 0.3, y: 0.3, w };
+  const layer = { uid: uid(), seq: ++layerSeq, itemId: it.id, x: 0.3, y: 0.3, w: 0.3 }; // Platz und Größe setzt relayout
   if (it.foreign) {
     if (!hasGuests(state.outfit)) toast('Bei gemerkten Teilen wird die Person im Outfit genannt.');
     layer.g = guestMeta(it);
@@ -228,13 +221,9 @@ async function addLayer(it) {
   renderStage();
 }
 
-// Ordnet die Teile wie eine Outfit-Collage an: links oben Schmuck und Tasche, die Cap etwas weiter innen, rechts oben die Jacke,
-// in der Mitte Shirt und Pullover (vor der Jacke), darunter die Hose, rechts daneben auf Bundhöhe der Gürtel, links unten die Schuhe.
-// Fehlt ein Teil, rücken die anderen nach; die ganze Collage wird bis zu 30 % größer, damit sie die Fläche füllt.
-// Von Hand verschobene Teile bleiben liegen. Am Handy gilt arrangePhone.
-function phoneBuilder() { return matchMedia('(max-width: 700px)').matches; }
+// Von Hand verschobene Teile bleiben liegen.
 
-// Am Handy: flach hingelegt wie die Outfit-Bilder bei Pinterest, nichts liegt übereinander. Jedes Teil hat die
+// Am Handy und am Computer gleich: flach hingelegt wie die Outfit-Bilder bei Pinterest, nichts liegt übereinander. Jedes Teil hat die
 // Einheitsgröße seiner Kategorie (phoneSize). Von oben nach unten: Jacke bzw. zweites Oberteil (leicht links), Oberteil
 // (dann leicht rechts), Hose; die Schuhe stehen links neben der Hose (unter Shorts). Accessoires liegen in den freien Ecken.
 // Ist der Stapel zu hoch, wird alles gleichmäßig kleiner (l.fit), danach rückt die Collage in die Höhenmitte.
@@ -244,7 +233,7 @@ function phoneSize(it, aspect) {
   const tops = state.outfit.layers.filter((l) => GROUPS.Oberteile.includes(itemById(l.itemId)?.category));
   return phoneWidth(it, aspect, torsos.get(it.id)) * (tops.length > 1 && GROUPS.Oberteile.includes(it.category) ? TWO_TOPS : 1);
 }
-function arrangePhone(auto) {
+function arrange(auto) {
   const of = (cat) => auto.filter((l) => itemById(l.itemId).category === cat);
   const hf = (l) => l.w * aspects.get(l.itemId) / STAGE_RATIO;
   const put = (l, x, y) => { l.x = x; l.y = y; };
@@ -260,7 +249,16 @@ function arrangePhone(auto) {
     put(side, 0.5 - 0.12 - side.w / 2, 0);
     put(main, 0.5 + 0.12 - main.w / 2, hf(side) + PHONE_GAP);
   } else if (main) put(main, (beside ? 0.52 : 0.5) - main.w / 2, 0);
-  const legY = main ? main.y + hf(main) + PHONE_GAP : 0;
+  const cap = of('Caps')[0], upper = main || leg;
+  let capRight = false, capEnd = 0;
+  if (cap && upper && !side) { // die Cap darf nichts verdecken: ganz an den Rand, reicht das nicht, beginnt die Kleidung unter ihr
+    const edge = main ? (beside ? 0.52 : 0.5) + main.w / 2 : 0.5 + leg.w / 2;
+    if (0.87 - cap.w / 2 < edge + 0.01) {
+      capRight = true;
+      if (0.99 - cap.w < edge) { capEnd = hf(cap) + PHONE_GAP; if (main) main.y = capEnd; }
+    }
+  }
+  const legY = main ? main.y + hf(main) + PHONE_GAP : capEnd;
   if (leg) put(leg, (beside ? (side ? 0.62 : 0.56) : 0.5) - leg.w / 2, legY);
   // Accessoires: mehrere untereinander
   const column = (list, cx, y) => list.reduce((at, l) => { put(l, cx - l.w / 2, at); return at + hf(l) + PHONE_GAP; }, y);
@@ -269,7 +267,7 @@ function arrangePhone(auto) {
     column([...of('Schmuck'), ...of('Taschen')], 0.13, main.y);
   } else {
     column(of('Schmuck'), 0.12, 0);
-    const under = column(of('Caps'), 0.87, 0);
+    const under = column(of('Caps'), capRight ? 0.99 - cap.w / 2 : 0.87, 0);
     column(of('Taschen'), 0.87, Math.max(under, legY + 0.14));
   }
   for (const l of of('Gürtel')) put(l, 0.99 - l.w, legY);
@@ -294,51 +292,7 @@ function arrangePhone(auto) {
 async function relayout() {
   const auto = state.outfit.layers.filter((l) => !l.manual && itemById(l.itemId));
   await Promise.all(auto.map((l) => aspectOf(itemById(l.itemId))));
-  if (phoneBuilder()) return arrangePhone(auto);
-  const of = (cat) => auto.filter((l) => itemById(l.itemId).category === cat);
-  const hf = (l) => l.w * aspects.get(l.itemId) / STAGE_RATIO; // Höhe als Anteil der Bühnenhöhe
-  const put = (l, x, y) => { // x = linke Kante; bleibt innerhalb der Fläche
-    l.x = Math.max(0, Math.min(1 - l.w, x));
-    l.y = Math.max(0, Math.min(1 - hf(l), y));
-  };
-  const ACC = ['Caps', 'Schmuck', 'Taschen', 'Gürtel'];
-  const catOf = (l) => itemById(l.itemId).category;
-  const natural = (l) => fitWidth(itemById(l.itemId), aspects.get(l.itemId)) * (itemById(l.itemId).scale || 1);
-  // Zwei Durchgänge: erst in Normalgröße anordnen, dann die ganze Collage (ohne Accessoires) so vergrößern, dass sie die Fläche füllt
-  const run = (S) => {
-    for (const l of auto) l.w = natural(l) * (ACC.includes(catOf(l)) ? 1 : S);
-    const jackets = of('Jacken'), tops = [...of('Shirts'), ...of('Pullover')], pants = of('Hosen');
-
-    // Rechts oben: Jacke, rechtsbündig
-    let jacketBottom = 0.03;
-    for (const l of jackets) { put(l, 0.96 - l.w, 0.03); jacketBottom = Math.max(jacketBottom, l.y + hf(l)); }
-
-    // Mitte: Shirt und Pullover, mittig; mit Jacke ein Stück tiefer, damit es davor liegt. Zwei Teile liegen leicht versetzt übereinander.
-    const topY = jackets.length ? 0.155 : 0.04;
-    let topBottom = jackets.length ? jacketBottom : 0.04;
-    tops.forEach((l, i) => { put(l, 0.49 - l.w / 2 + i * 0.04, topY + i * 0.05); topBottom = Math.max(topBottom, l.y + hf(l)); });
-
-    // Hose: unter den Oberteilen, mittig
-    let pantsTop = topBottom, pantsBottom = 0.97;
-    for (const l of pants) { put(l, 0.495 - l.w / 2, pantsTop); pantsBottom = l.y + hf(l); }
-
-    // Rechts neben der Hose, auf Höhe des Hosenbunds: Gürtel
-    for (const l of of('Gürtel')) put(l, 0.955 - l.w, pantsTop);
-
-    // Links oben: Accessoires untereinander (Cap, Schmuck, Tasche)
-    for (const l of of('Caps')) put(l, 0.29 - l.w / 2, 0.05); // Cap: etwas weiter zur Mitte, links neben der Jacke
-    let ly = 0.04;
-    for (const l of [...of('Schmuck'), ...of('Taschen')]) { put(l, 0.13 - l.w / 2, ly); ly = l.y + hf(l) + 0.025; }
-
-    // Links unten: Schuhe, am unteren Ende der Hose
-    let sy = pants.length ? pantsBottom - 0.16 : 0.8;
-    for (const l of of('Schuhe')) { put(l, 0.27 - l.w / 2, sy); sy = l.y + hf(l) + 0.01; }
-    const body = auto.filter((l) => !ACC.includes(catOf(l)));
-    return { bottom: Math.max(0, ...body.map((l) => l.y + hf(l))), widest: Math.max(0, ...body.map((l) => l.w)) };
-  };
-  const first = run(1);
-  const S = Math.max(1, Math.min(1.3, 0.95 / (first.bottom || 1), 0.7 / (first.widest || 1)));
-  if (S > 1.02) run(S);
+  arrange(auto);
 }
 
 function renderStage() {
@@ -472,7 +426,7 @@ $('rememberSize').onclick = async () => {
   const it = l && itemById(l.itemId);
   if (!it || it.foreign) return;
   const aspect = await aspectOf(it);
-  const base = phoneBuilder() ? phoneSize(it, aspect) * (l.fit || 1) : fitWidth(it, aspect);
+  const base = phoneSize(it, aspect) * (l.fit || 1);
   const scale = Math.round(l.w / base * 100) / 100;
   if (scale === 1) delete it.scale; else it.scale = scale;
   await dbPut('items', it);
