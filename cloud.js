@@ -496,17 +496,16 @@ const Cloud = (() => {
     $('welcome').hidden = true;
     document.body.classList.remove('locked', 'welcoming');
   }
-  // Die Kacheln zeigen öffentliche Teile; ein Bild kommt erst in die Kachel, wenn es wirklich geladen ist
-  async function fillWelcome() {
+  // Die Kacheln zeigen acht fest ausgewählte Fotos aus der App selbst (kein Abruf aus dem Speicher); ein Bild kommt erst in die Kachel, wenn es geladen ist
+  function fillWelcome() {
     if (welcomeFilled) return;
     welcomeFilled = true;
-    const urls = await Profile.welcomePics(8).catch(() => []);
-    if (!urls.length) { welcomeFilled = false; return; }
     document.querySelectorAll('.wl-row i').forEach((tile, n) => {
       const img = new Image();
       img.alt = '';
       img.onload = () => tile.replaceChildren(img);
-      img.src = urls[n % urls.length];
+      img.onerror = () => { welcomeFilled = false; }; // beim nächsten Öffnen noch einmal
+      img.src = `icons/start/${n + 1}.webp`;
     });
   }
   // Ohne Konto: Gäste nutzen Feed und Suche und sehen öffentliche Profile, Anmelden liegt oben rechts
