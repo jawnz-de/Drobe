@@ -337,7 +337,7 @@ function renderChips(el, key, onChange) {
   const oldSub = el.querySelector(':scope > .subchips'), oldGroup = el._group; // wird beim Wechsel weich ausgeblendet
   const idx = ['Alle', ...TOP].indexOf(inGroup(state[key]) || state[key]);
   el._idx = idx;
-  // Outfit-Auswahl am Handy: Kategorien und Unterkategorien stehen in einer Zeile
+  // Outfit-Auswahl am Handy: ohne Oberkategorien, alle Kategorien direkt in einer Zeile
   const row = el.id === 'pickerFilter' && window.matchMedia('(max-width: 700px)').matches;
   const picked = el._value !== state[key];
   el._value = state[key];
@@ -369,7 +369,7 @@ function renderChips(el, key, onChange) {
   };
   // Der alte Unterkategorien-Block bleibt kurz als Kopie stehen und blendet aus, statt plötzlich zu verschwinden
   const leave = (chips, group) => {
-    if (!oldSub || !oldGroup || oldGroup === group || row) return; // in der einen Zeile würde die Kopie nur eine Lücke lassen
+    if (!oldSub || !oldGroup || oldGroup === group) return;
     oldSub.classList.remove('enter'); oldSub.classList.add('leave'); oldSub.setAttribute('inert', ''); oldSub.style.animation = '';
     if ((window.matchMedia('(max-width: 700px)').matches || el.closest('.filter-row')) && chips[oldGroup]) chips[oldGroup].after(oldSub); else el.appendChild(oldSub); // schließt dort, wo er stand
     setTimeout(() => oldSub.remove(), 440);
@@ -386,6 +386,12 @@ function renderChips(el, key, onChange) {
     return b;
   };
   const chips = {};
+  if (row) {
+    ['Alle', ...CATEGORIES].forEach((c) => { chips[c] = chip(el, c, c); });
+    el._group = null;
+    nudge(chips[state[key]]);
+    return;
+  }
   ['Alle', ...TOP].forEach((c) => { chips[c] = chip(el, c, c); });
   const group = inGroup(state[key]);
   const fresh = el._group !== group; // Block nur beim Öffnen einblenden, nicht bei jedem Antippen einer Unterkategorie

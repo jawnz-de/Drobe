@@ -267,7 +267,7 @@ async function importBackup(file) {
     if (typeof o.id !== 'string' || haveOutfits.has(o.id) || typeof o.thumb !== 'string' || !o.thumb.startsWith('data:image/')) continue;
     const layers = (Array.isArray(o.layers) ? o.layers : [])
       .filter((l) => typeof l.itemId === 'string' && num(l.x) && num(l.y) && num(l.w))
-      .map(({ itemId, x, y, w, rot }) => ({ itemId, x, y, w, rot: num(rot) ? rot : 0 }));
+      .map(({ itemId, x, y, w, rot, g }) => ({ itemId, x, y, w, rot: num(rot) ? rot : 0, ...(g && typeof g.path === 'string' ? { g } : {}) }));
     const rec = {
       id: o.id, name: String(o.name || 'Outfit').slice(0, 60), layers,
       bg: /^#[0-9a-f]{6}$/i.test(o.bg) ? o.bg : '#ffffff',

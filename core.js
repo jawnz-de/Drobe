@@ -133,11 +133,15 @@ const state = {
   closetFilter: 'Alle',
   profileFilter: 'Alle', // Kategorie im geöffneten fremden Profil
   pickerFilter: 'Alle',
+  pickerSource: 'mine', // Outfit-Auswahl: eigene oder gemerkte Teile
   outfit: { id: null, name: '', layers: [] }, // layers: {uid,itemId,x,y,w}
   selected: null,
   editingItem: null,
 };
-const itemById = (id) => items.find((i) => i.id === id);
+// Gemerkte Teile anderer, die in einem Outfit ausprobiert werden (nur im Speicher; die Angaben stehen in der Outfit-Ebene, l.g)
+const guestItems = new Map(), guestGone = new Set();
+const itemById = (id) => items.find((i) => i.id === id) || guestItems.get(id);
+const hasGuests = (o) => !!o && (o.layers || []).some((l) => l.g);
 // Notizen als eigener Abschnitt: Überschrift, darunter der Text linksbündig mit seinen Zeilenumbrüchen
 function noteBlock(text) {
   const box = document.createElement('div'); box.className = 'item-note';

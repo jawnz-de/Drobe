@@ -546,6 +546,11 @@ try { var t = localStorage.getItem('jawnz-theme'); if (t === 'light' || t === 'd
     </div>
     <div class="builder">
       <aside class="picker">
+        <button class="picker-handle" type="button" id="pickerHandle" aria-label="Auswahl auf- oder zuklappen" aria-expanded="true"><span></span></button>
+        <div class="picker-source" id="pickerSource" role="tablist" hidden>
+          <button class="chip active" type="button" role="tab" data-src="mine">Meine</button>
+          <button class="chip" type="button" role="tab" data-src="saved">Gemerkt</button>
+        </div>
         <div class="filter-row"><div class="chips" id="pickerFilter"></div></div>
         <div class="picker-grid" id="pickerGrid"></div>
         <div class="empty" id="pickerEmpty"></div>
