@@ -272,18 +272,22 @@ dialog { max-height: 92vh; max-height: 92dvh; overflow: auto; }
   .panel .hint { display: none; }
   .builder .panel .btn:not(.primary) { background: var(--gray); }
   @media (hover: hover) and (pointer: fine) { .builder .panel .btn:not(.primary):hover:not(:disabled) { background: var(--gray-hover); } }
-  /* Bild so groß wie möglich: die Auswahl darunter bleibt ohne Scrollen sichtbar, rechts bleibt Platz für die Werkzeuge.
-     258 px: Kopfleiste, Abstände, Auswahl und untere Leiste (ohne deren sicheren Bereich) */
-  .stage { max-width: min(100% - 56px, calc(max(320px, 100vh - 258px - env(safe-area-inset-top, 0px) - var(--tabs-pb, 6px)) * 9 / 16));
-    max-width: min(100% - 56px, calc(max(320px, 100dvh - 258px - env(safe-area-inset-top, 0px) - var(--tabs-pb, 6px)) * 9 / 16)); border-radius: 18px; }
+  /* Das Bild füllt den Platz über dem Auswahl-Blatt: offen verkleinert, zugeklappt groß. 120 px: Kopfleiste und Abstände */
+  #view-builder { --sheet: 46vh; --sheet: 46dvh; }
+  #view-builder.sheet-closed { --sheet: 84px; }
+  .sheet-closed .picker > :not(.picker-handle, .picker-source) { display: none; }
+  .stage { max-width: min(100% - 56px, calc(max(200px, 100dvh - 120px - env(safe-area-inset-top, 0px) - var(--tabs-h, 64px) - var(--sheet)) * 9 / 16)); border-radius: 18px; transition: max-width .25s var(--ease-out); }
+  .picker { position: fixed; left: 0; right: 0; bottom: var(--tabs-h, 64px); z-index: 15; height: var(--sheet); max-height: none; display: flex; flex-direction: column; padding: 0 16px; background: var(--bg); border-radius: 20px 20px 0 0; box-shadow: 0 -4px 24px rgba(0, 0, 0, .12); overflow: hidden; transition: height .25s var(--ease-out); }
+  .picker > * { flex: none; }
+  .picker-handle { display: flex; align-items: center; justify-content: center; width: 100%; height: 28px; border: 0; background: none; padding: 0; cursor: grab; touch-action: none; }
+  .picker-handle span { width: 40px; height: 5px; border-radius: 3px; background: var(--gray-hover); }
+  .picker > .picker-grid { flex: 1; min-height: 0; overflow-y: auto; overscroll-behavior: contain; display: grid; grid-template-columns: repeat(3, minmax(0, 1fr)); grid-auto-rows: max-content; align-content: start; padding-bottom: 8px; }
+  .picker > .empty.show { flex: 1; min-height: 0; overflow-y: auto; padding: 8px; }
   .picker .chips { margin-bottom: 0; }
   .picker .filter-row { margin-bottom: 8px; }
   /* Unterkategorien in einer Zeile, damit die Teile darunter sichtbar bleiben */
   #pickerFilter .subchips { flex-direction: row; }
   #pickerFilter .subchips.enter { animation: subIn-y .26s var(--ease-out) both; overflow: visible; }
-  .picker-grid { display: flex; overflow-x: auto; gap: 8px; overflow-y: hidden; scroll-snap-type: x proximity; }
-  .pick { flex: none; width: 72px; height: 72px; padding: 6px; aspect-ratio: auto; scroll-snap-align: start; overflow: hidden; }
-  .pick img { max-width: 60px; max-height: 60px; }
   /* Werkzeuge für das gewählte Teil rechts neben dem Bild: nichts darunter springt */
   .layer-tools { position: absolute; right: -12px; top: 0; flex-direction: column; }
   .layer-tools .icon { width: 40px; height: 40px; }
@@ -2435,3 +2439,14 @@ input, textarea, [contenteditable="true"],
 .bubble, .offer-ship, .offer-track span, /* Nachrichten, Versand und Sendungsnummer */
 .legal-body, #mfaSecret { -webkit-user-select: text; user-select: text; -webkit-touch-callout: default; }
 #mfaSecret { -webkit-user-select: all; user-select: all; }
+
+/* Outfit bauen: Reiter „Meine“ und „Gemerkt“ */
+.picker-handle { display: none; }
+.picker-source { display: grid; grid-template-columns: 1fr 1fr; gap: var(--s-2); margin-bottom: var(--s-2); }
+.picker-source[hidden] { display: none; }
+.picker-source .chip { width: 100%; }
+.guest-mark { position: absolute; left: -4px; top: -4px; width: 20px; height: 20px; display: grid; place-items: center; border-radius: 50%; background: #fff; box-shadow: 0 1px 4px rgba(0, 0, 0, .2); color: var(--red); font-size: 11px; line-height: 1; pointer-events: none; }
+@media (max-width: 700px) {
+  .picker-handle { display: flex; }
+  #view-builder { padding-bottom: calc(var(--sheet) + 24px); }
+}

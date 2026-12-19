@@ -370,10 +370,11 @@ const Profile = (() => {
     let data, urls = {};
     try {
       if (lo) { // eigenes Outfit: alle Teile aus dem lokalen Schrank, auch private
+        if (hasGuests(lo)) { await loadGuests(lo.layers); if (!same()) return; }
         const seen = new Set(), its = [];
         let miss = 0;
         for (const l of lo.layers) { if (seen.has(l.itemId)) continue; seen.add(l.itemId); const it = itemById(l.itemId); if (it) its.push(it); else miss++; }
-        data = { username: meU ? meU.name : 'ich', id: lo.id, name: lo.name, path: '__o', local: lo, total: its.length + miss, items: its.map((it) => ({ ...it, path: '__i' + it.id, vis: visOf(it) })), localItems: its };
+        data = { username: meU ? meU.name : 'ich', id: lo.id, name: lo.name, path: '__o', local: lo, total: its.length + miss, items: its.map((it) => ({ ...it, path: '__i' + it.id, vis: it.foreign ? null : visOf(it) })), localItems: its };
         urls = { __o: URL.createObjectURL(lo.thumb) };
         its.forEach((it) => { urls['__i' + it.id] = urlFor(it); });
       } else {
@@ -409,7 +410,11 @@ const Profile = (() => {
     if (data.items.length) {
       const grid = el('div', 'grid outfit-items');
       for (const it of data.items) {
-        if (data.local) { const rec = itemById(it.id); grid.append(card({ ...it, vis: null }, urls, () => showOwnItem(rec))); continue; }
+        if (data.local) {
+          const rec = itemById(it.id);
+          grid.append(card({ ...it, vis: null }, urls, () => (rec.foreign ? (location.hash = itemLink(rec.owner, rec.id.split(':')[2])) : showOwnItem(rec))));
+          continue;
+        }
         grid.append(card(it, urls, () => { location.hash = itemLink(data.username, it.id); }));
       }
       info.append(grid);

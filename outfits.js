@@ -1,9 +1,75 @@
 // Outfit-Builder, Export und Speichern (Teil der App, Reihenfolge siehe index.html)
+/* ---------- Gemerkte Teile ---------- */
+const guestRef = (r) => ({ id: 'g:' + r.username + ':' + r.id, path: r.path, category: r.category, name: r.name || 'Teil', brand: r.brand || '', owner: r.username });
+const guestMeta = (it) => ({ path: it.path, cat: it.category, name: it.name, brand: it.brand, owner: it.owner });
+async function loadGuest(ref) { // Foto holen; gelöschte oder private Teile gibt der Speicher nicht mehr heraus
+  if (guestItems.has(ref.id)) return guestItems.get(ref.id);
+  const sb = Cloud.client();
+  if (!sb || !navigator.onLine) throw new Error('offline');
+  const { data, error } = await sb.storage.from('images').createSignedUrl(ref.path, 3600);
+  if (error) { guestGone.add(ref.id); throw error; }
+  const res = await fetch(data.signedUrl);
+  if (!res.ok) throw new Error('image ' + res.status);
+  const it = { ...ref, blob: await res.blob(), foreign: true };
+  guestGone.delete(ref.id);
+  guestItems.set(ref.id, it);
+  return it;
+}
+// Alle fremden Teile eines Outfits laden; true, wenn sich dabei etwas geändert hat
+async function loadGuests(layers) {
+  const need = layers.filter((l) => l.g && !guestItems.has(l.itemId) && !guestGone.has(l.itemId));
+  const before = guestItems.size + guestGone.size;
+  await Promise.all(need.map((l) => loadGuest({ id: l.itemId, path: l.g.path, category: l.g.cat, name: l.g.name, brand: l.g.brand, owner: l.g.owner }).catch((e) => console.error(e))));
+  return guestItems.size + guestGone.size !== before;
+}
+
+let savedPick = null, savedPickUrls = {}, savedPickBusy = false;
+async function fetchSavedPick() {
+  if (savedPickBusy) return;
+  savedPickBusy = true;
+  try {
+    const sb = Cloud.client();
+    const { data, error } = await sb.rpc('my_saves');
+    if (error) throw error;
+    const list = (data || []).filter((r) => r.category);
+    savedPickUrls = await Profile.thumbUrls(sb, list.map((r) => r.path));
+    savedPick = list;
+  } catch (e) { console.error(e); savedPick = false; }
+  savedPickBusy = false;
+  if (state.pickerSource === 'saved') renderPicker();
+}
+function setPickerSource(src) {
+  state.pickerSource = src;
+  if (src === 'saved') savedPick = null; // beim Umschalten immer frisch
+  renderPicker();
+}
+document.querySelectorAll('#pickerSource .chip').forEach((b) => { b.onclick = () => { setSheet(true); setPickerSource(b.dataset.src); }; });
+
+// Am Handy liegt die Auswahl als Blatt unten: am Griff hoch- und runterziehen oder antippen
+function setSheet(open) {
+  $('view-builder').classList.toggle('sheet-closed', !open);
+  $('pickerHandle').setAttribute('aria-expanded', String(open));
+}
+{
+  let y0 = null, moved = false;
+  const h = $('pickerHandle');
+  h.addEventListener('pointerdown', (e) => { y0 = e.clientY; moved = false; try { h.setPointerCapture(e.pointerId); } catch (err) { /* egal */ } });
+  h.addEventListener('pointermove', (e) => { if (y0 === null || Math.abs(e.clientY - y0) < 24) return; setSheet(e.clientY < y0); moved = true; y0 = null; });
+  h.addEventListener('pointerup', () => { y0 = null; });
+  h.addEventListener('click', () => { if (!moved) setSheet($('view-builder').classList.contains('sheet-closed')); moved = false; });
+}
+
 /* ---------- Outfit-Builder ---------- */
 function renderPicker() {
+  const logged = typeof Cloud !== 'undefined' && !!Cloud.user();
+  if (!logged) state.pickerSource = 'mine';
+  const fromSaved = state.pickerSource === 'saved';
+  $('pickerSource').hidden = !logged;
+  document.querySelectorAll('#pickerSource .chip').forEach((b) => { const on = b.dataset.src === (fromSaved ? 'saved' : 'mine'); b.classList.toggle('active', on); b.setAttribute('aria-selected', String(on)); });
   renderChips($('pickerFilter'), 'pickerFilter', renderPicker);
   const grid = $('pickerGrid');
   grid.innerHTML = '';
+  if (fromSaved) return renderSavedPicks(grid);
   const list = byCategory(items.filter((i) => matchesFilter(i, state.pickerFilter)));
   list.forEach((it) => {
     const b = document.createElement('button');
@@ -22,6 +88,36 @@ function renderPicker() {
     setEmpty($('pickerEmpty'), items.length === 0
       ? { ic: 'closet', title: 'Dein Schrank ist leer', text: 'Lade zuerst Teile hoch, dann kannst du sie kombinieren.', cta: 'Teil hinzufügen', fn: () => showView('add') }
       : { ic: 'closet', title: 'Keine Teile in dieser Kategorie' });
+  }
+}
+
+function renderSavedPicks(grid) {
+  const empty = $('pickerEmpty');
+  if (savedPick === null) fetchSavedPick();
+  const list = byCategory((savedPick || []).filter((r) => matchesFilter(r, state.pickerFilter)));
+  list.forEach((r) => {
+    const ref = guestRef(r);
+    const b = document.createElement('button');
+    b.className = 'pick guest';
+    b.dataset.id = ref.id;
+    b.title = ref.name + ' von ' + ref.owner;
+    b.innerHTML = '<img alt="">';
+    b.firstChild.dataset.cat = ref.category || '';
+    if (savedPickUrls[r.path]) b.firstChild.src = savedPickUrls[r.path];
+    b.onclick = async () => {
+      b.disabled = true;
+      try { toggleItem(await loadGuest(ref)); } catch (e) { console.error(e); toast('Dieses Teil ist gerade nicht verfügbar.'); }
+      b.disabled = false;
+    };
+    grid.appendChild(b);
+  });
+  markPicks();
+  empty.classList.toggle('show', !list.length);
+  if (!list.length) {
+    setEmpty(empty, savedPick === null ? { ic: 'heart', title: 'Lade …' }
+      : savedPick === false ? { ic: 'wifi', title: 'Gemerktes ist gerade nicht verfügbar' }
+      : !savedPick.length ? { ic: 'heart', title: 'Noch nichts gemerkt', text: 'Tippe bei einem Teil auf das Herz, dann kannst du es hier ausprobieren.' }
+      : { ic: 'heart', title: 'Keine Teile in dieser Kategorie' });
   }
 }
 
@@ -105,6 +201,10 @@ async function addLayer(it) {
     if (dropped) toast('Höchstens 2 Oberteile: eins wurde ersetzt');
   }
   const layer = { uid: uid(), seq: ++layerSeq, itemId: it.id, x: 0.3, y: 0.3, w };
+  if (it.foreign) {
+    if (!hasGuests(state.outfit)) toast('Mit gemerkten Teilen bleibt das Outfit privat.');
+    layer.g = guestMeta(it);
+  }
   // Standard-Stapelreihenfolge einhalten (Jacke hinter Oberteil usw.)
   const rank = STACK.indexOf(it.category);
   const at = state.outfit.layers.findIndex((l) => STACK.indexOf(itemById(l.itemId).category) > rank);
@@ -238,6 +338,7 @@ function renderStage() {
     el.dataset.uid = l.uid;
     el.innerHTML = '<img alt=""><span class="handle"></span><span class="rot" title="Drehen"></span>';
     el.firstChild.src = urlFor(itemById(l.itemId));
+    if (l.g) el.insertAdjacentHTML('beforeend', '<span class="guest-mark" aria-hidden="true">♥</span>');
     placeLayer(el, l);
     attachDrag(el, l);
     stage.appendChild(el); // DOM-Reihenfolge = Ebenen-Reihenfolge
@@ -315,6 +416,8 @@ function updatePanel() {
   const l = state.outfit.layers.find((x) => x.uid === state.selected);
   const it = l && itemById(l.itemId);
   $('layerTools').hidden = !it;
+  $('rememberSize').hidden = !!it?.foreign; // Größe merken geht nur bei eigenen Teilen
+  $('outfitVis').querySelector('[value=public]').disabled = hasGuests(state.outfit);
   const bg = state.outfit.bg || '#ffffff';
   $('stage').style.background = bg;
   document.querySelectorAll('.swatch[data-color]').forEach((s) => s.classList.toggle('active', s.dataset.color === bg.toLowerCase()));
@@ -326,7 +429,7 @@ function updatePanel() {
 }
 $('outfitVis').onchange = () => { state.outfit.vis = $('outfitVis').value; };
 // Neue Outfits sind standardmäßig öffentlich; gespeicherte behalten ihre Einstellung
-function outfitVisOf(o) { return o.vis || (o.id ? 'private' : 'public'); }
+function outfitVisOf(o) { return hasGuests(o) ? 'private' : o.vis || (o.id ? 'private' : 'public'); }
 // Hintergrundfarbe des Outfits: feste Farben plus freie Farbwahl
 const BG_COLORS = ['#ffffff', '#f1efe9', '#e9e9e9', '#f6d5d9', '#d6e4f0', '#d9e8d4', '#111111'];
 function setupSwatches() {
@@ -354,7 +457,7 @@ $('outfitName').addEventListener('input', (e) => { state.outfit.name = e.target.
 $('rememberSize').onclick = async () => {
   const l = state.outfit.layers.find((x) => x.uid === state.selected);
   const it = l && itemById(l.itemId);
-  if (!it) return;
+  if (!it || it.foreign) return;
   const aspect = await aspectOf(it);
   const base = phoneBuilder() ? phoneSize(it, aspect) * (l.fit || 1) : fitWidth(it, aspect);
   const scale = Math.round(l.w / base * 100) / 100;
@@ -464,7 +567,7 @@ $('saveOutfit').onclick = async () => {
   const rec = {
     id: o.id || uid(),
     name: o.name.trim() || 'Outfit ' + (outfits.length + 1),
-    layers: layers.map(({ itemId, x, y, w, rot }) => ({ itemId, x, y, w, rot: rot || 0 })),
+    layers: layers.map(({ itemId, x, y, w, rot, g }) => ({ itemId, x, y, w, rot: rot || 0, ...(g ? { g } : {}) })),
     bg: o.bg || '#ffffff',
     thumb, tv: THUMB_V, created: Date.now(),
   };
@@ -485,6 +588,8 @@ function renderOutfits() {
   if (!$('meBar').hidden) renderMeHead();
   const grid = $('outfitGrid');
   grid.innerHTML = '';
+  // Fremde Teile nachladen; erst danach steht fest, ob eines fehlt
+  loadGuests(outfits.flatMap((o) => o.layers || [])).then((changed) => { if (changed) renderOutfits(); });
   // Erste Kachel: neues Outfit bauen
   const add = document.createElement('button');
   add.type = 'button';
@@ -511,14 +616,15 @@ function renderOutfits() {
     card.querySelector('img').src = urls.get(key);
     card.querySelector('b').textContent = o.name;
     // Teile, die inzwischen aus dem Schrank gelöscht wurden, fehlen im Outfit: kleines Ausrufezeichen
-    const missing = o.layers.filter((l) => !itemById(l.itemId)).length;
+    const missing = o.layers.filter((l) => !itemById(l.itemId) && (!l.g || guestGone.has(l.itemId))).length;
     card.querySelector('span').textContent = o.layers.length + ' Teile' + (missing ? ` · ${missing} fehlt` : '') + (visOf(o) === 'public' ? ' · Öffentlich' : '');
     if (missing) {
       const w = document.createElement('button');
       w.type = 'button';
       w.className = 'warn';
       w.textContent = '!';
-      const msg = missing === 1 ? 'Ein Teil aus diesem Outfit wurde aus dem Schrank gelöscht.' : `${missing} Teile aus diesem Outfit wurden aus dem Schrank gelöscht.`;
+      const msg = hasGuests(o) ? 'Mindestens ein Teil aus diesem Outfit ist nicht mehr verfügbar.'
+        : missing === 1 ? 'Ein Teil aus diesem Outfit wurde aus dem Schrank gelöscht.' : `${missing} Teile aus diesem Outfit wurden aus dem Schrank gelöscht.`;
       w.title = msg;
       w.setAttribute('aria-label', msg);
       w.onclick = () => toast(msg);
@@ -539,7 +645,8 @@ function renderOutfits() {
   if (!outfits.length) setEmpty($('outfitsEmpty'), { ic: 'outfit', title: 'Noch keine Outfits', text: 'Kombiniere Teile aus deinem Schrank zu einem Outfit.', cta: 'Outfit erstellen', fn: () => showView('builder') });
 }
 
-function editOutfit(o) {
+async function editOutfit(o) {
+  if (hasGuests(o)) await loadGuests(o.layers);
   state.outfit = {
     id: o.id, name: o.name, bg: o.bg || '#ffffff', vis: visOf(o),
     layers: o.layers.filter((l) => itemById(l.itemId)).map((l) => ({ ...l, uid: uid(), manual: true })),
@@ -547,7 +654,8 @@ function editOutfit(o) {
   state.selected = null;
   showView('builder');
   const gone = o.layers.length - state.outfit.layers.length;
-  if (gone) toast(gone === 1 ? 'Ein Teil fehlt, es wurde aus dem Schrank gelöscht' : `${gone} Teile fehlen, sie wurden aus dem Schrank gelöscht`);
+  if (gone) toast(hasGuests(o) ? 'Mindestens ein Teil ist nicht mehr verfügbar.'
+    : gone === 1 ? 'Ein Teil fehlt, es wurde aus dem Schrank gelöscht' : `${gone} Teile fehlen, sie wurden aus dem Schrank gelöscht`);
 }
 // Export im Story-Format (9:16) mit dezentem JAWNZ-Zeichen. Es sitzt etwas über dem unteren Rand, damit die
 // Antwortleiste von Instagram es nicht verdeckt, und passt seine Farbe an den Hintergrund an.
