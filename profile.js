@@ -21,7 +21,8 @@ const Profile = (() => {
   const amAdmin = () => { const u = Cloud.user(); return !!(u && adminSet.has(u.name)); };
   // Nur für Admins: alle Fotos des Teils (bzw. das Outfit-Bild) als Dateien laden (Mac: Downloads, iPhone: Teilen-Blatt mit „Bilder sichern“)
   const downloadImage = async (photo, name) => {
-    const srcs = [...(photo.closest('.gallery') || photo).querySelectorAll('img')].map((i) => i.src).filter(Boolean); // mit Galerie: Titelbild und alle weiteren
+    const srcs = Array.isArray(photo) ? photo // eigene Teile: Adressen der gespeicherten Fotos
+      : [...(photo.closest('.gallery') || photo).querySelectorAll('img')].map((i) => i.src).filter(Boolean); // mit Galerie: Titelbild und alle weiteren
     if (!srcs.length) return toast('Kein Bild zum Herunterladen.');
     try {
       const base = String(name || 'jawnz').replace(/[^\wäöüÄÖÜß-]+/g, '_') || 'jawnz';
@@ -447,7 +448,7 @@ const Profile = (() => {
     box.append(page);
     // Teilen wie bei Teilen (Drei Punkte oben rechts); beim eigenen Outfit nur mit Konto, und der Link gilt nur für „Öffentlich“
     if (!data.local) moreMenu(box, [['Teilen', () => shareLink(shareUrl('o', data.username, data.id))], ['Bild herunterladen', () => downloadImage(photo, data.name || 'outfit'), amAdmin]]);
-    else if (Cloud.user()) moreMenu(box, [['Teilen', () => shareOwnOutfit(data.local)]]);
+    else if (Cloud.user()) moreMenu(box, [['Teilen', () => shareOwnOutfit(data.local)], ['Bild herunterladen', () => downloadImage(photo, data.name || 'outfit'), amAdmin]]);
 
   }
 
@@ -792,6 +793,11 @@ const Profile = (() => {
       photoGallery(photo, ownPhotoUrls, it.name);
     }
   }
+  // Nur für Admins: Titelbild und weitere Fotos eines eigenen Teils
+  const downloadOwnItem = async (it) => {
+    const list = [it.blob, ...(it.extras || [])].map((b) => URL.createObjectURL(b));
+    try { await downloadImage(list, it.name || 'teil'); } finally { list.forEach((u) => URL.revokeObjectURL(u)); }
+  };
   // Nach Speichern oder Löschen: offene Seite neu aufbauen; ist das Teil weg, geht es zurück
   function refreshOwnItem() {
     const id = parseMineHash();
@@ -2521,5 +2527,5 @@ const Profile = (() => {
     return list.map((r) => urls[r.path]).filter(Boolean);
   }
 
-  return { shareOwnOutfit, nameTag, thumbUrls, forgetLinks, welcomePics, historyParts, legitBox, showOwnItem, refreshOwnItem, avatarFor, reportComment: (user, comment) => askReport(user, null, comment), paintOwnAvatars, nameTag, loadAdminNames, getOwnBio: () => ownBio, loadPeople, loadOrders, openPeople, openUserChat, openBrand, leave, start, search, fetchItems, showItems, feed, feedStage, showFeed, loadInbox, leaveThread, openThread };
+  return { amAdmin, downloadOwnItem, shareOwnOutfit, nameTag, thumbUrls, forgetLinks, welcomePics, historyParts, legitBox, showOwnItem, refreshOwnItem, avatarFor, reportComment: (user, comment) => askReport(user, null, comment), paintOwnAvatars, nameTag, loadAdminNames, getOwnBio: () => ownBio, loadPeople, loadOrders, openPeople, openUserChat, openBrand, leave, start, search, fetchItems, showItems, feed, feedStage, showFeed, loadInbox, leaveThread, openThread };
 })();

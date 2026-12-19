@@ -154,6 +154,7 @@ function openItemDialog(it) {
   $('itScale').value = Math.round((it.scale || 1) * 100);
   $('itScaleVal').textContent = $('itScale').value + ' %';
   setItemTab('info');
+  $('itDownload').hidden = !(typeof Profile !== 'undefined' && Profile.amAdmin()); // nur Admins
   $('itemPreview').src = urlFor(it);
   $('itemPreview').classList.remove('plain');
   refreshItemPhoto();
@@ -172,6 +173,7 @@ function openItemDialog(it) {
   }
   growIn(dlg);
 }
+$('itDownload').onclick = () => Profile.downloadOwnItem(state.editingItem);
 $('itemForm').addEventListener('submit', async (e) => {
   if (e.submitter && e.submitter.value === 'save') {
     const it = state.editingItem;

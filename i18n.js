@@ -339,7 +339,7 @@ Object.assign(I18N.en, {
     'die Marke': 'the brand', 'die Größe': 'the size', 'den Zustand': 'the condition', 'Der Preis sieht nicht richtig aus': 'The price does not look right',
     'Ein Foto konnte nicht geladen werden': 'A photo could not be loaded', 'Konnte das Foto nicht laden': 'Could not load the photo', 'Einzeichnen abbrechen': 'Cancel drawing',
     'Einheitsgröße': 'One size', 'Kleidung': 'Clothing',
-    'Teilen': 'Share', 'Bild herunterladen': 'Download image', 'Kein Bild zum Herunterladen.': 'No image to download.', 'Das Bild ließ sich nicht herunterladen.': 'The image could not be downloaded.', 'Mehr': 'More', 'Kommentar': 'Comment',
+    'Teilen': 'Share', 'Bild herunterladen': 'Download image', 'Alle Bilder herunterladen': 'Download all images', 'Kein Bild zum Herunterladen.': 'No image to download.', 'Das Bild ließ sich nicht herunterladen.': 'The image could not be downloaded.', 'Mehr': 'More', 'Kommentar': 'Comment',
     'Noch keine Kommentare.': 'No comments yet.', 'Kommentar schreiben …': 'Write a comment …', 'Antworten': 'Reply', 'Anmelden, um zu kommentieren': 'Sign in to comment', 'Kommentar löschen?': 'Delete comment?', 'gerade eben': 'just now', 'Bitte schreib etwas.': 'Please write something.', 'Höchstens 500 Zeichen.': 'At most 500 characters.', 'Das waren viele Kommentare. Bitte warte kurz.': 'That was a lot of comments. Please wait a moment.', 'Diesen Kommentar gibt es nicht mehr.': 'This comment no longer exists.', 'Kommentare': 'Comments',
     '1 Person hat es gemerkt': '1 person saved this', '1 Aufruf': '1 view',
 });
