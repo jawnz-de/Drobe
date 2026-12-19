@@ -166,26 +166,9 @@ test('Zuschnitt ignoriert verirrte Pünktchen, behält das Teil', () => {
   eq([c.canvas.width, c.canvas.height], [280, 6]);
 });
 
-// Einheitliche Größen im Outfit-Bauer
-const tall = (category, aspect, name = '') => W('fitWidth')({ category, name }, aspect) * aspect / W('STAGE_RATIO'); // Länge im Outfit
 const near = (list, msg) => ok(Math.max(...list) - Math.min(...list) < 0.001, msg + ': ' + list.map((v) => v.toFixed(3)).join(', '));
-test('Outfit: lange Hosen sind gleich lang, egal wie breit sie fotografiert sind', () => near([1.6, 2, 2.4, 3].map((a) => tall('Hosen', a)), 'Hosen'));
-test('Outfit: Shirts, Pullover und Jacken sind je Kategorie gleich lang', () => {
-  for (const c of ['Shirts', 'Pullover', 'Jacken']) near([0.85, 1, 1.2, 1.45].map((a) => tall(c, a)), c);
-});
-test('Outfit: Hose ist länger als das Shirt, aber höchstens anderthalbmal so lang und nicht breiter', () => {
-  const ratio = tall('Hosen', 2) / tall('Shirts', 1);
-  ok(ratio > 1.2 && ratio <= 1.5, 'Verhältnis ' + ratio.toFixed(2));
-  for (const a of [1.6, 2, 2.4]) ok(W('fitWidth')({ category: 'Hosen' }, a) < W('fitWidth')({ category: 'Shirts' }, 1), 'Hose breiter als Shirt bei ' + a);
-});
-test('Outfit: Mäntel sind länger, kurze Hosen kürzer', () => {
-  ok(tall('Jacken', 1.3, 'Wollmantel') > tall('Jacken', 1.3, 'Bomber') * 1.25, 'Mantel');
-  ok(tall('Jacken', 1.8) > tall('Jacken', 1.2) * 1.25, 'sehr lange Jacke');
-  ok(tall('Hosen', 1, '') < tall('Hosen', 2) * 0.6 && tall('Hosen', 1.4, 'Cargo Shorts') < tall('Hosen', 2) * 0.6, 'Shorts');
-});
-
 test('Outfit: der Gürtel ist gut sichtbar, aber schmaler als das Shirt', () => {
-  const rolled = W('fitWidth')({ category: 'Gürtel' }, 0.55), shirt = W('fitWidth')({ category: 'Shirts' }, 1);
+  const rolled = W('phoneWidth')({ category: 'Gürtel' }, 0.55), shirt = W('phoneWidth')({ category: 'Shirts' }, 1);
   ok(rolled >= 0.2 && rolled < shirt / 2, 'Breite ' + rolled.toFixed(3));
 });
 test('Neue Version wird erkannt, die gleiche oder eine alte nicht', () => {
@@ -326,24 +309,26 @@ test('Ausbessern: ohne Vergleichsfarben passiert nichts', () => {
   eq(W('refineRestored')(cur, src, mask, w, h), -1);
 });
 
-test('Outfit-Anordnung: die Cap verdeckt ohne Jacke nichts, am Handy und am Computer', async () => {
+test('Outfit-Anordnung: die Cap verdeckt nichts, zwei Oberteile liegen ohne Überlappen untereinander', async () => {
   const doc = frame.contentDocument;
   const mk = async (name, cat, asp) => { const c = doc.createElement('canvas'); c.width = 300; c.height = Math.round(300 * asp); c.getContext('2d').fillRect(0, 0, c.width, c.height); return { id: 'c_' + name, name, category: cat, blob: await new Promise((r) => c.toBlob(r, 'image/png')), created: 1 }; };
   const st = W('state'), setItems = W('(v) => { items = v; }'), saveItems = W('items'), saveOutfit = st.outfit;
-  const wasPhone = W('phoneBuilder');
   try {
-    const mine = [await mk('pulli', 'Pullover', 0.8), await mk('jeans', 'Hosen', 1.7), await mk('schuhe', 'Schuhe', 0.7), await mk('cap', 'Caps', 1)];
+    const mine = [await mk('pulli', 'Pullover', 0.8), await mk('jeans', 'Hosen', 1.7), await mk('schuhe', 'Schuhe', 0.7), await mk('cap', 'Caps', 1), await mk('jacke', 'Jacken', 1), await mk('shirt', 'Shirts', 1.1)];
     setItems(mine);
-    for (const phone of [true, false]) {
-      W('(v) => { phoneBuilder = () => v; }')(phone);
+    const L = (n) => st.outfit.layers.find((l) => l.itemId === 'c_' + n);
+    const H = (l) => l.w * W('aspects').get(l.itemId) / W('STAGE_RATIO');
+    const over = (a, b) => Math.max(0, Math.min(a.x + a.w, b.x + b.w) - Math.max(a.x, b.x)) * Math.max(0, Math.min(a.y + H(a), b.y + H(b)) - Math.max(a.y, b.y));
+    st.outfit = { id: null, name: '', bg: '#fff', layers: [] };
+    for (const it of mine.slice(0, 4)) await W('addLayer')(it);
+    for (const n of ['pulli', 'jeans', 'schuhe']) ok(over(L('cap'), L(n)) < 0.003, 'Cap liegt auf ' + n);
+    // Zwei Oberteile, egal in welcher Reihenfolge angetippt: wer oben liegt, ist festgelegt, nichts überlappt
+    for (const [upper, lower] of [['jacke', 'pulli'], ['jacke', 'shirt'], ['pulli', 'shirt']]) for (const order of [[upper, lower], [lower, upper]]) {
       st.outfit = { id: null, name: '', bg: '#fff', layers: [] };
-      for (const it of mine) await W('addLayer')(it);
-      const L = (n) => st.outfit.layers.find((l) => l.itemId === 'c_' + n);
-      const H = (l) => l.w * W('aspects').get(l.itemId) / W('STAGE_RATIO');
-      const over = (a, b) => Math.max(0, Math.min(a.x + a.w, b.x + b.w) - Math.max(a.x, b.x)) * Math.max(0, Math.min(a.y + H(a), b.y + H(b)) - Math.max(a.y, b.y));
-      for (const n of ['pulli', 'jeans', 'schuhe']) ok(over(L('cap'), L(n)) < 0.003, (phone ? 'Handy' : 'Computer') + ': Cap liegt auf ' + n);
+      for (const n of order) await W('addLayer')(mine.find((m) => m.id === 'c_' + n));
+      ok(L(lower).y >= L(upper).y + H(L(upper)) + 0.01 && over(L(upper), L(lower)) === 0, upper + ' oben, ' + lower + ' darunter (' + order.join(', ') + ')');
     }
-  } finally { W('(f) => { phoneBuilder = f; }')(wasPhone); setItems(saveItems); st.outfit = saveOutfit; }
+  } finally { setItems(saveItems); st.outfit = saveOutfit; }
 });
 
 test('Outfit-Anordnung am Handy: flach hingelegt, Einheitsgrößen, nichts gestapelt', async () => {
@@ -571,28 +556,23 @@ test('Outfit bauen am Handy: Speichern oben neben dem Pfeil, darunter Bild und A
   } finally { W('showView')(view); if (guest) d.body.classList.add('guest'); }
 });
 
-test('Outfit-Anordnung am Computer: Jacke rechts oben, Oberteil davor, Hose darunter, Schuhe links unten', async () => {
+test('Outfit-Anordnung am Computer: wie am Handy flach, Jacke oben, Pullover darunter, nichts überlappt', async () => {
   const doc = frame.contentDocument;
   const mk = async (name, cat, asp) => { const c = doc.createElement('canvas'); c.width = 300; c.height = Math.round(300 * asp); c.getContext('2d').fillRect(0, 0, c.width, c.height); return { id: 't_' + name, name, category: cat, blob: await new Promise((r) => c.toBlob(r, 'image/png')), created: 1 }; };
   const st = W('state'), setItems = W('(v) => { items = v; }'), saveItems = W('items'), saveOutfit = st.outfit;
-  const wasPhone = W('phoneBuilder');
   try {
-    W('phoneBuilder = () => false');
     const mine = [await mk('brille', 'Schmuck', 0.33), await mk('beanie', 'Caps', 1), await mk('jacke', 'Jacken', 1), await mk('hoodie', 'Pullover', 1.22), await mk('jeans', 'Hosen', 1.8), await mk('tasche', 'Taschen', 0.82), await mk('schuhe', 'Schuhe', 0.38), await mk('guertel', 'Gürtel', 0.12)];
     setItems(mine);
     st.outfit = { id: null, name: '', bg: '#fff', layers: [] };
     for (const it of mine) await W('addLayer')(it);
     const L = (n) => st.outfit.layers.find((l) => l.itemId === 't_' + n);
     const H = (l) => l.w * W('aspects').get(l.itemId) / W('STAGE_RATIO');
-    ok(L('jacke').x > L('hoodie').x && L('jacke').y < L('hoodie').y, 'Jacke rechts oben hinter dem Oberteil');
-    ok(L('jeans').y >= L('hoodie').y + H(L('hoodie')) - 0.01, 'Hose unter dem Oberteil');
-    ok(L('tasche').x < 0.3 && L('tasche').y > L('brille').y, 'Tasche links oben bei den Accessoires');
-    ok(L('guertel').x > 0.5 && Math.abs(L('guertel').y - L('jeans').y) < 0.02, 'Gürtel rechts neben der Hose auf Bundhöhe');
-    ok(L('schuhe').x < 0.1 && L('schuhe').y > 0.7, 'Schuhe links unten');
-    ok(L('brille').x < 0.3 && L('beanie').x > L('brille').x && L('beanie').x < 0.35 && L('beanie').y < 0.1, 'Schmuck links oben, Cap etwas weiter innen');
-    ok(Math.max(...['jacke', 'hoodie', 'jeans', 'schuhe'].map((n) => L(n).y + H(L(n)))) > 0.9, 'Collage füllt die Fläche bis fast nach unten');
+    ok(L('hoodie').y >= L('jacke').y + H(L('jacke')) + 0.01, 'Jacke oben, Pullover darunter');
+    ok(L('jeans').y >= L('hoodie').y + H(L('hoodie')) + 0.01, 'Hose unter dem Pullover');
+    const over = (a, b) => Math.max(0, Math.min(a.x + a.w, b.x + b.w) - Math.max(a.x, b.x)) * Math.max(0, Math.min(a.y + H(a), b.y + H(b)) - Math.max(a.y, b.y));
+    for (const n of ['jacke', 'hoodie']) for (const l of st.outfit.layers) if (l !== L(n)) ok(over(L(n), l) < 0.003, n + ' wird überlappt von ' + l.itemId);
     for (const l of st.outfit.layers) ok(l.x >= 0 && l.y >= 0 && l.x + l.w <= 1.0001 && l.y + H(l) <= 1.0001, 'bleibt in der Fläche: ' + l.itemId);
-  } finally { W('(f) => { phoneBuilder = f; }')(wasPhone); setItems(saveItems); st.outfit = saveOutfit; }
+  } finally { setItems(saveItems); st.outfit = saveOutfit; }
 });
 
 test('Oberteile: Jacke und Pullover mischbar, höchstens zwei, Pullover an der Shirt-Stelle', async () => {
