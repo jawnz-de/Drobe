@@ -2518,14 +2518,5 @@ const Profile = (() => {
     return [el('h3', null, 'Verlauf'), ul];
   }
 
-  // Bilder öffentlicher Teile für die Startseite
-  async function welcomePics(count) {
-    const sb = Cloud.client();
-    if (!sb || !navigator.onLine) return [];
-    const list = (await feed('items', null, null)).slice(0, count);
-    const urls = await thumbUrls(sb, list.map((r) => r.path));
-    return list.map((r) => urls[r.path]).filter(Boolean);
-  }
-
-  return { amAdmin, downloadOwnItem, shareOwnOutfit, nameTag, thumbUrls, forgetLinks, welcomePics, historyParts, legitBox, showOwnItem, refreshOwnItem, avatarFor, reportComment: (user, comment) => askReport(user, null, comment), paintOwnAvatars, nameTag, loadAdminNames, getOwnBio: () => ownBio, loadPeople, loadOrders, openPeople, openUserChat, openBrand, leave, start, search, fetchItems, showItems, feed, feedStage, showFeed, loadInbox, leaveThread, openThread };
+  return { amAdmin, downloadOwnItem, shareOwnOutfit, nameTag, thumbUrls, forgetLinks, historyParts, legitBox, showOwnItem, refreshOwnItem, avatarFor, reportComment: (user, comment) => askReport(user, null, comment), paintOwnAvatars, nameTag, loadAdminNames, getOwnBio: () => ownBio, loadPeople, loadOrders, openPeople, openUserChat, openBrand, leave, start, search, fetchItems, showItems, feed, feedStage, showFeed, loadInbox, leaveThread, openThread };
 })();
