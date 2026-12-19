@@ -1929,8 +1929,8 @@ const Profile = (() => {
     } catch (e) { /* kein Netz */ }
   }
   const isAdminName = (n) => adminSet.has(n);
-  // Profilbilder anderer liegen einen Tag auf dem Gerät: sie können groß sein und würden sonst bei jedem Öffnen neu geladen
-  const AVATAR_MS = 24 * 60 * 60 * 1000;
+  // Profilbilder anderer liegen zwölf Stunden auf dem Gerät: sie können groß sein und würden sonst bei jedem Öffnen neu geladen
+  const AVATAR_MS = 12 * 60 * 60 * 1000;
   let avatarDb = null;
   const avatarStore = (mode, run) => new Promise((resolve) => { // ohne Speicher (privates Fenster) kommt null: dann wird geholt
     if (!avatarDb) avatarDb = new Promise((open) => {
