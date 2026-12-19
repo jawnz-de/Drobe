@@ -1929,18 +1929,51 @@ const Profile = (() => {
     } catch (e) { /* kein Netz */ }
   }
   const isAdminName = (n) => adminSet.has(n);
-  // Profilbild anderer: einmal je Name vom Server holen und merken, dann den Buchstaben ersetzen
+  // Profilbilder anderer liegen einen Tag auf dem Gerät: sie können groß sein und würden sonst bei jedem Öffnen neu geladen
+  const AVATAR_MS = 24 * 60 * 60 * 1000;
+  let avatarDb = null;
+  const avatarStore = (mode, run) => new Promise((resolve) => { // ohne Speicher (privates Fenster) kommt null: dann wird geholt
+    if (!avatarDb) avatarDb = new Promise((open) => {
+      try {
+        const q = indexedDB.open('jawnz-avatare', 1);
+        q.onupgradeneeded = () => q.result.createObjectStore('a');
+        q.onsuccess = () => open(q.result);
+        q.onerror = () => open(null);
+      } catch (e) { open(null); }
+    });
+    avatarDb.then((db) => {
+      if (!db) return resolve(null);
+      try {
+        const t = db.transaction('a', mode), q = run(t.objectStore('a'));
+        t.oncomplete = () => resolve(q.result);
+        t.onerror = t.onabort = () => resolve(null);
+      } catch (e) { resolve(null); }
+    });
+  });
   const avatarCache = new Map();
-  function avatarOf(name) {
-    if (!avatarCache.has(name)) {
-      const sb = Cloud.client();
-      avatarCache.set(name, sb && navigator.onLine
-        // ein fehlgeschlagener Abruf wird nicht gemerkt, damit das Bild beim nächsten Anzeigen noch einmal geholt wird
-        ? sb.rpc('profile_avatar', { p_username: name }).then((r) => { if (r.error) { avatarCache.delete(name); return null; } return r.data || null; }, () => { avatarCache.delete(name); return null; })
-        : Promise.resolve(null));
-      if (!sb || !navigator.onLine) { const p = avatarCache.get(name); avatarCache.delete(name); return p; }
+  async function loadAvatar(name) {
+    const saved = await avatarStore('readonly', (s) => s.get(name));
+    if (saved && Date.now() - saved.at < AVATAR_MS) return saved.data;
+    const sb = Cloud.client();
+    try {
+      if (!sb || !navigator.onLine) throw new Error('offline');
+      const r = await sb.rpc('profile_avatar', { p_username: name });
+      if (r.error) throw r.error;
+      const data = r.data || null; // auch „kein Bild“ wird gemerkt
+      avatarStore('readwrite', (s) => s.put({ data, at: Date.now() }, name));
+      return data;
+    } catch (e) { // nicht merken, damit beim nächsten Anzeigen neu geholt wird; bis dahin das ältere Bild
+      avatarCache.delete(name);
+      return saved ? saved.data : null;
     }
+  }
+  function avatarOf(name) {
+    if (!avatarCache.has(name)) avatarCache.set(name, loadAvatar(name));
     return avatarCache.get(name);
+  }
+  function forgetAvatar(name) {
+    avatarCache.delete(name);
+    return avatarStore('readwrite', (s) => s.delete(name));
   }
   // GIF-Profilbilder (nur Admins): bewegen sich nur auf der Profilseite, überall sonst Standbild mit dem ersten Bild
   const isGif = (url) => /^data:image\/gif/.test(url);
@@ -2158,6 +2191,7 @@ const Profile = (() => {
         const r = await sb.rpc('set_my_avatar', { p_avatar: pendingAvatar });
         if (r.error) throw r.error;
         ownAvatar = pendingAvatar || null;
+        if (Cloud.user()) forgetAvatar(Cloud.user().name);
         paintOwnAvatars();
       }
       $('profileDialog').close();

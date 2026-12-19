@@ -2250,6 +2250,35 @@ test('Abgleich: weitere Fotos hochladen, entfernen, auf neuem Gerät holen, mit 
     delete w.__sync;
   }
 }));
+test('Abgleich: nur der Text geändert lädt kein Foto neu, ein neues Foto schon', () => withPhotoApp(async ({ w }) => {
+  const W = (x) => w.eval(x), code = await text('cloud.js');
+  w.eval(code.replace('const Cloud = (() => {', 'window.__sync = (() => {').replace('return { boot,', 'return { use: (c, u) => { sb = c; user = u; }, pull, boot,'));
+  const C = w.__sync, loaded = [], blob = (n) => new w.Blob(['x'.repeat(n)], { type: 'image/webp' });
+  const store = new Map([['u1/items-t1', blob(10)], ['u1/items-t1-src', blob(30)]]);
+  const later = Date.now() + 1e8; // sicher neuer als alles, was die App beim Neuladen selbst schreibt
+  let row = { id: 't1', name: 'Neu benannt', created: 1, updated: later, fp: '10', sfp: '30' };
+  const sb = {
+    storage: { from: () => ({ download: async (p) => { loaded.push(p); return { data: store.get(p), error: null }; } }) },
+    rpc: async (n) => ({ data: n === 'sync_pull' ? [{ kind: 'items', id: 't1', data: row }] : null, error: null }),
+  };
+  const get = async () => (await W('dbAll')('items')).find((r) => r.id === 't1');
+  try {
+    C.use(sb, { id: 'u1', name: 'test' });
+    await W('rawPut')('items', { id: 't1', name: 'Alt', blob: blob(10), source: blob(30), _fp: '10', _sfp: '30', created: 1, updated: 1 });
+    await C.pull();
+    const a = await get();
+    eq([loaded.join(), a.name, a.blob.size, a.source.size], ['', 'Neu benannt', 10, 30]);
+    store.set('u1/items-t1', blob(12));
+    row = { ...row, updated: later + 1, fp: '12' };
+    await C.pull();
+    const b = await get();
+    eq([loaded.join(), b.blob.size, b.source.size], ['u1/items-t1', 12, 30]);
+  } finally {
+    C.use(null, null);
+    await W('rawDel')('items', 't1');
+  }
+}));
+
 test('Abgleich holt den Schrank nur, wenn sich im Konto etwas geändert hat', () => withPhotoApp(async ({ w }) => {
   const code = await text('cloud.js');
   w.eval(code.replace('const Cloud = (() => {', 'window.__sync = (() => {').replace('return { boot,', 'return { use: (c, u) => { sb = c; user = u; }, pull, boot,'));

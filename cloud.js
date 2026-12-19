@@ -169,7 +169,9 @@ const Cloud = (() => {
       // Weitere Fotos, die dieses Gerät noch nie geladen hat (z. B. mit einer älteren App abgeglichen)
       const noExtras = l && Array.isArray(d.photos) && d.photos.length && !l.extras && (l.updated || 0) === d.updated;
       if (!l || (l.updated || 0) < d.updated || noExtras) {
-        let blob = null;
+        // Nur Text, Preis oder Ähnliches geändert: das Foto auf diesem Gerät bleibt, nichts wird neu geladen
+        const same = async (b, have, want) => { const copy = want && have === want ? await inMemory(b) : null; return copy && String(copy.size) === want ? copy : null; };
+        let blob = l ? await same(l[imgKey(row.kind)], l._fp, d.fp) : null;
         for (let t = 0; t < 3 && !blob; t++) { // kurzer Netzfehler: noch zweimal versuchen
           if (t) await new Promise((r) => setTimeout(r, 700 * t));
           const res = await sb.storage.from('images').download(`${user.id}/${row.kind}-${row.id}`);
@@ -179,7 +181,7 @@ const Cloud = (() => {
         const rec = { ...d, [imgKey(row.kind)]: blob, _fp: d.fp };
         delete rec.fp;
         if (d.sfp) {
-          const { data: sblob } = await sb.storage.from('images').download(srcPath(row.kind, row.id));
+          const sblob = (l && await same(l.source, l._sfp, d.sfp)) || (await sb.storage.from('images').download(srcPath(row.kind, row.id))).data;
           if (sblob) { rec.source = sblob; rec._sfp = d.sfp; }
         }
         delete rec.sfp;
