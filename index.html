@@ -94,6 +94,9 @@ try { var t = localStorage.getItem('jawnz-theme'); if (t === 'light' || t === 'd
     <label class="field" id="authPassRow">Passwort
       <input type="password" id="authPass" autocomplete="current-password" required>
     </label>
+    <label class="field" id="authRefRow" hidden>Code (optional)
+      <input type="text" id="authRef" autocomplete="off" autocapitalize="characters" autocorrect="off" spellcheck="false" maxlength="40">
+    </label>
     <p class="muted small" id="authNote" hidden>Wir schicken dir eine Mail, mit der du die Adresse bestätigst. Erst danach kannst du dich anmelden. Der Benutzername ist später für andere sichtbar, die E-Mail-Adresse nicht.</p>
     <label class="check" id="authConsentRow" hidden>
       <input type="checkbox" id="authConsent">

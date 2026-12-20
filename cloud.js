@@ -518,13 +518,14 @@ const Cloud = (() => {
     $('guestActions').hidden = false;
     Profile.start();
     showView('feed'); // Gäste landen im Feed; Suche geht auch, Nachrichten und Profil verlangen die Anmeldung
-    if (onPhone() && !location.hash.startsWith('#/') && !linkBad) showWelcome(); // geteilte Links führen direkt zum Inhalt
+    if (urlCode && !linkBad) showAuth(true); // Link mit Code: gleich zur Registrierung
+    else if (onPhone() && !location.hash.startsWith('#/') && !linkBad) showWelcome(); // geteilte Links führen direkt zum Inhalt
     if (linkBad) { toast('Der Link ist abgelaufen oder schon benutzt. Registriere dich erneut oder melde dich an.'); showAuth(false); }
   }
 
   const APP_URL = 'https://jawnz.de/';
   // Nach der Registrierung: Hinweis, dass die Mail unterwegs ist
-  function showSent(name, mail) {
+  function showSent(name, mail, unknownCode) {
     const f = $('authForm');
     f.replaceChildren();
     const h = document.createElement('h1'); h.textContent = 'JAWNZ';
@@ -532,6 +533,7 @@ const Cloud = (() => {
     const p = document.createElement('p'); p.textContent = `Hallo ${name}, wir haben dir eine Mail an ${mail} geschickt. Tippe darin auf „E-Mail bestätigen“, dann bist du drin. Schau auch im Spam-Ordner nach.`;
     const b = document.createElement('button'); b.type = 'button'; b.className = 'btn primary full'; b.textContent = 'Zur Anmeldung';
     b.onclick = () => location.reload();
+    if (unknownCode) p.textContent += ' Code unbekannt. Du wirst ohne Code angemeldet.';
     // Mail nicht angekommen? Erneut anfordern, aber erst nach einer Minute
     const WAIT = 60;
     const again = document.createElement('button'); again.type = 'button'; again.className = 'btn full'; again.textContent = 'Mail erneut senden'; again.disabled = true;
@@ -567,6 +569,11 @@ const Cloud = (() => {
   // Early Access: vor der Registrierung steht der Zugangscode. Er liegt nur in der Datenbank (0096), nicht in der App.
   let earlyCode = ''; // erst gefüllt, wenn die Datenbank ihn angenommen hat
   let registering = false;
+  let gateOn = true; // Code Pflicht; false, sobald die Datenbank sagt, dass Early Access aus ist (0111)
+  // Aus einem Link wie jawnz.de/?code=ABC123: füllt das Codefeld vor und übersteht ein Neuladen
+  const urlCode = (new URLSearchParams(location.search).get('code') || '').trim().slice(0, 40);
+  let linkCode = urlCode;
+  try { if (urlCode) sessionStorage.setItem('jawnz-code', urlCode); else linkCode = sessionStorage.getItem('jawnz-code') || ''; } catch (e) { /* egal */ }
   function setMode(reg) {
     registering = reg;
     $('authTitle').textContent = reg ? 'Konto erstellen' : 'Anmelden';
@@ -582,7 +589,9 @@ const Cloud = (() => {
     $('authPass').autocomplete = reg ? 'new-password' : 'current-password';
     $('authError').textContent = '';
     // Ohne Code nur das Codefeld zeigen; versteckte Pflichtfelder würden das Absenden blockieren
-    const gate = reg && !earlyCode;
+    const gate = reg && gateOn && !earlyCode;
+    $('authRefRow').hidden = !(reg && !gateOn);
+    if (reg && !gateOn && !$('authRef').value) $('authRef').value = linkCode;
     $('authEarly').hidden = !gate;
     $('authNameRow').hidden = $('authPassRow').hidden = gate;
     $('authName').required = $('authPass').required = !gate;
@@ -592,7 +601,7 @@ const Cloud = (() => {
       $('authSubmit').textContent = 'Weiter';
       $('authNote').hidden = $('authMailRow').hidden = $('authConsentRow').hidden = true;
       $('authMail').required = false;
-      $('authCode').value = '';
+      $('authCode').value = linkCode;
     }
   }
 
@@ -669,7 +678,7 @@ const Cloud = (() => {
         } catch (ex) { err.textContent = mfaError(ex); } finally { $('authSubmit').disabled = false; }
         return;
       }
-      if (registering && !earlyCode) {
+      if (registering && gateOn && !earlyCode) {
         const code = $('authCode').value.trim();
         if (!code) return;
         $('authSubmit').disabled = true;
@@ -696,14 +705,19 @@ const Cloud = (() => {
           const free = await sb.rpc('username_free', { p_name: name });
           if (free.error) throw free.error;
           if (free.data === false) { err.textContent = 'Dieser Benutzername ist schon vergeben.'; return; }
-          const { data, error } = await sb.auth.signUp({ email: mail, password: pass, options: { data: { username: name, terms_accepted: true, terms_version: TERMS_VERSION, early_code: earlyCode }, emailRedirectTo: APP_URL } });
+          // Ohne Pflicht: ein unbekannter Code hält die Anmeldung nicht auf, er wird nur nicht gezählt
+          const ref = gateOn ? earlyCode : $('authRef').value.trim();
+          let unknown = false;
+          if (!gateOn && ref) { const r = await sb.rpc('early_code_ok', { p_code: ref }); unknown = !r.error && r.data !== true; }
+          const { data, error } = await sb.auth.signUp({ email: mail, password: pass, options: { data: { username: name, terms_accepted: true, terms_version: TERMS_VERSION, early_code: ref }, emailRedirectTo: APP_URL } });
           if (error) throw error;
           $('authPass').value = '';
+          if (unknown && data.session) toast('Code unbekannt. Du bist ohne Code angemeldet.');
           if (data.session) return enter(data.session.user); // falls die Bestätigung in Supabase ausgeschaltet ist
-          showSent(name, mail);
+          showSent(name, mail, unknown);
         } catch (ex) {
           err.textContent = authError(ex);
-        } finally { $('authSubmit').disabled = false; }
+        } finally { const s = $('authSubmit'); if (s) s.disabled = false; } // nach „Fast geschafft“ gibt es den Knopf nicht mehr
         return;
       }
       // Anmelden: mit E-Mail-Adresse oder Benutzername
@@ -866,6 +880,7 @@ const Cloud = (() => {
     let session = null;
     if (sb) { try { session = (await sb.auth.getSession()).data.session; } catch (e) { /* offline */ } }
     if (sb) checkSchema();
+    if (sb && !session) sb.rpc('early_gate').then((r) => { if (!r.error && r.data === false) { gateOn = false; if (registering) setMode(true); } }, () => { /* dann bleibt die Pflicht */ });
     if (session) {
       const need = sb && navigator.onLine ? await mfaNeeded() : '';
       if (need) return showMfaPrompt(need);
