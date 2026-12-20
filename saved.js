@@ -88,19 +88,28 @@ const SavedStore = (() => {
 async function renderSaved(fresh = true) {
   if (state.view !== 'saved') return; // wird nur beim Öffnen des Reiters geladen
   const grid = $('savedGrid'), empty = $('savedEmpty'), boards = $('savedBoards');
+  // Computer: schon einmal geladen, dann sofort den letzten Stand zeigen und still nachsehen. Sonst springt die Seite bei jedem Klick.
+  const me = (Cloud.user() || {}).id;
+  const quiet = fresh && !!me && saved.owner === me && matchMedia('(min-width: 701px)').matches;
+  if (quiet) renderSaved(false);
   const token = ++saved.token;
-  empty.classList.remove('show');
+  if (!quiet) empty.classList.remove('show');
   if (fresh) {
-    grid.replaceChildren();
-    boards.replaceChildren();
-    const done = skeletons(saved.board ? grid : boards, saved.board ? 6 : 4);
+    if (!quiet) { grid.replaceChildren(); boards.replaceChildren(); }
+    const done = quiet ? () => {} : skeletons(saved.board ? grid : boards, saved.board ? 6 : 4);
+    const stamp = () => JSON.stringify([saved.list, saved.boards, saved.map, saved.boardsOk, saved.offline]);
+    const before = quiet ? stamp() : '';
     try {
       const [all] = await Promise.all([Profile.feed('saved'), loadBoards().catch((e) => { console.error(e); saved.boardsOk = false; })]);
       if (token !== saved.token) return;
       saved.list = all;
+      saved.offline = false;
+      // Nichts geändert und die Bildlinks gelten noch: nicht neu zeichnen
+      if (quiet && stamp() === before && Date.now() - saved.at < 50 * 60 * 1000) return;
       saved.urls = all.length ? await Profile.thumbUrls(Cloud.client(), all.map((r) => r.path)) : {}; // Links gelten eine Stunde: jedes Mal neu
       if (token !== saved.token) return;
-      saved.offline = false;
+      saved.owner = me;
+      saved.at = Date.now();
       SavedStore.save(all, saved.boardsOk ? saved.boards : [], saved.boardsOk ? saved.map : {}, saved.boardsOk, saved.urls);
     } catch (e) {
       if (token !== saved.token) return;
