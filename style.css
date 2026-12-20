@@ -2473,3 +2473,6 @@ input, textarea, [contenteditable="true"],
   #ordersState .chip { width: 100%; min-height: 40px; height: 40px; font-size: 14px; }
   #ordersState .chip[data-state=""] { display: none; }
 }
+
+/* Computer: Platz für den Rollbalken immer freihalten, sonst rückt die Seite beim Reiterwechsel zur Seite */
+@media (min-width: 701px) { html { scrollbar-gutter: stable; } }
