@@ -77,6 +77,18 @@
   .todo button b { font-size: 22px; color: var(--red); min-width: 28px; }
   .todo button span:last-child { margin-left: auto; color: var(--muted); font-size: 13px; }
   .allgood { border-left: 4px solid var(--ok); }
+  .filters { display: flex; flex-wrap: wrap; gap: 8px; align-items: flex-end; margin-bottom: 14px; }
+  .filters label { margin: 0; flex: 1 1 130px; }
+  .filters select, .filters input { display: block; width: 100%; margin-top: 4px; min-height: 40px; }
+  .scroll { overflow-x: auto; }
+  table.codes { width: 100%; border-collapse: collapse; font-size: 14px; }
+  table.codes th, table.codes td { text-align: left; padding: 8px; border-bottom: 1px solid var(--line); white-space: nowrap; }
+  table.codes th button { background: none; padding: 0; min-height: 32px; font-size: 12px; font-weight: 600; color: var(--muted); }
+  table.codes td.num, table.codes th.num { text-align: right; }
+  .days { display: grid; gap: 3px; max-height: 320px; overflow-y: auto; font-size: 13px; }
+  .days div { display: grid; grid-template-columns: 80px minmax(0, 1fr) 40px; gap: 8px; align-items: center; }
+  .days i { display: block; height: 10px; border-radius: 4px; background: var(--red); }
+  .days b { text-align: right; }
   details.more { margin-top: 12px; border-top: 1px solid var(--line); }
   details.more > summary { margin: 0; padding: 12px 0 0; font-size: 14px; font-weight: 600; }
   details.more > .actions { border-top: 0; }
@@ -201,7 +213,8 @@
         <button role="tab" data-tab="reviews" aria-selected="false">Bewertungen</button></div>
       <div class="tabgroup" data-admin><span class="tablabel">Community</span>
         <button role="tab" data-tab="members" aria-selected="false">Mitglieder</button>
-        <button role="tab" data-tab="roles" aria-selected="false">Rollen</button></div>
+        <button role="tab" data-tab="roles" aria-selected="false">Rollen</button>
+        <button role="tab" data-tab="codes" aria-selected="false">Codes</button></div>
       <div class="tabgroup"><span class="tablabel">Kuratieren</span>
         <button role="tab" data-tab="picks" aria-selected="false">Staff Picks</button></div>
       <div class="tabgroup" data-admin><span class="tablabel">System</span>
@@ -226,6 +239,7 @@
     <div id="members" hidden></div>
     <div id="moderation" hidden></div>
     <div id="roles" hidden></div>
+    <div id="codes" hidden></div>
     <div id="errors" hidden></div>
     <div id="log" hidden></div>
     <div id="archive" hidden></div>
@@ -524,7 +538,7 @@
     if (!restored) goTab('overview');
     loadReports();
   }
-  const loaders = { overview: () => loadOverview(), reports: () => loadReports(), legit: () => loadLegit(), sales: () => loadSales(), reviews: () => loadReviews(), members: () => loadMembers(), moderation: () => loadModeration(), roles: () => loadRoles(), picks: () => loadPicks(), errors: () => loadErrors(), log: () => loadLog(), archive: () => loadArchive() };
+  const loaders = { overview: () => loadOverview(), reports: () => loadReports(), legit: () => loadLegit(), sales: () => loadSales(), reviews: () => loadReviews(), members: () => loadMembers(), moderation: () => loadModeration(), roles: () => loadRoles(), codes: () => loadCodes(), picks: () => loadPicks(), errors: () => loadErrors(), log: () => loadLog(), archive: () => loadArchive() };
   const PAGES = {
     overview: ['Übersicht', 'Was gerade zu tun ist und die wichtigsten Zahlen.'],
     reports: ['Meldungen', 'Offene Meldungen von Mitgliedern.'],
@@ -534,6 +548,7 @@
     reviews: ['Bewertungen', 'Bewertungen ansehen und missbräuchliche entfernen.'],
     members: ['Mitglieder', 'Suchen, aufklappen und handeln.'],
     roles: ['Rollen', 'Wer Admin oder Helfer ist.'],
+    codes: ['Codes', 'Anmeldungen je Influencer. Gezählt werden bestätigte Konten.'],
     picks: ['Staff Picks', 'Teile, die im Feed unter der Flamme stehen.'],
     errors: ['Fehlerprotokoll', 'Fehler, die die App gemeldet hat.'],
     log: ['Protokoll', 'Alle Eingriffe der Verwaltung.'],
@@ -884,6 +899,143 @@
         box.append(card);
       }
     } catch (e) { console.error(e); failed(box, 'Das Protokoll konnte nicht geladen werden.', loadErrors); }
+  }
+
+  /* ---------- Codes der Influencer (0111): nur Zahlen, keine Daten der Angemeldeten ---------- */
+  const codeFilter = { kat: '', von: '', bis: '', wer: '', sort: 'anzahl', dir: -1 };
+  let codeLoad = 0;
+  const CODE_COLS = [['name', 'Influencer'], ['code', 'Code'], ['kategorie', 'Kategorie'], ['anzahl', 'Anmeldungen', 'num'], ['letzte', 'Letzte Anmeldung']];
+  const dayLabel = (tag) => tag.slice(8, 10) + '.' + tag.slice(5, 7) + '.' + tag.slice(0, 4);
+  const codeRows = (data) => data.codes.filter((c) => !codeFilter.kat || (codeFilter.kat === '-' ? !c.kategorie : c.kategorie === codeFilter.kat))
+    .sort((a, b) => {
+      const x = a[codeFilter.sort] ?? '', y = b[codeFilter.sort] ?? '';
+      return ((typeof x === 'number' ? x - y : String(x).localeCompare(String(y), 'de')) * codeFilter.dir) || a.name.localeCompare(b.name, 'de');
+    });
+  function downloadCsv(rows) {
+    // Ein führendes =, +, - oder @ würde die Tabellenkalkulation als Formel lesen
+    const cell = (v) => { let s = String(v ?? ''); if (/^[=+\-@\t\r]/.test(s)) s = "'" + s; return '"' + s.replace(/"/g, '""') + '"'; };
+    const lines = [CODE_COLS.map((c) => c[1]), ...rows.map((r) => [r.name, r.code, r.kategorie, r.anzahl, r.letzte ? fmt(r.letzte) : ''])];
+    const url = URL.createObjectURL(new Blob(['\ufeff' + lines.map((l) => l.map(cell).join(';')).join('\r\n')], { type: 'text/csv;charset=utf-8' }));
+    const link = el('a'); link.href = url; link.download = 'jawnz-codes.csv'; document.body.append(link); link.click(); link.remove();
+    setTimeout(() => URL.revokeObjectURL(url), 1000);
+  }
+  async function loadCodes() {
+    const box = $('codes'), run = ++codeLoad;
+    loading(box);
+    try {
+      const { data, error } = await sb.rpc('admin_code_stats', { p_von: codeFilter.von || null, p_bis: codeFilter.bis || null });
+      if (error) throw error;
+      if (run !== codeLoad) return; // inzwischen wurde ein anderer Zeitraum gewählt
+      renderCodes(data);
+    } catch (e) { console.error(e); if (run === codeLoad) failed(box, 'Die Codes konnten nicht geladen werden.', loadCodes); }
+  }
+  function renderCodes(data) {
+    const box = $('codes');
+    box.replaceChildren();
+    const rows = codeRows(data);
+    const filters = el('div', 'filters');
+    const field = (label, node) => { const l = el('label', null, label); l.append(node); filters.append(l); return node; };
+    const select = (label, options, value, onchange) => {
+      const s = el('select');
+      for (const [v, t] of options) { const o = el('option', null, t); o.value = v; s.append(o); }
+      s.value = value; s.onchange = () => onchange(s.value);
+      return field(label, s);
+    };
+    select('Kategorie', [['', 'Alle'], ['A', 'A'], ['B', 'B'], ['C', 'C'], ['-', 'Ohne']], codeFilter.kat, (v) => { codeFilter.kat = v; renderCodes(data); });
+    for (const [key, label] of [['von', 'Von'], ['bis', 'Bis']]) {
+      const i = el('input'); i.type = 'date'; i.value = codeFilter[key];
+      i.onchange = () => { codeFilter[key] = i.value; loadCodes(); };
+      field(label, i);
+    }
+    box.append(filters);
+
+    // Kennzahlen: „gesamt“ und „ohne Code“ kennen keine Kategorie, „mit Code“ folgt dem Filter
+    const sum = (list) => list.reduce((n, x) => n + x, 0);
+    const total = sum(data.tage.map((t) => t.n));
+    const stats = el('div', 'stats');
+    const stat = (value, label) => { const s = el('div', 'card stat'); s.append(el('b', null, String(value)), el('span', 'muted small', label)); stats.append(s); };
+    stat(total, 'Anmeldungen gesamt');
+    stat(sum(rows.map((r) => r.anzahl)), codeFilter.kat ? 'mit Code (Kategorie)' : 'mit Code');
+    stat(sum(data.tage.filter((t) => !t.code).map((t) => t.n)), 'ohne Code');
+    stat(rows.filter((r) => !r.anzahl).length, 'Codes ohne Anmeldung');
+    box.append(stats);
+
+    const bar = el('div', 'toolbar');
+    const csv = btn('CSV exportieren', null, () => downloadCsv(codeRows(data)));
+    csv.disabled = !rows.length;
+    bar.append(el('span', 'muted small', rows.length + ' Influencer'), el('span', 'spacer'), csv);
+    const table = el('table', 'codes'), head = el('tr');
+    for (const [key, label, cls] of CODE_COLS) {
+      const th = el('th', cls);
+      const on = codeFilter.sort === key;
+      th.setAttribute('aria-sort', on ? (codeFilter.dir < 0 ? 'descending' : 'ascending') : 'none');
+      th.append(btn(label + (on ? (codeFilter.dir < 0 ? ' ↓' : ' ↑') : ''), null, () => {
+        codeFilter.dir = on ? -codeFilter.dir : (key === 'anzahl' || key === 'letzte' ? -1 : 1);
+        codeFilter.sort = key; renderCodes(data);
+      }));
+      head.append(th);
+    }
+    table.append(head);
+    for (const r of rows) {
+      const tr = el('tr');
+      tr.append(el('td', null, r.name), el('td', null, r.code), el('td', null, r.kategorie || '–'), el('td', 'num', String(r.anzahl)), el('td', null, r.letzte ? fmt(r.letzte) : '–'));
+      table.append(tr);
+    }
+    const scroll = el('div', 'card scroll'); scroll.append(table);
+    box.append(bar, scroll);
+
+    // Verlauf pro Tag, neueste zuerst
+    const course = el('div', 'card');
+    const who = el('select');
+    who.setAttribute('aria-label', 'Verlauf für');
+    for (const [v, t] of [['', codeFilter.kat ? 'Alle dieser Kategorie' : 'Alle Anmeldungen'], ...rows.map((r) => [r.code, r.name]).sort((a, b) => a[1].localeCompare(b[1], 'de'))]) { const o = el('option', null, t); o.value = v; who.append(o); }
+    who.value = rows.some((r) => r.code === codeFilter.wer) ? codeFilter.wer : '';
+    const days = el('div', 'days');
+    const draw = () => {
+      const codes = new Set(rows.map((r) => r.code));
+      const perDay = new Map();
+      for (const t of data.tage) {
+        if (who.value ? t.code !== who.value : codeFilter.kat && !codes.has(t.code)) continue;
+        perDay.set(t.tag, (perDay.get(t.tag) || 0) + t.n);
+      }
+      const max = Math.max(1, ...perDay.values());
+      days.replaceChildren();
+      for (const [tag, n] of [...perDay].sort((a, b) => b[0].localeCompare(a[0]))) {
+        const line = el('div'), track = el('span'), fill = el('i');
+        fill.style.width = (n / max * 100) + '%'; track.append(fill);
+        line.append(el('span', 'muted', dayLabel(tag)), track, el('b', null, String(n)));
+        days.append(line);
+      }
+      if (!perDay.size) days.append(el('p', 'muted', 'Keine Anmeldungen in diesem Zeitraum.'));
+    };
+    who.onchange = () => { codeFilter.wer = who.value; draw(); };
+    draw();
+    course.append(el('b', null, 'Anmeldungen pro Tag'), who, days);
+    box.append(course);
+
+    // Freie Codes zuweisen
+    const free = el('div', 'card');
+    free.append(el('b', null, 'Freie Codes (' + data.frei.length + ')'));
+    if (!data.frei.length) free.append(el('p', 'muted', 'Alle Codes sind vergeben.'));
+    else {
+      const form = el('form', 'filters');
+      const add = (label, node) => { const l = el('label', null, label); l.append(node); form.append(l); return node; };
+      const code = el('select'); for (const c of data.frei) { const o = el('option', null, c); o.value = c; code.append(o); }
+      const name = el('input'); name.maxLength = 60; name.required = true; name.autocomplete = 'off';
+      const kat = el('select'); for (const [v, t] of [['', 'Ohne'], ['A', 'A'], ['B', 'B'], ['C', 'C']]) { const o = el('option', null, t); o.value = v; kat.append(o); }
+      add('Code', code); add('Influencer', name); add('Kategorie', kat);
+      const ok = el('button', 'primary', 'Zuweisen'); ok.type = 'submit'; form.append(ok);
+      form.onsubmit = async (e) => {
+        e.preventDefault();
+        if (!name.value.trim()) return;
+        ok.disabled = true;
+        const res = await call('admin_code_zuweisen', { p_code: code.value, p_name: name.value.trim(), p_kategorie: kat.value }, code.value + ' gehört jetzt ' + name.value.trim() + '.');
+        ok.disabled = false;
+        if (!res.failed) loadCodes();
+      };
+      free.append(form, el('p', 'muted small', 'Link zum Weitergeben: https://jawnz.de/?code=DEINCODE'), el('p', 'muted small', data.frei.join(' · ')));
+    }
+    box.append(free);
   }
 
   /* ---------- Protokoll der Verwaltung ---------- */
