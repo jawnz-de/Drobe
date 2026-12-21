@@ -2490,3 +2490,12 @@ input, textarea, [contenteditable="true"],
 #authForm.gate #authEarly > * { margin: 0; }
 #authForm.gate .legal-links { margin: 12px 0 0; }
 #authForm.gate #waitHint a { color: inherit; text-decoration: underline; }
+/* Auswahlseite (Waitlist, Early Access, Anmelden) und grauer Zurück-Pfeil oben links */
+#authForm.choose > *:not(h1, #authMenu, .legal-links) { display: none; }
+#authForm.choose { gap: 12px; }
+#authForm.choose h1 { margin-bottom: 12px; }
+#authMenu:not([hidden]) { display: flex; flex-direction: column; gap: 12px; }
+#authForm.arrow #authCancel { display: none; }
+.auth-back { position: fixed; z-index: 2; top: calc(env(safe-area-inset-top, 0px) + 12px); left: 12px; width: 44px; height: 44px; padding: 0; display: grid; place-items: center; border: 0; border-radius: var(--r-ctrl); background: var(--gray); color: var(--muted); cursor: pointer; }
+.auth-back[hidden] { display: none; }
+#authMenu > .btn { margin: 0; }

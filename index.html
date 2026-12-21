@@ -72,9 +72,15 @@ try { var t = localStorage.getItem('jawnz-theme'); if (t === 'light' || t === 'd
   <p class="legal-links"><a href="#" data-legal="impressum">Impressum</a> <span class="dot">·</span> <a href="#" data-legal="datenschutz">Datenschutz</a> <span class="dot">·</span> <a href="#" data-legal="nutzung">AGB</a></p>
 </section>
 <div class="auth" id="auth" hidden>
+  <button class="auth-back" type="button" id="authBack" aria-label="Zurück" hidden><svg viewBox="0 0 24 24" width="22" height="22" fill="none" stroke="currentColor" stroke-width="2.2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M15 5l-7 7 7 7"/></svg></button>
   <form class="auth-card" id="authForm" autocomplete="on">
     <h1>JAWNZ</h1>
     <h2 id="authTitle">Anmelden</h2>
+    <div id="authMenu" hidden>
+      <button class="btn primary full" type="button" id="menuWait">Waitlist</button>
+      <button class="btn full" type="button" id="menuEarly">Early Access</button>
+      <button class="btn full" type="button" id="menuLogin">Anmelden</button>
+    </div>
     <div id="authEarly" hidden>
       <label class="field" id="waitRow" hidden>E-Mail-Adresse
         <input type="email" id="waitMail" autocomplete="email" autocapitalize="off" autocorrect="off" spellcheck="false" maxlength="120">
@@ -109,7 +115,6 @@ try { var t = localStorage.getItem('jawnz-theme'); if (t === 'light' || t === 'd
     <button class="btn primary full" type="submit" id="authSubmit">Anmelden</button>
     <button class="linkish" type="button" id="authForgot">Passwort vergessen?</button>
     <button class="btn full" type="button" id="authSwitch">Neues Konto erstellen</button>
-    <button class="btn full" type="button" id="authStep" hidden>Early Access</button>
     <button class="btn full" type="button" id="authCancel" hidden>Abbrechen</button>
     <p class="legal-links"><a href="#" data-legal="impressum">Impressum</a> <span class="dot">·</span> <a href="#" data-legal="datenschutz">Datenschutz</a> <span class="dot">·</span> <a href="#" data-legal="nutzung">AGB</a></p>
   </form>
