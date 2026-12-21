@@ -581,7 +581,7 @@ const Cloud = (() => {
     registering = reg;
     $('authTitle').textContent = reg ? 'Konto erstellen' : 'Anmelden';
     $('authSubmit').textContent = reg ? 'Konto erstellen' : 'Anmelden';
-    $('authSwitch').textContent = reg ? 'Ich habe schon ein Konto' : 'Neues Konto erstellen';
+    $('authSwitch').textContent = reg ? 'Ich habe schon ein Konto' : gateOn ? 'Waitlist' : 'Neues Konto erstellen';
     $('authNote').hidden = !reg;
     $('authMailRow').hidden = !reg;
     $('authMail').required = reg;
@@ -616,7 +616,7 @@ const Cloud = (() => {
   }
 
   function bindAuthUi() {
-    $('authSwitch').onclick = () => setMode(!registering);
+    $('authSwitch').onclick = () => { codeStep = !!linkCode; setMode(!registering); };
     $('authStep').onclick = () => { codeStep = true; setMode(true); };
     const joinWaitlist = async () => {
       const mail = $('waitMail').value.trim().toLowerCase(), err = $('authError'), msg = $('waitMsg');
