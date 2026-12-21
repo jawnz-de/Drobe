@@ -356,6 +356,8 @@ const Cloud = (() => {
   function showMfaPrompt(factorId) {
     mfaFactor = factorId;
     showAuth(false);
+    setMode(false); // nicht die Auswahlseite
+    setArrow(false); // hier bleibt „Abbrechen“ unten (meldet wieder ab)
     $('authTitle').textContent = 'Code eingeben';
     $('authSubmit').textContent = 'Bestätigen';
     for (const id of ['authNameRow', 'authPassRow']) $(id).hidden = true;
@@ -475,14 +477,32 @@ const Cloud = (() => {
   let authScroll = 0;
   function showAuth(reg) {
     if (!$('welcome').hidden) { fromWelcome = true; closeWelcome(); }
-    codeStep = !!linkCode; // jedes Mal mit der Warteliste beginnen (mit Einladungs-Link gleich beim Code)
-    setMode(!!reg);
     document.body.classList.add('locked');
     $('auth').hidden = false;
     authScroll = window.scrollY; window.scrollTo(0, 0); // sonst steht die Anmeldung halb verschoben da
 
     $('authCancel').hidden = !document.body.classList.contains('guest');
     $('authCancel').textContent = fromWelcome ? 'Zurück' : 'Abbrechen';
+    // Solange Early Access gilt, kommt zuerst die Auswahl; mit Einladungs-Link geht es gleich zum Code
+    if (gateOn && !(reg && (linkCode || earlyCode))) return showMenu();
+    codeStep = !!linkCode;
+    setMode(!!reg);
+  }
+  // Auswahlseite: Waitlist, Early Access, Anmelden
+  function showMenu() {
+    setMode(false);
+    $('authForm').classList.add('choose');
+    $('authMenu').hidden = false;
+    setArrow(fromWelcome || document.body.classList.contains('guest'));
+  }
+  // Grauer Pfeil oben links; wo er steht, braucht es unten kein „Abbrechen“
+  function setArrow(on) {
+    $('authBack').hidden = !on;
+    $('authForm').classList.toggle('arrow', on);
+  }
+  function closeAuth() {
+    if (fromWelcome) return showWelcome();
+    $('auth').hidden = true; document.body.classList.remove('locked'); window.scrollTo(0, authScroll);
   }
   // Startseite für Abgemeldete (nur am Handy): kommt beim Öffnen und bei „Hinzufügen“, „Nachrichten“ und „Profil“
   let fromWelcome = false, welcomeFilled = false;
@@ -528,6 +548,7 @@ const Cloud = (() => {
   // Nach der Registrierung: Hinweis, dass die Mail unterwegs ist
   function showSent(name, mail, unknownCode) {
     const f = $('authForm');
+    $('authBack').hidden = true;
     f.replaceChildren();
     const h = document.createElement('h1'); h.textContent = 'JAWNZ';
     const h2 = document.createElement('h2'); h2.textContent = 'Fast geschafft';
@@ -579,9 +600,14 @@ const Cloud = (() => {
   codeStep = !!linkCode;
   function setMode(reg) {
     registering = reg;
+    $('authForm').classList.remove('choose');
+    $('authMenu').hidden = true;
+    setArrow(gateOn); // auch beim Anmelden: Pfeil statt „Zurück“-Knopf
+    if (gateOn) $('authCancel').textContent = 'Zurück';
     $('authTitle').textContent = reg ? 'Konto erstellen' : 'Anmelden';
     $('authSubmit').textContent = reg ? 'Konto erstellen' : 'Anmelden';
-    $('authSwitch').textContent = reg ? 'Ich habe schon ein Konto' : gateOn ? 'Waitlist' : 'Neues Konto erstellen';
+    $('authSwitch').textContent = reg ? 'Ich habe schon ein Konto' : 'Neues Konto erstellen';
+    $('authSwitch').hidden = gateOn; // solange Early Access gilt, führt die Auswahlseite dorthin
     $('authNote').hidden = !reg;
     $('authMailRow').hidden = !reg;
     $('authMail').required = reg;
@@ -599,7 +625,6 @@ const Cloud = (() => {
     // Early Access: zuerst die Warteliste, der Zugangscode liegt hinter einem eigenen Knopf (mit ?code= gleich dort)
     const wait = gate && !codeStep;
     $('authForm').classList.toggle('gate', gate);
-    $('authStep').hidden = !wait; // vom Codefeld führt „Zurück“ zur Warteliste
     $('waitRow').hidden = $('waitHint').hidden = !wait;
     $('codeRow').hidden = wait;
     $('waitMsg').hidden = true;
@@ -616,8 +641,11 @@ const Cloud = (() => {
   }
 
   function bindAuthUi() {
-    $('authSwitch').onclick = () => { codeStep = !!linkCode; setMode(!registering); };
-    $('authStep').onclick = () => { codeStep = true; setMode(true); };
+    $('authSwitch').onclick = () => setMode(!registering);
+    $('menuWait').onclick = () => { codeStep = false; setMode(true); };
+    $('menuEarly').onclick = () => { codeStep = true; setMode(true); };
+    $('menuLogin').onclick = () => setMode(false);
+    $('authBack').onclick = () => ($('authForm').classList.contains('choose') ? closeAuth() : showMenu());
     const joinWaitlist = async () => {
       const mail = $('waitMail').value.trim().toLowerCase(), err = $('authError'), msg = $('waitMsg');
       err.textContent = '';
@@ -673,7 +701,7 @@ const Cloud = (() => {
         err.textContent = /expired|invalid/i.test(String(ex && ex.message)) ? 'Der Code stimmt nicht oder ist abgelaufen. Fordere einen neuen an.' : authError(ex);
       } finally { $('resetSave').disabled = false; }
     };
-    $('authCancel').onclick = () => { if (registering && gateOn && !earlyCode && codeStep) { codeStep = false; return setMode(true); } if (fromWelcome) return showWelcome(); $('auth').hidden = true; document.body.classList.remove('locked'); window.scrollTo(0, authScroll); };
+    $('authCancel').onclick = () => (gateOn && !$('authForm').classList.contains('choose') ? showMenu() : closeAuth());
     for (const [code, name] of Object.entries(LANGS)) $('wlLang').append(new Option(name, code));
     $('wlLang').value = LANG;
     $('wlLangName').textContent = LANGS[LANG];
@@ -909,7 +937,7 @@ const Cloud = (() => {
     let session = null;
     if (sb) { try { session = (await sb.auth.getSession()).data.session; } catch (e) { /* offline */ } }
     if (sb) checkSchema();
-    if (sb && !session) sb.rpc('early_gate').then((r) => { if (!r.error && r.data === false) { gateOn = false; if (registering) setMode(true); } }, () => { /* dann bleibt die Pflicht */ });
+    if (sb && !session) sb.rpc('early_gate').then((r) => { if (!r.error && r.data === false) { gateOn = false; if (registering || $('authForm').classList.contains('choose')) setMode(registering); } }, () => { /* dann bleibt die Pflicht */ });
     if (session) {
       const need = sb && navigator.onLine ? await mfaNeeded() : '';
       if (need) return showMfaPrompt(need);
