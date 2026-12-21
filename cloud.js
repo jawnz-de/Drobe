@@ -475,6 +475,7 @@ const Cloud = (() => {
   let authScroll = 0;
   function showAuth(reg) {
     if (!$('welcome').hidden) { fromWelcome = true; closeWelcome(); }
+    codeStep = !!linkCode; // jedes Mal mit der Warteliste beginnen (mit Einladungs-Link gleich beim Code)
     setMode(!!reg);
     document.body.classList.add('locked');
     $('auth').hidden = false;
@@ -598,17 +599,15 @@ const Cloud = (() => {
     // Early Access: zuerst die Warteliste, der Zugangscode liegt hinter einem eigenen Knopf (mit ?code= gleich dort)
     const wait = gate && !codeStep;
     $('authForm').classList.toggle('gate', gate);
-    $('authStep').hidden = !gate;
-    $('authStep').textContent = wait ? 'Zugangscode' : 'Zur Warteliste';
+    $('authStep').hidden = !wait; // vom Codefeld führt „Zurück“ zur Warteliste
     $('waitRow').hidden = !wait;
     $('codeRow').hidden = wait;
     $('waitMsg').hidden = true;
-    $('authEarlyText').textContent = wait ? 'JAWNZ ist noch nicht für alle offen. Trag dich ein, dann sagen wir dir Bescheid.' : 'JAWNZ ist noch nicht für alle offen. Mit deinem Zugangscode kannst du dich registrieren.';
     $('authNameRow').hidden = $('authPassRow').hidden = gate;
     $('authName').required = $('authPass').required = !gate;
     $('authCode').required = gate && !wait;
     if (gate) {
-      $('authTitle').textContent = 'Bald für alle';
+      $('authTitle').textContent = wait ? 'Warteliste' : 'Zugangscode';
       $('authSubmit').textContent = wait ? 'Eintragen' : 'Weiter';
       $('authNote').hidden = $('authMailRow').hidden = $('authConsentRow').hidden = true;
       $('authMail').required = false;
@@ -618,7 +617,7 @@ const Cloud = (() => {
 
   function bindAuthUi() {
     $('authSwitch').onclick = () => setMode(!registering);
-    $('authStep').onclick = () => { codeStep = !codeStep; setMode(true); };
+    $('authStep').onclick = () => { codeStep = true; setMode(true); };
     const joinWaitlist = async () => {
       const mail = $('waitMail').value.trim().toLowerCase(), err = $('authError'), msg = $('waitMsg');
       err.textContent = '';
@@ -674,7 +673,7 @@ const Cloud = (() => {
         err.textContent = /expired|invalid/i.test(String(ex && ex.message)) ? 'Der Code stimmt nicht oder ist abgelaufen. Fordere einen neuen an.' : authError(ex);
       } finally { $('resetSave').disabled = false; }
     };
-    $('authCancel').onclick = () => { if (fromWelcome) return showWelcome(); $('auth').hidden = true; document.body.classList.remove('locked'); window.scrollTo(0, authScroll); };
+    $('authCancel').onclick = () => { if (registering && gateOn && !earlyCode && codeStep) { codeStep = false; return setMode(true); } if (fromWelcome) return showWelcome(); $('auth').hidden = true; document.body.classList.remove('locked'); window.scrollTo(0, authScroll); };
     for (const [code, name] of Object.entries(LANGS)) $('wlLang').append(new Option(name, code));
     $('wlLang').value = LANG;
     $('wlLangName').textContent = LANGS[LANG];

@@ -77,9 +77,8 @@ try { var t = localStorage.getItem('jawnz-theme'); if (t === 'light' || t === 'd
     <h2 id="authTitle">Anmelden</h2>
     <div id="authEarly" hidden>
       <p class="early-pill">Early Access</p>
-      <p class="muted small" id="authEarlyText">JAWNZ ist noch nicht für alle offen. Mit deinem Zugangscode kannst du dich registrieren.</p>
-      <label class="field" id="waitRow" hidden>Warteliste
-        <input type="email" id="waitMail" placeholder="E-Mail-Adresse" autocomplete="email" autocapitalize="off" autocorrect="off" spellcheck="false" maxlength="120">
+      <label class="field" id="waitRow" hidden>E-Mail-Adresse
+        <input type="email" id="waitMail" autocomplete="email" autocapitalize="off" autocorrect="off" spellcheck="false" maxlength="120">
       </label>
       <p class="muted small" id="waitMsg" role="status" hidden></p>
       <label class="field" id="codeRow">Zugangscode
