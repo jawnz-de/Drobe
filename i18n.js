@@ -31,7 +31,7 @@ const I18N = {
     'Aktueller Besitzer': 'Current owner',
     // Startseite für Abgemeldete
     'Willkommen': 'Welcome', 'Zeig, was in': 'Show what’s', 'deinem Schrank hängt.': 'in your closet.', 'Bei JAWNZ registrieren': 'Sign up for JAWNZ',
-    'Bald für alle': 'Open to all soon', 'Zugangscode': 'Access code', 'Der Zugangscode stimmt nicht.': 'The access code is wrong.', 'Code (optional)': 'Code (optional)', 'Code unbekannt. Du wirst ohne Code angemeldet.': 'Unknown code. You’re signing up without one.', 'Code unbekannt. Du bist ohne Code angemeldet.': 'Unknown code. You signed up without one.', 'Die Registrierung wurde abgelehnt. Lade die Seite neu und prüfe deinen Zugangscode.': 'Sign-up was rejected. Reload the page and check your access code.', 'Über JAWNZ:': 'About JAWNZ:',
+    'Bald für alle': 'Open to all soon', 'Early-Access-Code': 'Early access code', 'Der Early-Access-Code stimmt nicht.': 'The early access code is wrong.', 'Code (optional)': 'Code (optional)', 'Code unbekannt. Du wirst ohne Code angemeldet.': 'Unknown code. You’re signing up without one.', 'Code unbekannt. Du bist ohne Code angemeldet.': 'Unknown code. You signed up without one.', 'Die Registrierung wurde abgelehnt. Lade die Seite neu und prüfe deinen Early-Access-Code.': 'Sign-up was rejected. Reload the page and check your access code.', 'Über JAWNZ:': 'About JAWNZ:',
     // Outfits
     'PNG': 'PNG', 'Farben': 'Colors', 'Farben, die zusammenpassen': 'Colors that go together',
     // Nachrichten und Anfragen

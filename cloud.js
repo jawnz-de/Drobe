@@ -463,7 +463,7 @@ const Cloud = (() => {
     if (/not confirmed/i.test(m)) return 'Bitte bestätige zuerst deine E-Mail-Adresse. Wir haben dir dazu eine Mail geschickt.';
     if (/invalid.*email|email.*invalid/i.test(m)) return 'Diese E-Mail-Adresse sieht nicht richtig aus.';
     if (/Ungültiger Benutzername/i.test(m)) return 'Benutzername: 3 bis 20 Zeichen, nur Buchstaben, Zahlen, Punkt, Strich und Unterstrich.';
-    if (/database error saving new user/i.test(m)) return 'Die Registrierung wurde abgelehnt. Lade die Seite neu und prüfe deinen Zugangscode.';
+    if (/database error saving new user/i.test(m)) return 'Die Registrierung wurde abgelehnt. Lade die Seite neu und prüfe deinen Early-Access-Code.';
     if (/password/i.test(m)) return 'Das Passwort ist zu schwach. Nimm mindestens 8 Zeichen.';
     if (/session missing|not authenticated|jwt/i.test(m)) return 'Du bist nicht angemeldet. Melde dich an und versuche es noch einmal.';
     if (/rate limit|too many/i.test(m)) return 'Zu viele Versuche. Bitte warte kurz.';
@@ -607,7 +607,7 @@ const Cloud = (() => {
     $('authName').required = $('authPass').required = !gate;
     $('authCode').required = gate && !wait;
     if (gate) {
-      $('authTitle').textContent = wait ? 'Waitlist' : 'Zugangscode';
+      $('authTitle').textContent = wait ? 'Waitlist' : 'Early Access';
       $('authSubmit').textContent = wait ? 'Eintragen' : 'Weiter';
       $('authNote').hidden = $('authMailRow').hidden = $('authConsentRow').hidden = true;
       $('authMail').required = false;
@@ -714,7 +714,7 @@ const Cloud = (() => {
         try {
           const r = await sb.rpc('early_code_ok', { p_code: code });
           if (r.error) throw r.error;
-          if (r.data !== true) { err.textContent = 'Der Zugangscode stimmt nicht.'; return; }
+          if (r.data !== true) { err.textContent = 'Der Early-Access-Code stimmt nicht.'; return; }
           earlyCode = code;
           setMode(true);
         } catch (ex) {
