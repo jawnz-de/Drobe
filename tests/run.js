@@ -2991,10 +2991,10 @@ test('Handy: beim Schreiben verschwindet die untere Leiste, danach ist sie wiede
 });
 
 group('Gebühren im Checkout');
-test('Gebühren: Plattformgebühr 2 % + 0,25 € (mindestens 1 €), Käuferschutz 1,5 % (mindestens 1 €), Verkäufer 0 %, auf den Cent', async () => {
+test('Gebühren: Plattformgebühr 2 % + 0,25 € (mindestens 1 €), Käuferschutz 1,5 % + 0,25 €, Verkäufer 0 %, auf den Cent', async () => {
   const g = await import(new URL('../supabase/functions/kauf/gebuehr.js', location.href).href);
   // [Kaufpreis, Plattformgebühr, Käuferschutz, Gesamtgebühr mit Schutz] in Euro
-  for (const [preis, plattform, schutz, mit] of [[10, 1, 1, 2], [20, 1, 1, 2], [50, 1.25, 1, 2.25], [100, 2.25, 1.5, 3.75], [200, 4.25, 3, 7.25], [500, 10.25, 7.5, 17.75]]) {
+  for (const [preis, plattform, schutz, mit] of [[10, 1, 0.4, 1.4], [20, 1, 0.55, 1.55], [50, 1.25, 1, 2.25], [100, 2.25, 1.75, 4], [200, 4.25, 3.25, 7.5], [500, 10.25, 7.75, 18]]) {
     const ohne = g.rechnen(preis * 100, 0, false), mitS = g.rechnen(preis * 100, 0, true);
     eq([ohne.plattform, ohne.schutz, ohne.gesamt], [Math.round(plattform * 100), 0, preis * 100 + Math.round(plattform * 100)], preis + ' € ohne Schutz');
     eq([mitS.plattform, mitS.schutz, mitS.gebuehr], [Math.round(plattform * 100), Math.round(schutz * 100), Math.round(mit * 100)], preis + ' € mit Schutz');
@@ -3004,9 +3004,8 @@ test('Gebühren: Versand kostet keine Gebühr und wird nur zum Gesamtpreis addie
   const g = await import(new URL('../supabase/functions/kauf/gebuehr.js', location.href).href);
   const a = g.rechnen(5000, 0, true), b = g.rechnen(5000, 495, true);
   eq([b.plattform, b.schutz, b.gesamt], [a.plattform, a.schutz, a.gesamt + 495]);
-  eq(g.rechnen(2575, 0, true).schutz, 100); // 1,5 % wären 0,39 €, es gilt das Minimum
   eq([g.rechnen(500, 0, false).plattform, g.rechnen(3750, 0, false).plattform, g.rechnen(3800, 0, false).plattform], [100, 100, 101]); // 2 % + 0,25 € erst ab 37,50 € über 1 €
-  eq(g.rechnen(10050, 0, true).schutz, 151); // 1,5 % von 100,50 € = 1,5075 € -> 1,51 €
+  eq(g.rechnen(10050, 0, true).schutz, 176); // 1,5 % von 100,50 € = 1,5075 € -> 1,51 € + 0,25 €
   eq(g.rechnen(10033, 0, false).plattform, 226); // 2 % von 100,33 € = 2,0066 € -> 2,01 € + 0,25 €
 });
 

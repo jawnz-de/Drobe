@@ -64,7 +64,7 @@ const AGB_TEXT_VERSION = '2026-12-21';
 // PayPal nur bis 100 € Gesamtbetrag, und erst, wenn Stripe es freigeschaltet hat (Geheimnis STRIPE_PAYPAL = ja)
 const PAYPAL_BIS = 10000;
 const paypalAn = () => Deno.env.get('STRIPE_PAYPAL') === 'ja';
-// Gebühren: eine Stelle für alles, siehe gebuehr.js (Plattformgebühr 2 % + 0,25 € vom Kaufpreis, Käuferschutz 1,5 %, mindestens 1 €)
+// Gebühren: eine Stelle für alles, siehe gebuehr.js (Plattformgebühr 2 % + 0,25 € vom Kaufpreis, Käuferschutz 1,5 % + 0,25 €, Plattformgebühr mindestens 1 €)
 
 type Adresse = { name: string; strasse: string; plz: string; ort: string };
 function adressePruefen(raw: any): Adresse | string {

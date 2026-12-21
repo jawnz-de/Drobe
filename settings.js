@@ -834,7 +834,7 @@ const Kasse = (() => {
   $('ksSchutzInfo').addEventListener('click', () => askConfirm('Der Käuferschutz ist freiwillig. Mit ihm bekommst du dein Geld zurück, wenn das Teil nicht ankommt, '
     + 'beim Versand beschädigt wurde oder deutlich von der Beschreibung abweicht (zum Beispiel eine Fälschung). Dafür stellst du in der App einen Antrag, '
     + 'bevor das Geld an den Verkäufer geht. Ohne Käuferschutz gibt es kein Geld-zurück-Verfahren über JAWNZ. '
-    + 'Er kostet 1,5 % vom Artikelpreis, mindestens 1 €.', 'Verstanden', true));
+    + 'Er kostet 1,5 % vom Artikelpreis + 0,25 €.', 'Verstanden', true));
   $('ksPlattformInfo').addEventListener('click', () => askConfirm('Die Plattformgebühr fällt bei jedem Kauf in der App an, egal wie du bezahlst. '
     + 'Damit bezahlen wir die sichere Zahlungsabwicklung und den Betrieb von JAWNZ. Sie beträgt 2 % vom Artikelpreis + 0,25 €, mindestens 1 €. '
     + 'Der Verkäufer zahlt keine Gebühren.', 'Verstanden', true));
