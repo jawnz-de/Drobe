@@ -509,11 +509,8 @@ const Cloud = (() => {
   // Startseite für Abgemeldete (nur am Handy): kommt beim Öffnen und bei „Hinzufügen“, „Nachrichten“ und „Profil“
   let fromWelcome = false, welcomeFilled = false;
   const onPhone = () => matchMedia('(max-width: 700px)').matches;
-  // Startseite: solange Early Access gilt, steht unten „Waitlist“, sonst „Ich habe schon ein Konto“
-  const wlLabel = () => { $('wlLogin').textContent = gateOn ? 'Waitlist' : 'Ich habe schon ein Konto'; };
   function showWelcome() {
     fromWelcome = false;
-    wlLabel();
     $('auth').hidden = true;
     document.body.classList.add('locked', 'welcoming');
     $('welcome').hidden = false;
@@ -716,7 +713,7 @@ const Cloud = (() => {
       if (location.hash.startsWith('#/')) location.hash = '';
       showView('feed');
     };
-    $('wlLogin').onclick = () => (gateOn ? showAuth(true, true) : showAuth(false));
+    $('wlLogin').onclick = () => showAuth(false, true); // von der Startseite gleich zur Anmeldung, „Zurück“ führt wieder dorthin
     $('wlRegister').onclick = () => showAuth(true);
     $('guestLogin').onclick = () => showAuth(false);
     $('guestRegister').onclick = () => showAuth(true);
@@ -942,7 +939,7 @@ const Cloud = (() => {
     let session = null;
     if (sb) { try { session = (await sb.auth.getSession()).data.session; } catch (e) { /* offline */ } }
     if (sb) checkSchema();
-    if (sb && !session) sb.rpc('early_gate').then((r) => { if (!r.error && r.data === false) { gateOn = false; wlLabel(); if (registering || $('authForm').classList.contains('choose')) setMode(registering); } }, () => { /* dann bleibt die Pflicht */ });
+    if (sb && !session) sb.rpc('early_gate').then((r) => { if (!r.error && r.data === false) { gateOn = false; if (registering || $('authForm').classList.contains('choose')) setMode(registering); } }, () => { /* dann bleibt die Pflicht */ });
     if (session) {
       const need = sb && navigator.onLine ? await mfaNeeded() : '';
       if (need) return showMfaPrompt(need);
