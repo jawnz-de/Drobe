@@ -475,7 +475,9 @@ const Cloud = (() => {
 
   // Anmeldefenster: aus der Gast-Ansicht heraus lässt es sich wieder schließen
   let authScroll = 0;
-  function showAuth(reg) {
+  let directWait = false; // von der Startseite gleich zur Waitlist: „Zurück“ führt wieder dorthin
+  function showAuth(reg, wait) {
+    directWait = !!wait;
     if (!$('welcome').hidden) { fromWelcome = true; closeWelcome(); }
     document.body.classList.add('locked');
     $('auth').hidden = false;
@@ -484,8 +486,8 @@ const Cloud = (() => {
     $('authCancel').hidden = !document.body.classList.contains('guest');
     $('authCancel').textContent = fromWelcome ? 'Zurück' : 'Abbrechen';
     // Solange Early Access gilt, kommt zuerst die Auswahl; mit Einladungs-Link geht es gleich zum Code
-    if (gateOn && !(reg && (linkCode || earlyCode))) return showMenu();
-    codeStep = !!linkCode;
+    if (gateOn && !wait && !(reg && (linkCode || earlyCode))) return showMenu();
+    codeStep = wait ? false : !!linkCode; // „Waitlist“ von der Startseite: gleich die Eintragung
     setMode(!!reg);
   }
   // Auswahlseite: Waitlist, Early Access, Anmelden
@@ -507,8 +509,11 @@ const Cloud = (() => {
   // Startseite für Abgemeldete (nur am Handy): kommt beim Öffnen und bei „Hinzufügen“, „Nachrichten“ und „Profil“
   let fromWelcome = false, welcomeFilled = false;
   const onPhone = () => matchMedia('(max-width: 700px)').matches;
+  // Startseite: solange Early Access gilt, steht unten „Waitlist“, sonst „Ich habe schon ein Konto“
+  const wlLabel = () => { $('wlLogin').textContent = gateOn ? 'Waitlist' : 'Ich habe schon ein Konto'; };
   function showWelcome() {
     fromWelcome = false;
+    wlLabel();
     $('auth').hidden = true;
     document.body.classList.add('locked', 'welcoming');
     $('welcome').hidden = false;
@@ -645,7 +650,7 @@ const Cloud = (() => {
     $('menuWait').onclick = () => { codeStep = false; setMode(true); };
     $('menuEarly').onclick = () => { codeStep = true; setMode(true); };
     $('menuLogin').onclick = () => setMode(false);
-    $('authBack').onclick = () => ($('authForm').classList.contains('choose') ? closeAuth() : showMenu());
+    $('authBack').onclick = () => ($('authForm').classList.contains('choose') || directWait ? closeAuth() : showMenu());
     const joinWaitlist = async () => {
       const mail = $('waitMail').value.trim().toLowerCase(), err = $('authError'), msg = $('waitMsg');
       err.textContent = '';
@@ -701,7 +706,7 @@ const Cloud = (() => {
         err.textContent = /expired|invalid/i.test(String(ex && ex.message)) ? 'Der Code stimmt nicht oder ist abgelaufen. Fordere einen neuen an.' : authError(ex);
       } finally { $('resetSave').disabled = false; }
     };
-    $('authCancel').onclick = () => (gateOn && !$('authForm').classList.contains('choose') ? showMenu() : closeAuth());
+    $('authCancel').onclick = () => (gateOn && !directWait && !$('authForm').classList.contains('choose') ? showMenu() : closeAuth());
     for (const [code, name] of Object.entries(LANGS)) $('wlLang').append(new Option(name, code));
     $('wlLang').value = LANG;
     $('wlLangName').textContent = LANGS[LANG];
@@ -711,7 +716,7 @@ const Cloud = (() => {
       if (location.hash.startsWith('#/')) location.hash = '';
       showView('feed');
     };
-    $('wlLogin').onclick = () => showAuth(false);
+    $('wlLogin').onclick = () => (gateOn ? showAuth(true, true) : showAuth(false));
     $('wlRegister').onclick = () => showAuth(true);
     $('guestLogin').onclick = () => showAuth(false);
     $('guestRegister').onclick = () => showAuth(true);
@@ -937,7 +942,7 @@ const Cloud = (() => {
     let session = null;
     if (sb) { try { session = (await sb.auth.getSession()).data.session; } catch (e) { /* offline */ } }
     if (sb) checkSchema();
-    if (sb && !session) sb.rpc('early_gate').then((r) => { if (!r.error && r.data === false) { gateOn = false; if (registering || $('authForm').classList.contains('choose')) setMode(registering); } }, () => { /* dann bleibt die Pflicht */ });
+    if (sb && !session) sb.rpc('early_gate').then((r) => { if (!r.error && r.data === false) { gateOn = false; wlLabel(); if (registering || $('authForm').classList.contains('choose')) setMode(registering); } }, () => { /* dann bleibt die Pflicht */ });
     if (session) {
       const need = sb && navigator.onLine ? await mfaNeeded() : '';
       if (need) return showMfaPrompt(need);
