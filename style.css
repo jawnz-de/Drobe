@@ -2496,6 +2496,6 @@ input, textarea, [contenteditable="true"],
 #authForm.choose h1 { margin-bottom: 12px; }
 #authMenu:not([hidden]) { display: flex; flex-direction: column; gap: 12px; }
 #authForm.arrow #authCancel { display: none; }
-.auth-back { position: fixed; z-index: 2; top: calc(env(safe-area-inset-top, 0px) + 12px); left: 12px; width: 44px; height: 44px; padding: 0; display: grid; place-items: center; border: 0; border-radius: var(--r-ctrl); background: var(--gray); color: var(--muted); cursor: pointer; }
+.auth-back { position: fixed; z-index: 2; top: calc(env(safe-area-inset-top, 0px) + 12px); left: 12px; height: 44px; padding: 0 16px 0 10px; display: inline-flex; align-items: center; gap: 4px; border: 0; border-radius: var(--r-ctrl); background: var(--gray); color: var(--muted); font: inherit; font-size: 15px; font-weight: 600; cursor: pointer; }
 .auth-back[hidden] { display: none; }
 #authMenu > .btn { margin: 0; }
