@@ -2506,3 +2506,13 @@ input, textarea, [contenteditable="true"],
   body.guest { min-height: 100vh; min-height: 100dvh; display: flex; flex-direction: column; }
   body.guest #landing { width: 100%; margin-top: auto; padding-bottom: var(--s-6); }
 }
+/* Handy: Anmeldefenster steht fest (kein Wischen der Seite dahinter, kein Mitscrollen der Fußzeile). Die Rechtliches-Zeile sitzt unten wie auf der Startseite: Datenschutz mittig, Impressum links, AGB rechts, ohne Punkte */
+@media (max-width: 700px) {
+  .locked #landing { display: none !important; }
+  body.locked { overflow: hidden; }
+  .auth { position: fixed; inset: 0; overflow-y: auto; overscroll-behavior: none; padding-bottom: calc(env(safe-area-inset-bottom, 0px) + 48px); }
+  .auth .legal-links { position: fixed; left: 0; right: 0; bottom: calc(env(safe-area-inset-bottom, 0px) + 12px); margin: 0 !important; font-size: 12px; display: grid; grid-template-columns: 1fr auto 1fr; column-gap: 24px; align-items: baseline; }
+  .auth .legal-links .dot { display: none; }
+  .auth .legal-links a:first-of-type { justify-self: end; }
+  .auth .legal-links a:last-of-type { justify-self: start; }
+}
