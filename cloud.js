@@ -600,7 +600,7 @@ const Cloud = (() => {
     const wait = gate && !codeStep;
     $('authForm').classList.toggle('gate', gate);
     $('authStep').hidden = !wait; // vom Codefeld führt „Zurück“ zur Warteliste
-    $('waitRow').hidden = !wait;
+    $('waitRow').hidden = $('waitHint').hidden = !wait;
     $('codeRow').hidden = wait;
     $('waitMsg').hidden = true;
     $('authNameRow').hidden = $('authPassRow').hidden = gate;

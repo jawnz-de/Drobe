@@ -80,6 +80,7 @@ try { var t = localStorage.getItem('jawnz-theme'); if (t === 'light' || t === 'd
       <label class="field" id="waitRow" hidden>E-Mail-Adresse
         <input type="email" id="waitMail" autocomplete="email" autocapitalize="off" autocorrect="off" spellcheck="false" maxlength="120">
       </label>
+      <p class="muted small" id="waitHint" hidden>Trag dich ein, wir schreiben dir, sobald’s losgeht. <a href="#" data-legal="datenschutz">Datenschutz</a></p>
       <p class="muted small" id="waitMsg" role="status" hidden></p>
       <label class="field" id="codeRow">Zugangscode
         <input type="text" id="authCode" autocomplete="off" autocapitalize="off" autocorrect="off" spellcheck="false" maxlength="40">
