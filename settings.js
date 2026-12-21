@@ -836,7 +836,7 @@ const Kasse = (() => {
     + 'bevor das Geld an den Verkäufer geht. Ohne Käuferschutz gibt es kein Geld-zurück-Verfahren über JAWNZ. '
     + 'Er kostet 1,5 % vom Artikelpreis, mindestens 1 €.', 'Verstanden', true));
   $('ksPlattformInfo').addEventListener('click', () => askConfirm('Die Plattformgebühr fällt bei jedem Kauf in der App an, egal wie du bezahlst. '
-    + 'Damit bezahlen wir die sichere Zahlungsabwicklung und den Betrieb von JAWNZ. Sie beträgt 2 % vom Artikelpreis + 0,25 €. '
+    + 'Damit bezahlen wir die sichere Zahlungsabwicklung und den Betrieb von JAWNZ. Sie beträgt 2 % vom Artikelpreis + 0,25 €, mindestens 1 €. '
     + 'Der Verkäufer zahlt keine Gebühren.', 'Verstanden', true));
   return { open, rueckkehr };
 })();
