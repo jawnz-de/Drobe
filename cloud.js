@@ -357,6 +357,7 @@ const Cloud = (() => {
     mfaFactor = factorId;
     showAuth(false);
     setMode(false); // nicht die Auswahlseite
+    setArrow(false); // hier bleibt „Abbrechen“ unten (meldet wieder ab)
     $('authTitle').textContent = 'Code eingeben';
     $('authSubmit').textContent = 'Bestätigen';
     for (const id of ['authNameRow', 'authPassRow']) $(id).hidden = true;
@@ -601,7 +602,7 @@ const Cloud = (() => {
     registering = reg;
     $('authForm').classList.remove('choose');
     $('authMenu').hidden = true;
-    setArrow(reg && gateOn);
+    setArrow(gateOn); // auch beim Anmelden: Pfeil statt „Zurück“-Knopf
     if (gateOn) $('authCancel').textContent = 'Zurück';
     $('authTitle').textContent = reg ? 'Konto erstellen' : 'Anmelden';
     $('authSubmit').textContent = reg ? 'Konto erstellen' : 'Anmelden';
