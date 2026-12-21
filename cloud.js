@@ -593,7 +593,7 @@ const Cloud = (() => {
     $('authRefRow').hidden = !(reg && !gateOn);
     if (reg && !gateOn && !$('authRef').value) $('authRef').value = linkCode;
     $('authEarly').hidden = !gate;
-    // Am Computer steht auf der Code-Seite die Warteliste statt „Ich habe schon ein Konto“ (CSS, Klasse gate)
+    // Auf der Code-Seite steht die Warteliste statt „Ich habe schon ein Konto“ (CSS, Klasse gate)
     $('authForm').classList.toggle('gate', gate);
     $('authWait').hidden = !gate;
     $('authWaitBox').hidden = true;
