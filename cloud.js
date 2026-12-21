@@ -569,11 +569,13 @@ const Cloud = (() => {
   // Early Access: vor der Registrierung steht der Zugangscode. Er liegt nur in der Datenbank (0096), nicht in der App.
   let earlyCode = ''; // erst gefüllt, wenn die Datenbank ihn angenommen hat
   let registering = false;
+  let codeStep = false; // Early Access: false = Warteliste, true = Feld für den Zugangscode
   let gateOn = true; // Code Pflicht; false, sobald die Datenbank sagt, dass Early Access aus ist (0111)
   // Aus einem Link wie jawnz.de/?code=ABC123: füllt das Codefeld vor und übersteht ein Neuladen
   const urlCode = (new URLSearchParams(location.search).get('code') || '').trim().slice(0, 40);
   let linkCode = urlCode;
   try { if (urlCode) sessionStorage.setItem('jawnz-code', urlCode); else linkCode = sessionStorage.getItem('jawnz-code') || ''; } catch (e) { /* egal */ }
+  codeStep = !!linkCode;
   function setMode(reg) {
     registering = reg;
     $('authTitle').textContent = reg ? 'Konto erstellen' : 'Anmelden';
@@ -593,16 +595,21 @@ const Cloud = (() => {
     $('authRefRow').hidden = !(reg && !gateOn);
     if (reg && !gateOn && !$('authRef').value) $('authRef').value = linkCode;
     $('authEarly').hidden = !gate;
-    // Auf der Code-Seite steht die Warteliste statt „Ich habe schon ein Konto“ (CSS, Klasse gate)
+    // Early Access: zuerst die Warteliste, der Zugangscode liegt hinter einem eigenen Knopf (mit ?code= gleich dort)
+    const wait = gate && !codeStep;
     $('authForm').classList.toggle('gate', gate);
-    $('authWait').hidden = !gate;
-    $('authWaitBox').hidden = true;
+    $('authStep').hidden = !gate;
+    $('authStep').textContent = wait ? 'Zugangscode' : 'Zur Warteliste';
+    $('waitRow').hidden = !wait;
+    $('codeRow').hidden = wait;
+    $('waitMsg').hidden = true;
+    $('authEarlyText').textContent = wait ? 'JAWNZ ist noch nicht für alle offen. Trag dich ein, dann sagen wir dir Bescheid.' : 'JAWNZ ist noch nicht für alle offen. Mit deinem Zugangscode kannst du dich registrieren.';
     $('authNameRow').hidden = $('authPassRow').hidden = gate;
     $('authName').required = $('authPass').required = !gate;
-    $('authCode').required = gate;
+    $('authCode').required = gate && !wait;
     if (gate) {
       $('authTitle').textContent = 'Bald für alle';
-      $('authSubmit').textContent = 'Weiter';
+      $('authSubmit').textContent = wait ? 'Eintragen' : 'Weiter';
       $('authNote').hidden = $('authMailRow').hidden = $('authConsentRow').hidden = true;
       $('authMail').required = false;
       $('authCode').value = linkCode;
@@ -611,23 +618,24 @@ const Cloud = (() => {
 
   function bindAuthUi() {
     $('authSwitch').onclick = () => setMode(!registering);
-    $('authWait').onclick = () => { $('authWait').hidden = true; $('authWaitBox').hidden = false; $('waitMail').focus(); };
+    $('authStep').onclick = () => { codeStep = !codeStep; setMode(true); };
     const joinWaitlist = async () => {
-      const mail = $('waitMail').value.trim().toLowerCase(), msg = $('waitMsg');
-      if (!MAIL_OK.test(mail) || isPseudo(mail)) { msg.textContent = 'Bitte gib eine echte E-Mail-Adresse ein.'; return; }
-      $('waitSend').disabled = true;
+      const mail = $('waitMail').value.trim().toLowerCase(), err = $('authError'), msg = $('waitMsg');
+      err.textContent = '';
+      msg.hidden = true;
+      if (!MAIL_OK.test(mail) || isPseudo(mail)) { err.textContent = 'Bitte gib eine echte E-Mail-Adresse ein.'; return; }
+      $('authSubmit').disabled = true;
       try {
         const r = sb && await sb.rpc('warteliste_eintragen', { p_email: mail });
         if (!r || r.error || r.data !== true) throw (r && r.error) || new Error('Warteliste');
         msg.textContent = 'Du stehst auf der Warteliste. Wir schreiben dir, sobald JAWNZ für alle offen ist.';
+        msg.hidden = false;
         $('waitMail').value = '';
       } catch (ex) {
         console.error(ex);
-        msg.textContent = 'Das hat nicht geklappt. Versuch es später noch einmal.';
-      } finally { $('waitSend').disabled = false; }
+        err.textContent = 'Das hat nicht geklappt. Versuch es später noch einmal.';
+      } finally { $('authSubmit').disabled = false; }
     };
-    $('waitSend').onclick = joinWaitlist;
-    $('waitMail').onkeydown = (e) => { if (e.key === 'Enter') { e.preventDefault(); joinWaitlist(); } };
     let resetMail = '';
     $('authForgot').onclick = async () => {
       const err = $('authError');
@@ -699,6 +707,7 @@ const Cloud = (() => {
         } catch (ex) { err.textContent = mfaError(ex); } finally { $('authSubmit').disabled = false; }
         return;
       }
+      if (registering && gateOn && !earlyCode && !codeStep) return joinWaitlist();
       if (registering && gateOn && !earlyCode) {
         const code = $('authCode').value.trim();
         if (!code) return;

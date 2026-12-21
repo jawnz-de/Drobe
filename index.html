@@ -77,8 +77,12 @@ try { var t = localStorage.getItem('jawnz-theme'); if (t === 'light' || t === 'd
     <h2 id="authTitle">Anmelden</h2>
     <div id="authEarly" hidden>
       <p class="early-pill">Early Access</p>
-      <p class="muted small">JAWNZ ist noch nicht für alle offen. Mit deinem Zugangscode kannst du dich registrieren.</p>
-      <label class="field">Zugangscode
+      <p class="muted small" id="authEarlyText">JAWNZ ist noch nicht für alle offen. Mit deinem Zugangscode kannst du dich registrieren.</p>
+      <label class="field" id="waitRow" hidden>Warteliste
+        <input type="email" id="waitMail" placeholder="E-Mail-Adresse" autocomplete="email" autocapitalize="off" autocorrect="off" spellcheck="false" maxlength="120">
+      </label>
+      <p class="muted small" id="waitMsg" role="status" hidden></p>
+      <label class="field" id="codeRow">Zugangscode
         <input type="text" id="authCode" autocomplete="off" autocapitalize="off" autocorrect="off" spellcheck="false" maxlength="40">
       </label>
     </div>
@@ -106,14 +110,7 @@ try { var t = localStorage.getItem('jawnz-theme'); if (t === 'light' || t === 'd
     <button class="btn primary full" type="submit" id="authSubmit">Anmelden</button>
     <button class="linkish" type="button" id="authForgot">Passwort vergessen?</button>
     <button class="btn full" type="button" id="authSwitch">Neues Konto erstellen</button>
-    <button class="btn full" type="button" id="authWait" hidden>Auf die Warteliste</button>
-    <div id="authWaitBox" hidden>
-      <label class="field">E-Mail-Adresse
-        <input type="email" id="waitMail" autocomplete="email" autocapitalize="off" autocorrect="off" spellcheck="false" maxlength="120">
-      </label>
-      <button class="btn full" type="button" id="waitSend">Eintragen</button>
-      <p class="muted small" id="waitMsg" role="status">Wir nutzen die Adresse nur, um dir Bescheid zu sagen, sobald JAWNZ offen ist. <a href="#" data-legal="datenschutz">Datenschutz</a></p>
-    </div>
+    <button class="btn full" type="button" id="authStep" hidden>Zugangscode</button>
     <button class="btn full" type="button" id="authCancel" hidden>Abbrechen</button>
     <p class="legal-links"><a href="#" data-legal="impressum">Impressum</a> <span class="dot">·</span> <a href="#" data-legal="datenschutz">Datenschutz</a> <span class="dot">·</span> <a href="#" data-legal="nutzung">AGB</a></p>
   </form>
