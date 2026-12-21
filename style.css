@@ -2483,3 +2483,9 @@ input, textarea, [contenteditable="true"],
 .pub-tools .btn.on .btn-heart.on { color: inherit; }
 /* Code-Seite: Warteliste statt „Ich habe schon ein Konto“ */
 #authForm.gate #authSwitch { display: none; }
+/* Warteliste und Code-Feld: gleichmäßige Abstände (zusammen Gehöriges 8, Knöpfe 12, Blöcke 24) */
+#authForm.gate { gap: 12px; }
+#authForm.gate #authTitle { margin: 0 0 12px; }
+#authForm.gate #authEarly:not([hidden]) { display: flex; flex-direction: column; gap: 8px; margin: 0 0 12px; }
+#authForm.gate #authEarly > * { margin: 0; }
+#authForm.gate .legal-links { margin: 12px 0 0; }
