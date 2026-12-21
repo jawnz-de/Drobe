@@ -2501,3 +2501,8 @@ input, textarea, [contenteditable="true"],
 #authMenu > .btn { margin: 0; }
 /* Am Computer sitzt „< Zurück“ bündig mit Logo und Inhalt (höchstens 1600px breit), 16px von oben, 48px hoch */
 @media (min-width: 701px) { .auth-back { top: 16px; left: max(var(--pad-page), calc((100% - 1600px) / 2 + var(--pad-page))); height: 48px; } }
+/* Computer, Besucher: die Fußzeile (JAWNZ, Hilfe, Rechtliches) steht am unteren Fensterrand, auch wenn die Seite fast leer ist */
+@media (min-width: 701px) {
+  body.guest { min-height: 100vh; min-height: 100dvh; display: flex; flex-direction: column; }
+  body.guest #landing { width: 100%; margin-top: auto; padding-bottom: var(--s-6); }
+}
