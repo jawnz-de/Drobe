@@ -306,7 +306,7 @@ function renderStage() {
     el.dataset.uid = l.uid;
     el.innerHTML = '<img alt=""><span class="handle"></span><span class="rot" title="Drehen"></span>';
     el.firstChild.src = urlFor(itemById(l.itemId));
-    if (l.g) el.insertAdjacentHTML('beforeend', '<span class="guest-mark" aria-hidden="true">♥</span>');
+    if (l.g) el.insertAdjacentHTML('beforeend', '<span class="guest-mark" aria-hidden="true"><svg viewBox="0 0 24 24" width="12" height="12"><path d="M12 6.7 10.4 4.9C9.5 4 8.4 3.5 7.15 3.5 4.6 3.5 2.5 5.6 2.5 8.15c0 1.15.45 2.25 1.2 3.05L12 20.3l8.3-9.1c.75-.8 1.2-1.9 1.2-3.05 0-2.55-2.1-4.65-4.65-4.65-1.25 0-2.35.5-3.25 1.4z" fill="currentColor"/></svg></span>');
     placeLayer(el, l);
     attachDrag(el, l);
     stage.appendChild(el); // DOM-Reihenfolge = Ebenen-Reihenfolge
