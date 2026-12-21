@@ -593,6 +593,10 @@ const Cloud = (() => {
     $('authRefRow').hidden = !(reg && !gateOn);
     if (reg && !gateOn && !$('authRef').value) $('authRef').value = linkCode;
     $('authEarly').hidden = !gate;
+    // Am Computer steht auf der Code-Seite die Warteliste statt „Ich habe schon ein Konto“ (CSS, Klasse gate)
+    $('authForm').classList.toggle('gate', gate);
+    $('authWait').hidden = !gate;
+    $('authWaitBox').hidden = true;
     $('authNameRow').hidden = $('authPassRow').hidden = gate;
     $('authName').required = $('authPass').required = !gate;
     $('authCode').required = gate;
@@ -607,6 +611,23 @@ const Cloud = (() => {
 
   function bindAuthUi() {
     $('authSwitch').onclick = () => setMode(!registering);
+    $('authWait').onclick = () => { $('authWait').hidden = true; $('authWaitBox').hidden = false; $('waitMail').focus(); };
+    const joinWaitlist = async () => {
+      const mail = $('waitMail').value.trim().toLowerCase(), msg = $('waitMsg');
+      if (!MAIL_OK.test(mail) || isPseudo(mail)) { msg.textContent = 'Bitte gib eine echte E-Mail-Adresse ein.'; return; }
+      $('waitSend').disabled = true;
+      try {
+        const r = sb && await sb.rpc('warteliste_eintragen', { p_email: mail });
+        if (!r || r.error || r.data !== true) throw (r && r.error) || new Error('Warteliste');
+        msg.textContent = 'Du stehst auf der Warteliste. Wir schreiben dir, sobald JAWNZ für alle offen ist.';
+        $('waitMail').value = '';
+      } catch (ex) {
+        console.error(ex);
+        msg.textContent = 'Das hat nicht geklappt. Versuch es später noch einmal.';
+      } finally { $('waitSend').disabled = false; }
+    };
+    $('waitSend').onclick = joinWaitlist;
+    $('waitMail').onkeydown = (e) => { if (e.key === 'Enter') { e.preventDefault(); joinWaitlist(); } };
     let resetMail = '';
     $('authForgot').onclick = async () => {
       const err = $('authError');
