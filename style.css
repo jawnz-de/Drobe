@@ -2499,5 +2499,5 @@ input, textarea, [contenteditable="true"],
 .auth-back { position: fixed; z-index: 2; top: calc(env(safe-area-inset-top, 0px) + 12px); left: 12px; height: 44px; padding: 0 16px 0 10px; display: inline-flex; align-items: center; gap: 4px; border: 0; border-radius: var(--r-ctrl); background: var(--gray); color: var(--muted); font: inherit; font-size: 15px; font-weight: 600; cursor: pointer; }
 .auth-back[hidden] { display: none; }
 #authMenu > .btn { margin: 0; }
-/* Am Computer sitzt „< Zurück“ genau wie Logo und Knöpfe in der Kopfzeile: 24px von links, 16px von oben, 48px hoch */
-@media (min-width: 701px) { .auth-back { top: 16px; left: 24px; height: 48px; } }
+/* Am Computer sitzt „< Zurück“ bündig mit Logo und Inhalt (höchstens 1600px breit), 16px von oben, 48px hoch */
+@media (min-width: 701px) { .auth-back { top: 16px; left: max(var(--pad-page), calc((100% - 1600px) / 2 + var(--pad-page))); height: 48px; } }
