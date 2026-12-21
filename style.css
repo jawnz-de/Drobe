@@ -2478,3 +2478,6 @@ input, textarea, [contenteditable="true"],
 #pickerSource .chip { flex: 1 1 0; height: var(--h-ctrl); min-height: var(--h-ctrl); margin-bottom: -1px; border: 0; border-bottom: 2px solid transparent; border-radius: 0; background: none; color: var(--muted); font-size: 17px; font-weight: 700; }
 #pickerSource .chip.active { background: none; color: var(--text); border-bottom-color: var(--text); }
 #pickerSource .chip:hover { background: none; color: var(--text); }
+/* Gemerkt: das Herz im Knopf ist rot ausgefüllt (auf rotem Knopf weiß) */
+.btn-heart.on { color: var(--red); }
+.pub-tools .btn.on .btn-heart.on { color: inherit; }

@@ -317,7 +317,7 @@ const Profile = (() => {
 
 
   // Kleines Herz unten rechts im Bild: Teil oder Outfit eines anderen merken (Gast: Anmeldung)
-  const HEART = (on) => '<svg viewBox="0 0 24 24" width="20" height="20" aria-hidden="true"><path d="M12 20.5s-7.5-4.6-9.3-9.2C1.5 8 3.4 5 6.5 5c2 0 3.5 1.1 4.5 2.6h2C14 6.1 15.5 5 17.5 5c3.1 0 5 3 3.8 6.3-1.8 4.6-9.3 9.2-9.3 9.2z" fill="' + (on ? 'currentColor' : 'none') + '" stroke="currentColor" stroke-width="1.8" stroke-linejoin="round"/></svg>';
+  const HEART = (on) => '<svg viewBox="0 0 24 24" width="20" height="20" aria-hidden="true"><path d="M12 6.7 10.4 4.9C9.5 4 8.4 3.5 7.15 3.5 4.6 3.5 2.5 5.6 2.5 8.15c0 1.15.45 2.25 1.2 3.05L12 20.3l8.3-9.1c.75-.8 1.2-1.9 1.2-3.05 0-2.55-2.1-4.65-4.65-4.65-1.25 0-2.35.5-3.25 1.4z" fill="' + (on ? 'currentColor' : 'none') + '" stroke="currentColor" stroke-width="1.8" stroke-linejoin="round"/></svg>';
   function withHeart(c, kind, username, id) {
     const img = c.querySelector('.img');
     if (!img) return;
@@ -925,7 +925,7 @@ const Profile = (() => {
   // haben je nach Gerät verschiedene Formen und Größen
   function paintLabel(btn, label) {
     if (!/^[♡♥] /.test(label)) { btn.textContent = label; return; }
-    const ic = el('span', 'btn-heart');
+    const ic = el('span', 'btn-heart' + (label[0] === '♥' ? ' on' : ''));
     ic.setAttribute('aria-hidden', 'true');
     ic.innerHTML = HEART(label[0] === '♥');
     btn.replaceChildren(ic, el('span', null, label.slice(2)));
