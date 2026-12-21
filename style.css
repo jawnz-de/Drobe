@@ -2489,3 +2489,4 @@ input, textarea, [contenteditable="true"],
 #authForm.gate #authEarly:not([hidden]) { display: flex; flex-direction: column; gap: 12px; margin: 0; }
 #authForm.gate #authEarly > * { margin: 0; }
 #authForm.gate .legal-links { margin: 12px 0 0; }
+#authForm.gate #waitHint a { color: inherit; text-decoration: underline; }
