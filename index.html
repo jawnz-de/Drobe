@@ -76,9 +76,12 @@ try { var t = localStorage.getItem('jawnz-theme'); if (t === 'light' || t === 'd
     <h1>JAWNZ</h1>
     <h2 id="authTitle">Anmelden</h2>
     <div id="authEarly" hidden>
-      <p class="early-pill">Early Access</p>
-      <p class="muted small">JAWNZ ist noch nicht für alle offen. Mit deinem Zugangscode kannst du dich registrieren.</p>
-      <label class="field">Zugangscode
+      <label class="field" id="waitRow" hidden>E-Mail-Adresse
+        <input type="email" id="waitMail" autocomplete="email" autocapitalize="off" autocorrect="off" spellcheck="false" maxlength="120">
+      </label>
+      <p class="muted small" id="waitHint" hidden>Trag dich ein, wir schreiben dir, sobald’s losgeht. <a href="#" data-legal="datenschutz">Datenschutz</a></p>
+      <p class="muted small" id="waitMsg" role="status" hidden></p>
+      <label class="field" id="codeRow">Early-Access-Code
         <input type="text" id="authCode" autocomplete="off" autocapitalize="off" autocorrect="off" spellcheck="false" maxlength="40">
       </label>
     </div>
@@ -106,6 +109,7 @@ try { var t = localStorage.getItem('jawnz-theme'); if (t === 'light' || t === 'd
     <button class="btn primary full" type="submit" id="authSubmit">Anmelden</button>
     <button class="linkish" type="button" id="authForgot">Passwort vergessen?</button>
     <button class="btn full" type="button" id="authSwitch">Neues Konto erstellen</button>
+    <button class="btn full" type="button" id="authStep" hidden>Early Access</button>
     <button class="btn full" type="button" id="authCancel" hidden>Abbrechen</button>
     <p class="legal-links"><a href="#" data-legal="impressum">Impressum</a> <span class="dot">·</span> <a href="#" data-legal="datenschutz">Datenschutz</a> <span class="dot">·</span> <a href="#" data-legal="nutzung">AGB</a></p>
   </form>
@@ -1172,6 +1176,7 @@ try { var t = localStorage.getItem('jawnz-theme'); if (t === 'light' || t === 'd
           <li><b>Kommunikation:</b> Nachrichten und Fotos in Unterhaltungen sowie Meldungen. Sie sind nur für die Beteiligten und bei Meldungen für die Moderation sichtbar.</li>
           <li><b>Kommentare:</b> Was du unter Teilen schreibst, mit Datum. Kommentare sind mit deinem Benutzernamen für alle sichtbar, die das Teil sehen können. Du kannst deine Kommentare jederzeit löschen; auch die Person, der das Teil gehört, und die Moderation können sie entfernen.</li>
           <li><b>Fehlerprotokoll:</b> Tritt in der App ein unerwarteter Fehler auf, werden die Fehlermeldung, die Stelle im Programm, die Seite (ohne Benutzernamen) und die App-Version an den Betreiber gesendet. Es werden keine Inhalte deines Schranks oder deiner Nachrichten mitgeschickt. Die Meldungen werden nach 30 Tagen gelöscht.</li>
+          <li><b>Waitlist:</b> Trägst du dich ein, speichert Jawnz deine E-Mail-Adresse und den Zeitpunkt, um dir zu sagen, sobald die App für alle offen ist (Einwilligung, Art. 6 Abs. 1 lit. a DSGVO). Du kannst sie jederzeit per E-Mail an info@jawnz.de widerrufen, dann wird die Adresse gelöscht.</li>
           <li><b>Käufe und Bewertungen:</b> Kaufanfragen, Angebote mit Betrag und Status, die Bestätigung des Erhalts sowie Bewertungen (Sterne und Text). Bewertungen sind auf dem Profil des Bewerteten öffentlich, mit dem Benutzernamen des Bewertenden. Der Rest ist nur für die beiden Beteiligten und bei Meldungen für die Moderation sichtbar.</li>
           <li><b>Bezahlen in der App:</b> Bezahlt ein Käufer in der App, speichern wir die Beträge, den Stand des Kaufs, den Zeitpunkt der Zustimmung zu AGB, Widerrufsbelehrung und Käuferschutz, die Lieferadresse (Name, Straße, PLZ, Ort) und die Sendungsnummer. Der Verkäufer sieht die Lieferadresse erst nach der Zahlung. Kartendaten gibst du direkt bei Stripe ein, wir bekommen und speichern sie nicht.</li>
           <li><b>Auszahlungen:</b> Wer Zahlungen in der App annehmen will, gibt Name, Geburtsdatum, Anschrift, Telefonnummer und Bankverbindung an. Diese Angaben gehen an Stripe; wir speichern nur die Kennung des Stripe-Kontos und dessen Stand.</li>
