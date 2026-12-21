@@ -607,7 +607,7 @@ const Cloud = (() => {
     $('authName').required = $('authPass').required = !gate;
     $('authCode').required = gate && !wait;
     if (gate) {
-      $('authTitle').textContent = wait ? 'Warteliste' : 'Zugangscode';
+      $('authTitle').textContent = wait ? 'Waitlist' : 'Zugangscode';
       $('authSubmit').textContent = wait ? 'Eintragen' : 'Weiter';
       $('authNote').hidden = $('authMailRow').hidden = $('authConsentRow').hidden = true;
       $('authMail').required = false;
@@ -627,7 +627,7 @@ const Cloud = (() => {
       try {
         const r = sb && await sb.rpc('warteliste_eintragen', { p_email: mail });
         if (!r || r.error || r.data !== true) throw (r && r.error) || new Error('Warteliste');
-        msg.textContent = 'Du stehst auf der Warteliste. Wir schreiben dir, sobald JAWNZ für alle offen ist.';
+        msg.textContent = 'Du stehst auf der Waitlist. Wir schreiben dir, sobald JAWNZ für alle offen ist.';
         msg.hidden = false;
         $('waitMail').value = '';
       } catch (ex) {
