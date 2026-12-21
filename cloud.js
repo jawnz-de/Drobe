@@ -626,7 +626,7 @@ const Cloud = (() => {
       $('authSubmit').disabled = true;
       try {
         const r = sb && await sb.rpc('warteliste_eintragen', { p_email: mail });
-        if (!r || r.error || r.data !== true) throw (r && r.error) || new Error('Warteliste');
+        if (!r || r.error || r.data !== true) throw (r && r.error) || new Error('Waitlist');
         msg.textContent = 'Du stehst auf der Waitlist. Wir schreiben dir, sobald JAWNZ für alle offen ist.';
         msg.hidden = false;
         $('waitMail').value = '';
