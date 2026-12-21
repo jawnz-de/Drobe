@@ -2454,10 +2454,6 @@ input, textarea, [contenteditable="true"],
 @media (max-width: 700px) {
   .picker-handle { display: flex; }
   #view-builder { padding-bottom: calc(var(--sheet) + 24px); }
-  /* Meine/Gemerkt: Reiter mit Strich wie Käufe/Verkäufe im Bestellverlauf */
-  #pickerSource:not([hidden]) { display: flex; gap: 0; margin-bottom: var(--s-3); border-bottom: 1px solid var(--gray-hover); }
-  #pickerSource .chip { flex: 1 1 0; height: var(--h-ctrl); min-height: var(--h-ctrl); margin-bottom: -1px; border: 0; border-bottom: 2px solid transparent; border-radius: 0; background: none; color: var(--muted); font-size: 17px; font-weight: 700; }
-  #pickerSource .chip.active { background: none; color: var(--text); border-bottom-color: var(--text); }
 }
 /* Bestellverlauf am Handy: Überschrift neben „Zurück“, darunter Käufe/Verkäufe als zwei Reiter, darunter klein der Stand */
 @media (max-width: 700px) {
@@ -2476,3 +2472,9 @@ input, textarea, [contenteditable="true"],
 
 /* Computer: Platz für den Rollbalken immer freihalten, sonst rückt die Seite beim Reiterwechsel zur Seite */
 @media (min-width: 701px) { html { scrollbar-gutter: stable; } }
+/* Outfit-Editor, Handy und Computer */
+/* Meine/Gemerkt: Reiter mit Strich wie Käufe/Verkäufe im Bestellverlauf */
+#pickerSource:not([hidden]) { display: flex; gap: 0; margin-bottom: var(--s-3); border-bottom: 1px solid var(--gray-hover); }
+#pickerSource .chip { flex: 1 1 0; height: var(--h-ctrl); min-height: var(--h-ctrl); margin-bottom: -1px; border: 0; border-bottom: 2px solid transparent; border-radius: 0; background: none; color: var(--muted); font-size: 17px; font-weight: 700; }
+#pickerSource .chip.active { background: none; color: var(--text); border-bottom-color: var(--text); }
+#pickerSource .chip:hover { background: none; color: var(--text); }
