@@ -86,7 +86,7 @@
   table.codes th button { background: none; padding: 0; min-height: 32px; font-size: 12px; font-weight: 600; color: var(--muted); }
   table.codes td.num, table.codes th.num { text-align: right; }
   .crm { display: grid; gap: 8px; margin-bottom: 12px; }
-  .crmrow { display: grid; grid-template-columns: minmax(180px, 1.4fr) 108px minmax(110px, 1fr) 120px 118px 150px; gap: 12px; align-items: center; background: var(--surface); border: 1px solid var(--line); border-radius: 12px; padding: 10px 14px; }
+  .crmrow { display: grid; grid-template-columns: minmax(180px, 1.4fr) 108px minmax(110px, 1fr) 120px 118px 150px 36px; gap: 12px; align-items: center; background: var(--surface); border: 1px solid var(--line); border-radius: 12px; padding: 10px 14px; }
   .crmrow select { margin: 0; min-height: 40px; }
   .crmrow .who { display: flex; gap: 10px; align-items: center; min-width: 0; }
   .crmrow .who > div { flex: 1; min-width: 0; }
@@ -104,6 +104,14 @@
   .crmrow .codecell b { display: block; letter-spacing: .04em; }
   .crmrow .chk { display: flex; align-items: center; gap: 8px; margin: 0; font-size: 13px; }
   .crmrow .chk input { width: 20px; height: 20px; margin: 0; flex: none; }
+  .menu3 { position: relative; }
+  .menu3 > summary { list-style: none; width: 36px; height: 36px; margin: 0; display: grid; place-items: center; border-radius: 8px; cursor: pointer; font-size: 22px; font-weight: 700; color: var(--muted); }
+  .menu3 > summary::-webkit-details-marker { display: none; }
+  .menu3 > summary:hover, .menu3[open] > summary { background: var(--gray); color: var(--text); }
+  .menu3 > div { position: absolute; right: 0; top: 40px; z-index: 5; min-width: 160px; padding: 6px; display: grid; gap: 2px; background: var(--surface); border: 1px solid var(--line); border-radius: 12px; box-shadow: 0 10px 30px rgba(0,0,0,.18); }
+  .menu3 > div button { background: none; justify-content: flex-start; text-align: left; }
+  .menu3 > div button:hover { background: var(--gray); }
+  .menu3 > div button.rot { color: var(--red); }
   .codesearch { width: 220px; margin: 0; min-height: 40px; }
   @media (max-width: 1000px) { .crmrow { grid-template-columns: minmax(0, 1fr) auto; } .crmrow .mailtxt { display: none; } }
   .days { display: grid; gap: 3px; max-height: 320px; overflow-y: auto; font-size: 13px; }
@@ -968,6 +976,54 @@
     renderCodes(data);
     return true;
   }
+  /* ⋯ hinter jeder Zeile: Bearbeiten und Löschen (0114) */
+  function crmEdit(r) {
+    const form = el('form'), inputs = {};
+    const add = (key, label, node, value) => { const l = el('label', null, label); l.style.marginTop = '10px'; node.value = value ?? ''; inputs[key] = node; l.append(node); form.append(l); return node; };
+    add('name', 'Influencer', el('input'), r.name).maxLength = 60;
+    const kat = el('select'); for (const [v, t] of [['', 'Ohne'], ['A', 'A'], ['B', 'B'], ['C', 'C']]) { const o = el('option', null, t); o.value = v; kat.append(o); }
+    kat.style.cssText = 'display:block;width:100%;margin-top:4px';
+    add('kategorie', 'Kategorie', kat, r.kategorie);
+    add('followers', 'Follower', el('input'), r.followers || '').inputMode = 'numeric';
+    add('tiktok', 'TikTok', el('input'), r.tiktok);
+    add('instagram', 'Instagram', el('input'), r.instagram);
+    add('email', 'E-Mail', el('input'), r.email).type = 'email';
+    add('notiz', 'Notiz', el('textarea'), r.notiz).maxLength = 500;
+    const cancel = btn('Abbrechen', null, () => closeModal());
+    const ok = btn('Speichern', 'primary');
+    const save = async () => {
+      const d = Object.fromEntries(Object.entries(inputs).map(([k, i]) => [k, i.value.trim()]));
+      d.tiktok = handleOf(d.tiktok); d.instagram = handleOf(d.instagram);
+      ok.disabled = true;
+      const res = await call('admin_code_speichern', { p_code: r.code, p_daten: d }, 'Gespeichert.');
+      ok.disabled = false;
+      if (!res.failed) { closeModal(); loadCodes(); }
+    };
+    ok.onclick = save;
+    form.onsubmit = (e) => { e.preventDefault(); save(); };
+    openModal(r.name + ' bearbeiten', [form], [cancel, ok]);
+  }
+  async function crmDelete(r) {
+    const yes = await confirmAction({
+      title: r.name + ' löschen?',
+      intro: r.anzahl ? 'Alle Angaben werden gelöscht. Der Code ' + r.code + ' hat schon Anmeldungen und wird deshalb gesperrt.' : 'Alle Angaben werden gelöscht. Der Code ' + r.code + ' ist danach wieder frei.',
+      confirmLabel: 'Löschen', danger: true,
+    });
+    if (!yes) return;
+    const res = await call('admin_code_loeschen', { p_code: r.code }, r.name + ' gelöscht.');
+    if (!res.failed) loadCodes();
+  }
+  function crmMenu(r) {
+    const box = el('details', 'menu3'), head = el('summary', null, '⋯');
+    head.setAttribute('aria-label', 'Mehr zu ' + r.name);
+    const list = el('div');
+    list.append(btn('Bearbeiten', null, () => { box.open = false; crmEdit(r); }), btn('Löschen', 'rot', () => { box.open = false; crmDelete(r); }));
+    box.append(head, list);
+    box.ontoggle = () => { if (box.open) for (const other of document.querySelectorAll('details.menu3[open]')) if (other !== box) other.open = false; };
+    return box;
+  }
+  document.addEventListener('click', (e) => { for (const m of document.querySelectorAll('details.menu3[open]')) if (!m.contains(e.target)) m.open = false; });
+  document.addEventListener('keydown', (e) => { if (e.key === 'Escape') for (const m of document.querySelectorAll('details.menu3[open]')) m.open = false; });
   function crmRow(r, data) {
     const row = el('div', 'crmrow');
     const who = el('div', 'who');
@@ -1002,7 +1058,7 @@
     const st = el('select'); st.setAttribute('aria-label', 'Status von ' + r.name);
     for (const [v, t] of CRM_STATUS) { const o = el('option', null, t); o.value = v; st.append(o); }
     st.value = r.status || 'offen'; st.onchange = () => crmSave(r, 'status', st.value, data);
-    row.append(who, links, mail, code, done, st);
+    row.append(who, links, mail, code, done, st, crmMenu(r));
     return row;
   }
   function renderCodes(data) {
