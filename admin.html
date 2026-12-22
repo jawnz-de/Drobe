@@ -85,6 +85,27 @@
   table.codes th, table.codes td { text-align: left; padding: 8px; border-bottom: 1px solid var(--line); white-space: nowrap; }
   table.codes th button { background: none; padding: 0; min-height: 32px; font-size: 12px; font-weight: 600; color: var(--muted); }
   table.codes td.num, table.codes th.num { text-align: right; }
+  .crm { display: grid; gap: 8px; margin-bottom: 12px; }
+  .crmrow { display: grid; grid-template-columns: minmax(180px, 1.4fr) 108px minmax(110px, 1fr) 120px 118px 150px; gap: 12px; align-items: center; background: var(--surface); border: 1px solid var(--line); border-radius: 12px; padding: 10px 14px; }
+  .crmrow select { margin: 0; min-height: 40px; }
+  .crmrow .who { display: flex; gap: 10px; align-items: center; min-width: 0; }
+  .crmrow .who > div { flex: 1; min-width: 0; }
+  .crmrow .av { width: 38px; height: 38px; border-radius: 10px; background: #111; color: #fff; display: grid; place-items: center; font-weight: 700; font-size: 13px; flex: none; }
+  .crmrow .crmname { background: none; padding: 0; min-height: 0; font-weight: 600; text-align: left; max-width: 100%; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; display: block; }
+  .crmrow small { display: block; font-size: 13px; }
+  .crmrow .prio { width: 26px; height: 26px; border-radius: 7px; background: var(--gray); color: var(--muted); display: grid; place-items: center; font-weight: 700; font-size: 13px; flex: none; }
+  .crmrow .prio.A { background: var(--red-soft); color: var(--red); }
+  .crmrow .links { display: flex; gap: 2px; }
+  .crmrow .lk { width: 34px; height: 34px; min-height: 0; padding: 0; display: grid; place-items: center; border-radius: 8px; color: var(--text); background: none; }
+  .crmrow .lk:hover { background: var(--gray); }
+  .crmrow .lk.off { color: var(--muted); opacity: .55; }
+  .crmrow .lk svg { width: 18px; height: 18px; fill: none; stroke: currentColor; stroke-width: 1.7; stroke-linecap: round; stroke-linejoin: round; }
+  .crmrow .mailtxt { background: none; padding: 0; min-height: 0; color: var(--muted); font-weight: 400; text-align: left; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; max-width: 100%; }
+  .crmrow .codecell b { display: block; letter-spacing: .04em; }
+  .crmrow .chk { display: flex; align-items: center; gap: 8px; margin: 0; font-size: 13px; }
+  .crmrow .chk input { width: 20px; height: 20px; margin: 0; flex: none; }
+  .codesearch { width: 220px; margin: 0; min-height: 40px; }
+  @media (max-width: 1000px) { .crmrow { grid-template-columns: minmax(0, 1fr) auto; } .crmrow .mailtxt { display: none; } }
   .days { display: grid; gap: 3px; max-height: 320px; overflow-y: auto; font-size: 13px; }
   .days div { display: grid; grid-template-columns: 80px minmax(0, 1fr) 40px; gap: 8px; align-items: center; }
   .days i { display: block; height: 10px; border-radius: 4px; background: var(--red); }
@@ -902,7 +923,7 @@
   }
 
   /* ---------- Codes der Influencer (0111): nur Zahlen, keine Daten der Angemeldeten ---------- */
-  const codeFilter = { kat: '', von: '', bis: '', wer: '', sort: 'anzahl', dir: -1 };
+  const codeFilter = { kat: '', von: '', bis: '', wer: '', q: '', sort: 'anzahl', dir: -1 };
   let codeLoad = 0;
   const CODE_COLS = [['name', 'Influencer'], ['code', 'Code'], ['kategorie', 'Kategorie'], ['anzahl', 'Anmeldungen', 'num'], ['letzte', 'Letzte Anmeldung']];
   const dayLabel = (tag) => tag.slice(8, 10) + '.' + tag.slice(5, 7) + '.' + tag.slice(0, 4);
@@ -914,7 +935,7 @@
   function downloadCsv(rows) {
     // Ein führendes =, +, - oder @ würde die Tabellenkalkulation als Formel lesen
     const cell = (v) => { let s = String(v ?? ''); if (/^[=+\-@\t\r]/.test(s)) s = "'" + s; return '"' + s.replace(/"/g, '""') + '"'; };
-    const lines = [CODE_COLS.map((c) => c[1]), ...rows.map((r) => [r.name, r.code, r.kategorie, r.anzahl, r.letzte ? fmt(r.letzte) : ''])];
+    const lines = [[...CODE_COLS.map((c) => c[1]), 'Follower', 'Gemeldet', 'Status'], ...rows.map((r) => [r.name, r.code, r.kategorie, r.anzahl, r.letzte ? fmt(r.letzte) : '', r.followers || '', r.gemeldet ? 'ja' : 'nein', (CRM_STATUS.find((x) => x[0] === r.status) || [0, 'Offen'])[1]])];
     const url = URL.createObjectURL(new Blob(['\ufeff' + lines.map((l) => l.map(cell).join(';')).join('\r\n')], { type: 'text/csv;charset=utf-8' }));
     const link = el('a'); link.href = url; link.download = 'jawnz-codes.csv'; document.body.append(link); link.click(); link.remove();
     setTimeout(() => URL.revokeObjectURL(url), 1000);
@@ -928,6 +949,61 @@
       if (run !== codeLoad) return; // inzwischen wurde ein anderer Zeitraum gewählt
       renderCodes(data);
     } catch (e) { console.error(e); if (run === codeLoad) failed(box, 'Die Codes konnten nicht geladen werden.', loadCodes); }
+  }
+  /* Zeile im Stil des Creator-CRM: Avatar, Prio, Links, E-Mail, Code, Anmeldungen, gemeldet, Status */
+  const CRM_STATUS = [['offen', 'Offen'], ['angeschrieben', 'Angeschrieben'], ['gespraech', 'Im Gespräch'], ['zugesagt', 'Zugesagt'], ['keine', 'Keine Antwort'], ['abgelehnt', 'Abgelehnt']];
+  const IC = {
+    tiktok: '<svg viewBox="0 0 24 24" aria-hidden="true"><path d="M13 4v11.5a3.5 3.5 0 1 1-3.5-3.5M13 4c.3 3 2.5 5 5.5 5.2"/></svg>',
+    instagram: '<svg viewBox="0 0 24 24" aria-hidden="true"><rect x="4" y="4" width="16" height="16" rx="4.5"/><circle cx="12" cy="12" r="3.7"/><path d="M16.5 7.5h.01"/></svg>',
+    email: '<svg viewBox="0 0 24 24" aria-hidden="true"><rect x="3.5" y="5.5" width="17" height="13" rx="2"/><path d="m4 7 8 6 8-6"/></svg>',
+  };
+  const handleOf = (v) => { v = String(v || '').trim(); const m = v.match(/(?:tiktok|instagram)\.com\/@?([^/?#\s]+)/i); return (m ? m[1] : v).replace(/^@/, ''); };
+  const followerText = (n) => n >= 1e6 ? (n / 1e6).toLocaleString('de-DE', { maximumFractionDigits: 1 }) + ' Mio.' : n.toLocaleString('de-DE');
+  async function crmSave(r, feld, wert, data) {
+    const res = await call('admin_code_pflegen', { p_code: r.code, p_feld: feld, p_wert: wert });
+    if (res.failed) return false;
+    const key = feld === 'tiktok' || feld === 'instagram' || feld === 'email' || feld === 'notiz' ? feld : feld === 'followers' ? 'followers' : feld === 'gemeldet' ? 'gemeldet' : 'status';
+    r[key] = feld === 'followers' ? (parseInt(wert, 10) || 0) : feld === 'gemeldet' ? wert === 'true' : (wert || null);
+    if (feld === 'gemeldet' && r.gemeldet && r.status === 'offen') { await crmSave(r, 'status', 'angeschrieben', data); return true; }
+    renderCodes(data);
+    return true;
+  }
+  function crmRow(r, data) {
+    const row = el('div', 'crmrow');
+    const who = el('div', 'who');
+    const av = el('span', 'av', ([...String(r.name).replace(/[^\p{L}\p{N} ]/gu, '')].slice(0, 2).join('') || '?').toUpperCase());
+    const names = el('div'), nm = btn(r.name, 'crmname', () => {
+      const w = prompt('Follower von ' + r.name + ' (Zahl):', r.followers || '');
+      if (w !== null) crmSave(r, 'followers', w, data);
+    });
+    nm.title = 'Follower ändern';
+    names.append(nm, el('small', 'muted', r.followers ? followerText(r.followers) + ' Follower' : 'Keine Follower-Angabe'));
+    const prio = el('span', 'prio' + (r.kategorie ? ' ' + r.kategorie : ''), r.kategorie || '–'); prio.title = 'Kategorie';
+    who.append(av, names, prio);
+    const links = el('div', 'links');
+    const link = (feld, label) => {
+      const val = r[feld];
+      const href = !val ? '' : feld === 'tiktok' ? 'https://www.tiktok.com/@' + encodeURIComponent(handleOf(val))
+        : feld === 'instagram' ? 'https://www.instagram.com/' + encodeURIComponent(handleOf(val)) + '/' : 'mailto:' + encodeURIComponent(val).replace('%40', '@');
+      const a = href ? el('a', 'lk') : el('button', 'lk off');
+      if (href) { a.href = href; a.target = '_blank'; a.rel = 'noopener'; a.title = label + ' öffnen'; }
+      else { a.type = 'button'; a.title = label + ' ergänzen'; a.onclick = () => { const w = prompt(label + (feld === 'email' ? '-Adresse' : ' (Link oder @handle)') + ' von ' + r.name + ':'); if (w !== null) crmSave(r, feld, feld === 'email' ? w : handleOf(w), data); }; }
+      a.setAttribute('aria-label', a.title + ' (' + r.name + ')');
+      a.innerHTML = IC[feld];
+      links.append(a);
+    };
+    link('tiktok', 'TikTok'); link('instagram', 'Instagram'); link('email', 'E-Mail');
+    const mail = btn(r.email || 'E-Mail fehlt', 'mailtxt', () => { const w = prompt('E-Mail von ' + r.name + ' (leer = löschen):', r.email || ''); if (w !== null) crmSave(r, 'email', w, data); });
+    const code = el('span', 'codecell');
+    code.append(el('b', null, r.code), el('small', 'muted', r.anzahl + (r.anzahl === 1 ? ' Anmeldung' : ' Anmeldungen')));
+    const done = el('label', 'chk'), cb = el('input'); cb.type = 'checkbox'; cb.checked = !!r.gemeldet; cb.setAttribute('aria-label', r.name + ' gemeldet');
+    cb.onchange = () => crmSave(r, 'gemeldet', String(cb.checked), data);
+    done.append(cb, el('span', null, 'Gemeldet'));
+    const st = el('select'); st.setAttribute('aria-label', 'Status von ' + r.name);
+    for (const [v, t] of CRM_STATUS) { const o = el('option', null, t); o.value = v; st.append(o); }
+    st.value = r.status || 'offen'; st.onchange = () => crmSave(r, 'status', st.value, data);
+    row.append(who, links, mail, code, done, st);
+    return row;
   }
   function renderCodes(data) {
     const box = $('codes');
@@ -963,26 +1039,20 @@
     const bar = el('div', 'toolbar');
     const csv = btn('CSV exportieren', null, () => downloadCsv(codeRows(data)));
     csv.disabled = !rows.length;
-    bar.append(el('span', 'muted small', rows.length + ' Influencer'), el('span', 'spacer'), csv);
-    const table = el('table', 'codes'), head = el('tr');
-    for (const [key, label, cls] of CODE_COLS) {
-      const th = el('th', cls);
-      const on = codeFilter.sort === key;
-      th.setAttribute('aria-sort', on ? (codeFilter.dir < 0 ? 'descending' : 'ascending') : 'none');
-      th.append(btn(label + (on ? (codeFilter.dir < 0 ? ' ↓' : ' ↑') : ''), null, () => {
-        codeFilter.dir = on ? -codeFilter.dir : (key === 'anzahl' || key === 'letzte' ? -1 : 1);
-        codeFilter.sort = key; renderCodes(data);
-      }));
-      head.append(th);
-    }
-    table.append(head);
-    for (const r of rows) {
-      const tr = el('tr');
-      tr.append(el('td', null, r.name), el('td', null, r.code), el('td', null, r.kategorie || '–'), el('td', 'num', String(r.anzahl)), el('td', null, r.letzte ? fmt(r.letzte) : '–'));
-      table.append(tr);
-    }
-    const scroll = el('div', 'card scroll'); scroll.append(table);
-    box.append(bar, scroll);
+    const search = el('input'); search.type = 'search'; search.placeholder = 'Influencer suchen'; search.setAttribute('aria-label', 'Influencer suchen');
+    search.value = codeFilter.q; search.className = 'codesearch';
+    bar.append(el('span', 'muted small', rows.length + ' Influencer'), el('span', 'spacer'), search, csv);
+    const list = el('div', 'crm');
+    const drawList = () => {
+      const q = codeFilter.q.trim().toLowerCase();
+      list.replaceChildren();
+      const shown = rows.filter((r) => !q || [r.name, r.code, r.tiktok, r.instagram, r.email].join(' ').toLowerCase().includes(q));
+      for (const r of shown) list.append(crmRow(r, data));
+      if (!shown.length) list.append(el('p', 'muted', 'Kein Influencer passt zur Suche.'));
+    };
+    search.oninput = () => { codeFilter.q = search.value; drawList(); };
+    drawList();
+    box.append(bar, list);
 
     // Verlauf pro Tag, neueste zuerst
     const course = el('div', 'card');
