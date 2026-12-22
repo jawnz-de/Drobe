@@ -11,6 +11,7 @@
 //
 // Geheimnisse wie bei stripe-connect: STRIPE_SECRET_KEY, STRIPE_PUBLISHABLE_KEY (STRIPE_LIVE=ja nur für Echtgeld).
 import { createClient } from 'jsr:@supabase/supabase-js@2';
+import { rechnen } from './gebuehr.js';
 
 const CORS = {
   'access-control-allow-origin': '*',
@@ -58,23 +59,12 @@ async function zuSpaet(db: any, kauf: any, buyer: string, jetzt: string) {
 }
 
 // Stand der Texte, denen der Käufer zustimmt (wird je Bestellung gespeichert). Ändert sich ein Text, hier hochzählen.
-const SCHUTZ_TEXT_VERSION = '2026-12-12';
-const AGB_TEXT_VERSION = '2026-12-12';
+const SCHUTZ_TEXT_VERSION = '2026-12-21';
+const AGB_TEXT_VERSION = '2026-12-21';
 // PayPal nur bis 100 € Gesamtbetrag, und erst, wenn Stripe es freigeschaltet hat (Geheimnis STRIPE_PAYPAL = ja)
 const PAYPAL_BIS = 10000;
 const paypalAn = () => Deno.env.get('STRIPE_PAYPAL') === 'ja';
-// Käuferschutz, freiwillig: 1,3 % des Artikelpreises + 0,47 €, mindestens 1 € (Versand zählt nicht mit)
-const schutzBetrag = (preis: number) => Math.max(100, Math.round(preis * 0.013) + 47);
-// Plattformgebühr, Pflicht und gleich bei jeder Zahlart: 1,5 % + 0,25 € vom Gesamtbetrag (sie selbst eingerechnet), damit sie
-// Stripes Gebühr bei EWR-Karten deckt. Bei teureren Karten (außerhalb des EWR, Firmenkarten) zahlt JAWNZ den Aufpreis.
-const plattformGebuehr = (ohne: number) => Math.ceil((ohne * 0.015 + 25) / (1 - 0.015));
-function rechnen(preis: number, versand: number, mitSchutz: boolean) {
-  const schutz = mitSchutz ? schutzBetrag(preis) : 0;
-  const plattform = plattformGebuehr(preis + versand + schutz);
-  const gesamt = preis + versand + schutz + plattform;
-  // gebuehr: was bei JAWNZ bleibt (kauf.fee_cents), davon geht noch Stripes Gebühr ab
-  return { schutz, plattform, gesamt, gebuehr: plattform + schutz };
-}
+// Gebühren: eine Stelle für alles, siehe gebuehr.js (Plattformgebühr 2 % + 0,40 € vom Kaufpreis, Käuferschutz 1,5 % + 0,25 €)
 
 type Adresse = { name: string; strasse: string; plz: string; ort: string };
 function adressePruefen(raw: any): Adresse | string {

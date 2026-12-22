@@ -2990,6 +2990,24 @@ test('Handy: beim Schreiben verschwindet die untere Leiste, danach ist sie wiede
   } finally { text.remove(); box.remove(); d.body.classList.remove('typing'); }
 });
 
+group('Gebühren im Checkout');
+test('Gebühren: Plattformgebühr 2 % + 0,40 €, Käuferschutz 1,5 % + 0,25 €, Verkäufer 0 %, auf den Cent', async () => {
+  const g = await import(new URL('../supabase/functions/kauf/gebuehr.js', location.href).href);
+  // [Kaufpreis, Plattformgebühr, Käuferschutz, Gesamtgebühr mit Schutz] in Euro
+  for (const [preis, plattform, schutz, mit] of [[10, 0.6, 0.4, 1], [20, 0.8, 0.55, 1.35], [50, 1.4, 1, 2.4], [100, 2.4, 1.75, 4.15], [200, 4.4, 3.25, 7.65], [500, 10.4, 7.75, 18.15]]) {
+    const ohne = g.rechnen(preis * 100, 0, false), mitS = g.rechnen(preis * 100, 0, true);
+    eq([ohne.plattform, ohne.schutz, ohne.gesamt], [Math.round(plattform * 100), 0, preis * 100 + Math.round(plattform * 100)], preis + ' € ohne Schutz');
+    eq([mitS.plattform, mitS.schutz, mitS.gebuehr], [Math.round(plattform * 100), Math.round(schutz * 100), Math.round(mit * 100)], preis + ' € mit Schutz');
+  }
+});
+test('Gebühren: Versand kostet keine Gebühr und wird nur zum Gesamtpreis addiert, Rundung ab 0,5 Cent aufwärts', async () => {
+  const g = await import(new URL('../supabase/functions/kauf/gebuehr.js', location.href).href);
+  const a = g.rechnen(5000, 0, true), b = g.rechnen(5000, 495, true);
+  eq([b.plattform, b.schutz, b.gesamt], [a.plattform, a.schutz, a.gesamt + 495]);
+  eq(g.rechnen(10050, 0, true).schutz, 176); // 1,5 % von 100,50 € = 1,5075 € -> 1,51 € + 0,25 €
+  eq(g.rechnen(10033, 0, false).plattform, 241); // 2 % von 100,33 € = 2,0066 € -> 2,01 € + 0,40 €
+});
+
 /* ---------- Lauf ---------- */
 (async () => {
   await ready;
