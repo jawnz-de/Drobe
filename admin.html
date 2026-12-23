@@ -931,15 +931,13 @@
   }
 
   /* ---------- Codes der Influencer (0111): nur Zahlen, keine Daten der Angemeldeten ---------- */
-  const codeFilter = { kat: '', von: '', bis: '', wer: '', q: '', sort: 'anzahl', dir: -1 };
+  const codeFilter = { kat: '', von: '', bis: '', wer: '', q: '' };
   let codeLoad = 0;
   const CODE_COLS = [['name', 'Influencer'], ['code', 'Code'], ['kategorie', 'Kategorie'], ['anzahl', 'Anmeldungen', 'num'], ['letzte', 'Letzte Anmeldung']];
   const dayLabel = (tag) => tag.slice(8, 10) + '.' + tag.slice(5, 7) + '.' + tag.slice(0, 4);
   const codeRows = (data) => data.codes.filter((c) => !codeFilter.kat || (codeFilter.kat === '-' ? !c.kategorie : c.kategorie === codeFilter.kat))
-    .sort((a, b) => {
-      const x = a[codeFilter.sort] ?? '', y = b[codeFilter.sort] ?? '';
-      return ((typeof x === 'number' ? x - y : String(x).localeCompare(String(y), 'de')) * codeFilter.dir) || a.name.localeCompare(b.name, 'de');
-    });
+    // erst A, B, C, dann ohne Kategorie; darin die meisten Anmeldungen zuerst
+    .sort((a, b) => (a.kategorie || 'Z').localeCompare(b.kategorie || 'Z') || b.anzahl - a.anzahl || a.name.localeCompare(b.name, 'de'));
   function downloadCsv(rows) {
     // Ein führendes =, +, - oder @ würde die Tabellenkalkulation als Formel lesen
     const cell = (v) => { let s = String(v ?? ''); if (/^[=+\-@\t\r]/.test(s)) s = "'" + s; return '"' + s.replace(/"/g, '""') + '"'; };
