@@ -2504,6 +2504,7 @@ input, textarea, [contenteditable="true"],
 /* Computer, Besucher: die Fußzeile (JAWNZ, Hilfe, Rechtliches) steht am unteren Fensterrand, auch wenn die Seite fast leer ist */
 @media (min-width: 701px) {
   body.guest { min-height: 100vh; min-height: 100dvh; display: flex; flex-direction: column; }
+  body.guest > :is(main, #publicView) { width: 100%; } /* sonst schrumpft der Inhalt in der Spalte auf eine Kachel */
   body.guest #landing { width: 100%; margin-top: auto; padding-bottom: var(--s-6); }
 }
 /* Handy: Anmeldefenster steht fest (kein Wischen der Seite dahinter, kein Mitscrollen der Fußzeile). Die Rechtliches-Zeile sitzt unten wie auf der Startseite: mit Punkten dazwischen */
